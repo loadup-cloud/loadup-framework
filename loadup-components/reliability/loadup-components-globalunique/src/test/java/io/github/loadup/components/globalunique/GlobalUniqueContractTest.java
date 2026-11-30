@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.globalunique.model.GlobalUniqueClaim;
 import io.github.loadup.components.globalunique.model.GlobalUniqueRecord;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,45 @@ class GlobalUniqueContractTest {
         assertThatThrownBy(() -> template.claim("order", "key")).isInstanceOf(DataIntegrityViolationException.class);
         assertThatThrownBy(() -> template.claim((GlobalUniqueClaim) null)).isInstanceOf(NullPointerException.class);
         assertThat(template.find("order", "missing")).isEmpty();
+    }
+
+    @Test
+    void rejectsAnUnexpectedInsertCount() {
+        when(jdbc.update(anyString(), any(), any(), any(), any(), any(), any(), any()))
+                .thenReturn(2);
+        assertThatThrownBy(() -> template.claim("order", "key"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("Unexpected global unique insert count: 2");
+    }
+
+    @Test
+    void rejectsMissingDialectAndInvalidTablePrefixes() {
+        var properties = new GlobalUniqueProperties();
+        properties.setDbType(null);
+        assertThatThrownBy(() -> GlobalUniqueSchema.initialScript(properties))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid GlobalUnique database type or table prefix");
+
+        properties.setDbType(GlobalUniqueProperties.DbType.PG);
+        for (String prefix : new String[] {null, "Ops_", "ops-", "a".repeat(36)}) {
+            properties.setTablePrefix(prefix);
+            assertThatThrownBy(() -> GlobalUniqueSchema.initialScript(properties))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Invalid GlobalUnique database type or table prefix");
+        }
+    }
+
+    @Test
+    void acceptsAnEmptyPrefixAndTheLongestSupportedPostgresPrefix() throws Exception {
+        var properties = new GlobalUniqueProperties();
+        for (String prefix : List.of("", "a".repeat(35))) {
+            properties.setTablePrefix(prefix);
+            String ddl = GlobalUniqueSchema.initialScript(properties).getContentAsString(StandardCharsets.UTF_8);
+            assertThat(ddl)
+                    .contains("CREATE TABLE IF NOT EXISTS " + prefix + "global_unique")
+                    .contains("idx_" + prefix + "global_unique_created_at")
+                    .doesNotContain("loadup_global_unique");
+        }
     }
 
     @Test
