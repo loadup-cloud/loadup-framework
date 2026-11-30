@@ -25,7 +25,7 @@ import org.testcontainers.utility.DockerImageName;
 public final class SharedPostgreSQLContainer {
 
     /** Default PostgreSQL version to use */
-    public static final String DEFAULT_POSTGRES_VERSION = "postgres:18-alpine";
+    public static final String DEFAULT_POSTGRES_VERSION = "postgres:19-alpine";
 
     /** Default database name */
     private static final String DEFAULT_DATABASE_NAME = "testdb";
