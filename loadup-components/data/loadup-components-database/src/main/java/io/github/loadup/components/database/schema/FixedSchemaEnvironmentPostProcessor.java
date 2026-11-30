@@ -17,6 +17,7 @@ package io.github.loadup.components.database.schema;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -52,10 +53,23 @@ public final class FixedSchemaEnvironmentPostProcessor implements EnvironmentPos
         }
         FixedSchemaNames.require(schema);
         requireDeclaredTargets(environment, schema);
-        if (property(environment, POOL_SCHEMA_PROPERTY) == null) {
-            environment
-                    .getPropertySources()
-                    .addFirst(new MapPropertySource(SOURCE_NAME, Map.of(POOL_SCHEMA_PROPERTY, schema)));
+        var defaults = new LinkedHashMap<String, Object>();
+        String url = property(environment, "spring.datasource.hikari.jdbc-url");
+        if (url == null) {
+            url = property(environment, URL_PROPERTY);
+        }
+        if (url != null && url.startsWith("jdbc:mysql:")) {
+            // InnoDB defaults to REPEATABLE READ. LoadUp workflows re-read committed rows
+            // after locking or losing an insert race, just as on PostgreSQL.
+            defaults.put("spring.datasource.hikari.transaction-isolation", "TRANSACTION_READ_COMMITTED");
+            defaults.put("loadup.task.db-type", "mysql");
+            defaults.put("loadup.global-unique.db-type", "mysql");
+        } else {
+            defaults.put(POOL_SCHEMA_PROPERTY, schema);
+        }
+        defaults.keySet().removeIf(key -> property(environment, key) != null);
+        if (!defaults.isEmpty()) {
+            environment.getPropertySources().addFirst(new MapPropertySource(SOURCE_NAME, defaults));
         }
     }
 

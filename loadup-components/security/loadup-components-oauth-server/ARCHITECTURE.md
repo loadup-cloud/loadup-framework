@@ -55,7 +55,7 @@ sequenceDiagram
 
 ## 数据库迁移
 
-Core 提供 PostgreSQL 协议表迁移位置 `classpath:db/loadup-oauth`，包含客户端、授权和同意表。
+Core 在 `classpath:db/{vendor}/loadup-oauth` 提供 PostgreSQL 与 MySQL 的客户端、授权、注册锁表迁移，在 `classpath:db/loadup-oauth` 提供共用的同意表迁移。
 迁移资源放在默认 db/migration 扫描目录之外，由应用显式纳入 Flyway locations，不自动执行初始化 SQL。原始注册/授权迁移内容及版本描述保持不变，以保留既有 Flyway 校验值。
 Pay 特定的旧 settings 清理由 Pay 自身迁移负责。
 

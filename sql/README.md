@@ -1,15 +1,17 @@
 # Framework 完整初始化 SQL
 
-组件的 `src/main/resources/db/schema/*.sql`、Task 的 PostgreSQL `db/task/pg/schema.sql` 和业务模块的
-`src/main/resources/db/migration/framework/<module>/V*.sql`
+组件的 `src/main/resources/db/schema/*.sql`、Task 的 `db/task/<方言>/schema.sql` 和业务模块的
+`src/main/resources/db/<方言>/migration/framework/<module>/V*.sql`
 是维护源；修改源文件后运行：
 
 ```bash
 python3 tools/export-schema.py
 python3 tools/export-schema.py --check
+python3 tools/export-schema.py --vendor mysql
+python3 tools/export-schema.py --vendor mysql --check
 ```
 
-脚本可从任意工作目录调用，固定生成 [framework-schema.sql](framework-schema.sql)。先按路径排列组件模板，
+脚本可从任意工作目录调用，生成 PostgreSQL 的 [framework-schema.sql](framework-schema.sql) 或 MySQL 的 [framework-schema-mysql.sql](framework-schema-mysql.sql)。先按路径排列组件模板，
 再按迁移版本号排列业务模块 SQL，同版本时按路径排序，原样拼接文件。在每段标注路径和 SHA-256；
 不包含生成时间戳，因此相同输入生成相同文件。CI 使用 `--check` 检查新增、修改、删除的源文件是否已同步。
 
@@ -44,6 +46,13 @@ SQL 使用连接的 `search_path`，默认通常为 `public`；自定义 schema 
 Pay 自己的收单、付款等业务表仍由 Pay 应用迁移创建。
 
 整合版只用于空 schema 的一次性初始化。部分业务迁移的表和索引没有 `IF NOT EXISTS`，不能重复导入，
-也不能导入后直接让 Flyway 从头重跑同一批迁移。原有自动迁移文件和启动行为保持不变；
+也不能导入后直接让 Flyway 从头重跑同一批迁移。
 手动管理迁移的环境可配置 `loadup.flyway.migrate-at-start=false`，并由部署方执行应用所需的其他迁移。
 如需切回自动迁移，应先按实际导入的迁移范围建立匹配的 Flyway 基线；脚本不会伪造历史记录或自动 baseline。
+
+
+MySQL 8.0.17+ 环境应先创建使用 `utf8mb4_0900_bin` 的 InnoDB database，再在 Framework 根目录执行：
+
+```bash
+mysql -h 127.0.0.1 -u admin -p loadup_framework < sql/framework-schema-mysql.sql
+```

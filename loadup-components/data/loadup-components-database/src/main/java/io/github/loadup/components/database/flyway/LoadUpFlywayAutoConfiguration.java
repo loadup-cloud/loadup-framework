@@ -18,7 +18,10 @@ package io.github.loadup.components.database.flyway;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.components.database.config.DatabaseProperties;
 import java.nio.charset.Charset;
+import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Locale;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.MigrationVersion;
@@ -64,7 +67,7 @@ public class LoadUpFlywayAutoConfiguration {
 
         // Migration locations
         if (properties.getLocations() != null && properties.getLocations().length > 0) {
-            config.locations(properties.getLocations());
+            config.locations(resolveLocations(dataSource, properties.getLocations()));
             LogUtil.debug(LoadUpFlywayAutoConfiguration.class, ">>> [FLYWAY] Migration locations: {}", (Object)
                     properties.getLocations());
         }
@@ -152,6 +155,20 @@ public class LoadUpFlywayAutoConfiguration {
     public FlywayMigrationInitializer flywayMigrationInitializer(
             Flyway flyway, FlywayMigrationStrategy migrationStrategy) {
         return new FlywayMigrationInitializer(flyway, migrationStrategy);
+    }
+
+    private static String[] resolveLocations(DataSource source, String[] locations) {
+        if (Arrays.stream(locations).noneMatch(location -> location.contains("{vendor}"))) {
+            return locations;
+        }
+        try (var connection = source.getConnection()) {
+            var vendor = connection.getMetaData().getDatabaseProductName().toLowerCase(Locale.ROOT);
+            return Arrays.stream(locations)
+                    .map(location -> location.replace("{vendor}", vendor))
+                    .toArray(String[]::new);
+        } catch (SQLException failure) {
+            throw new IllegalStateException("Cannot resolve Flyway migration vendor", failure);
+        }
     }
 
     /**

@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -187,10 +188,13 @@ public final class OAuthClientManager {
     }
 
     private void lockCreateIdentifier(String identifier) {
-        jdbc.query(
-                "select pg_advisory_xact_lock(hashtextextended(?, 0))",
-                (row, index) -> Boolean.TRUE,
-                "loadup-oauth:create:" + identifier);
+        String vendor = jdbc.execute((ConnectionCallback<String>)
+                connection -> connection.getMetaData().getDatabaseProductName());
+        String insert = "INSERT INTO oauth2_client_create_lock (identifier) VALUES (?) ";
+        String lock = "MySQL".equals(vendor)
+                ? "ON DUPLICATE KEY UPDATE identifier = identifier"
+                : "ON CONFLICT (identifier) DO UPDATE SET identifier = EXCLUDED.identifier";
+        jdbc.update(insert + lock, identifier);
     }
 
     private RegisteredClient mutate(String id, UnaryOperator<RegisteredClient> mutation, boolean validatePolicy) {

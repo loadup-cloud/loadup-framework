@@ -73,3 +73,7 @@ CREATE TABLE oauth2_authorization (
 
 CREATE UNIQUE INDEX oauth2_registered_client_client_id ON oauth2_registered_client(client_id);
 CREATE INDEX oauth2_authorization_client ON oauth2_authorization(registered_client_id);
+
+CREATE TABLE oauth2_client_create_lock (
+    identifier VARCHAR(116) PRIMARY KEY
+);

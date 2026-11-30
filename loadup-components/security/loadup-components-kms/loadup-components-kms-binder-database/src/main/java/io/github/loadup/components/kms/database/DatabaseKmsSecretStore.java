@@ -15,28 +15,31 @@
  */
 package io.github.loadup.components.kms.database;
 
+import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.components.kms.KmsException;
 import io.github.loadup.components.kms.keystore.KeyStoreKmsSecretManager;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.simple.JdbcClient;
 
 public final class DatabaseKmsSecretStore implements KeyStoreKmsSecretManager.Storage {
+    private final JdbcTemplate template;
     private final JdbcClient jdbc;
 
     public DatabaseKmsSecretStore(DataSource dataSource) {
-        this.jdbc = JdbcClient.create(dataSource);
+        this.template = new JdbcTemplate(dataSource);
+        this.jdbc = JdbcClient.create(template);
     }
 
     @Override
     public boolean create(String id, String ciphertext) {
         try {
-            return jdbc.sql("""
+            return JdbcInsert.ifAbsent(template, "PRIMARY", """
                 INSERT INTO kms_secret (id, ciphertext, created_at, updated_at, deleted)
                 VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)
-                ON CONFLICT (id) DO NOTHING
-                """).param(id).param(ciphertext).update() == 1;
+                """, id, ciphertext) == 1;
         } catch (DataAccessException failure) {
             throw new KmsException(KmsException.Code.UNAVAILABLE);
         }

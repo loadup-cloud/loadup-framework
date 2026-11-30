@@ -32,8 +32,8 @@ spring:
 
 - Hikari `schema` 或 JDBC URL 的 `currentSchema` 如有显式配置，必须与目标一致。启动拒绝非空的 Hikari `connection-init-sql` 和 JDBC `options`，包括 Hikari 提供的驱动属性。
 - PostgreSQL 启动校验 `current_schema()` 和完整 `search_path`。搜索路径只能包含配置的 schema，应用运行账号需获得相应权限。
-- MySQL 选择 8.0.17 或以上版本，JDBC URL 中的数据库名与 `loadup.database.schema` 一致。启动通过 `SELECT DATABASE()` 校验实际连接目标。
-- 启用 Flyway 时，按数据库添加 JDBC 驱动和 Flyway 数据库模块。PostgreSQL 使用 `org.postgresql:postgresql` 和 `org.flywaydb:flyway-database-postgresql`，MySQL 使用 `com.mysql:mysql-connector-j` 和 `org.flywaydb:flyway-mysql`。通过 `loadup.flyway.locations` 纳入该部署的迁移目录。通用迁移根也会发现依赖 JAR 的匹配资源。
+- MySQL 选择 8.0.17 或以上版本，JDBC URL 中的数据库名与 `loadup.database.schema` 一致。启动通过 `SELECT DATABASE()` 校验实际连接目标。MySQL JDBC URL 会让框架默认选用 READ COMMITTED 以及 Task、GlobalUnique 的 MySQL 方言。
+- 启用 Flyway 时，按数据库添加 JDBC 驱动和 Flyway 数据库模块。PostgreSQL 使用 `org.postgresql:postgresql` 和 `org.flywaydb:flyway-database-postgresql`，MySQL 使用 `com.mysql:mysql-connector-j` 和 `org.flywaydb:flyway-mysql`。通过 `loadup.flyway.locations` 纳入该部署的迁移目录。通用迁移根也会发现依赖 JAR 的匹配资源。路径中的 `{vendor}` 按实际 JDBC 产品解析为 `postgresql` 或 `mysql`。
 - 组件表模板位于 `db/schema`。在空 schema 初始化时将需要的模板纳入应用迁移。已发布的迁移版本保持内容不变，升级追加新版本。
 
 Task、Scheduler 和 Transfer 使用同一数据源。部署身份通过 `DeploymentIdentity` 表达，锁、AsyncResult 和 DFS 使用各自配置的部署命名空间。
