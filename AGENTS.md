@@ -368,7 +368,7 @@ multipart，下载可以返回流式二进制。`loadup-components-webmvc` 对 A
 - Java **25** | Spring Boot **4.2.0** | Spring Data JDBC + Spring JDBC
 - MySQL 8.0+ | Caffeine（本地）| Redis/Redisson（分布式）
 - Resilience4j **2.4.0**（容错；版本由 loadup-framework-bom BOM 统一，跟随 Spring Cloud 2026.0.x）
-- JUnit **6.1.3**（由 Spring Boot BOM 管理）+ `loadup-testify-spring-boot-starter` + Testcontainers
+- JUnit **6.1.3**（由 Spring Boot BOM 管理）+ `loadup-testify` + Testcontainers
 - SpringDoc + Scalar | Spotless (Palantir Java Format) | Maven
 - License: **Apache-2.0**
 
