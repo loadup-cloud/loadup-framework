@@ -4,8 +4,7 @@
 
 ## 接入
 
-引入 `io.github.loadup-cloud:loadup-components-task`，将所选数据库的 `db/task/pg/schema.sql` 或
-`db/task/mysql/schema.sql` 纳入应用的初始迁移。业务写入与任务提交必须使用同一 DataSource、同一 Spring JDBC 事务管理器。
+引入 `io.github.loadup-cloud:loadup-components-task`，在应用的初始迁移中创建任务表。业务写入与任务提交必须使用同一 DataSource、同一 Spring JDBC 事务管理器。
 
 ```java
 @Transactional
@@ -55,12 +54,17 @@ loadup:
         exponential: false
 ```
 
-`db-type` 选择 `pg` 或 `mysql`，默认 `pg`。MySQL 使用 8.0.17 及以上版本和 InnoDB。运行 SQL 按方言从
-`db/task/<db-type>/queries.sql` 加载。配置只选择 SQL，数据库连接仍由应用提供。
+`db-type` 选择 `pg` 或 `mysql`，默认 `pg`。MySQL 使用 8.0.17 及以上版本和 InnoDB。运行时查询集中在 `TaskSql.Query` 中，由 `db-type` 选择对应方言。配置只选择 SQL，数据库连接仍由应用提供。
 
 `table-prefix` 默认是 `loadup_`，应用于 `task` 和 `task_operation`。前缀可留空，非空时以小写字母开头，只含小写字母、数字和下划线，最多
-49 个字符。初始化脚本使用默认前缀。自定义时，先在应用的迁移中替换表及索引的 `loadup_` 前缀，再将同一值配置到
-`loadup.task.table-prefix`。已有表的前缀变更由应用迁移处理。
+49 个字符。应用的初始迁移可将绑定后的 `TaskProperties` 传给 `TaskSchema.initialScript`，在迁移连接上执行返回的脚本。例如：
+
+```java
+ScriptUtils.executeSqlScript(connection, TaskSchema.initialScript(taskProperties));
+```
+
+该入口读取对应方言的 `db/task/pg/schema.sql` 或 `db/task/mysql/schema.sql`，为表和索引应用同一前缀。例如 `ops_` 会生成
+`ops_task` 和 `ops_task_operation`。直接执行原始 SQL 文件会使用默认前缀 `loadup_`。已有库更换前缀时，应通过新的版本化迁移重命名已有表及索引。
 
 `trigger` 选择扫描入口。默认 `local`，上一批结束后按 `poll-interval` 等待，默认 1 分钟。`scheduler` 关闭本地轮询，由
 Scheduler 唤醒同一个 Dispatcher。每次最多处理 `batch-size` 条（默认 10），逐条领取后立即执行。

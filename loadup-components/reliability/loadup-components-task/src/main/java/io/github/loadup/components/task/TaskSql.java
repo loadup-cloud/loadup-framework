@@ -15,62 +15,157 @@
  */
 package io.github.loadup.components.task;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.util.EnumMap;
-import java.util.Locale;
 import java.util.Map;
-import java.util.regex.Pattern;
-import org.springframework.core.io.ClassPathResource;
 
 final class TaskSql {
     enum Query {
-        UPSERT,
-        LOCK_BY_BUSINESS,
-        RECOVER_EXPIRED,
-        CLAIM_CANDIDATE,
-        CLAIM,
-        LOCK_OWNER,
-        COMPLETE,
-        FAIL,
-        FIND_BY_ID,
-        FIND_BY_BUSINESS,
-        FIND_FAILURES,
-        CANCEL,
-        RESCHEDULE,
-        RETRY_FAILED,
-        INSERT_OPERATION,
-        COUNT_PENDING,
-        COUNT_FAILED,
-        OLDEST_PENDING
+        UPSERT("""
+                INSERT INTO loadup_task(id, created_at, updated_at, task_type, biz_id, payload, trace_id,
+                    status, next_execute_at, max_attempts)
+                VALUES (?, clock_timestamp()::timestamp, clock_timestamp()::timestamp, ?, ?, ?, ?, 'PENDING',
+                    COALESCE(?, clock_timestamp()::timestamp), ?)
+                ON CONFLICT (task_type, biz_id) DO UPDATE SET biz_id = EXCLUDED.biz_id
+                """, """
+                INSERT INTO loadup_task(id, created_at, updated_at, task_type, biz_id, payload, trace_id,
+                    status, next_execute_at, max_attempts)
+                VALUES (?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), ?, ?, ?, ?, 'PENDING',
+                    COALESCE(?, CURRENT_TIMESTAMP(6)), ?)
+                ON DUPLICATE KEY UPDATE id = id
+                """),
+        LOCK_BY_BUSINESS("SELECT * FROM loadup_task WHERE task_type = ? AND biz_id = ? FOR UPDATE"),
+        RECOVER_EXPIRED("""
+                UPDATE loadup_task
+                SET status = 'FAILED', claim_token = NULL, lease_until = NULL, last_error = 'LeaseExpired', updated_at = clock_timestamp()::timestamp
+                WHERE status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp AND attempts >= max_attempts
+                  AND task_type IN (:taskTypes)
+                """, """
+                UPDATE loadup_task
+                SET status = 'FAILED', claim_token = NULL, lease_until = NULL, last_error = 'LeaseExpired', updated_at = CURRENT_TIMESTAMP(6)
+                WHERE status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6) AND attempts >= max_attempts
+                  AND CAST(task_type AS BINARY) IN (:taskTypes)
+                """),
+        CLAIM_CANDIDATE("""
+                SELECT * FROM loadup_task
+                WHERE task_type IN (:taskTypes) AND attempts < max_attempts
+                  AND ((status = 'PENDING' AND next_execute_at <= clock_timestamp()::timestamp)
+                    OR (status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp))
+                ORDER BY next_execute_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+                """, """
+                SELECT * FROM loadup_task
+                WHERE CAST(task_type AS BINARY) IN (:taskTypes) AND attempts < max_attempts
+                  AND ((status = 'PENDING' AND next_execute_at <= CURRENT_TIMESTAMP(6))
+                    OR (status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6)))
+                ORDER BY next_execute_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
+                """),
+        CLAIM("""
+                UPDATE loadup_task
+                SET status = 'RUNNING', attempts = attempts + 1, claim_token = ?,
+                    lease_until = clock_timestamp()::timestamp + CAST(? AS BIGINT) * INTERVAL '1 millisecond', updated_at = clock_timestamp()::timestamp
+                WHERE id = ?
+                """, """
+                UPDATE loadup_task
+                SET status = 'RUNNING', attempts = attempts + 1, claim_token = ?,
+                    lease_until = TIMESTAMPADD(MICROSECOND, ? * 1000, CURRENT_TIMESTAMP(6)), updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = ?
+                """),
+        LOCK_OWNER("""
+                SELECT id FROM loadup_task
+                WHERE id = ? AND status = 'RUNNING' AND claim_token = ? FOR UPDATE
+                """),
+        COMPLETE("""
+                DELETE FROM loadup_task
+                WHERE id = ? AND status = 'RUNNING' AND claim_token = ? AND lease_until > clock_timestamp()::timestamp
+                """, """
+                DELETE FROM loadup_task
+                WHERE id = ? AND status = 'RUNNING' AND claim_token = ? AND lease_until > CURRENT_TIMESTAMP(6)
+                """),
+        FAIL("""
+                UPDATE loadup_task
+                SET status = ?, claim_token = NULL, lease_until = NULL, last_error = ?,
+                    next_execute_at = COALESCE(clock_timestamp()::timestamp + CAST(? AS BIGINT) * INTERVAL '1 millisecond', next_execute_at), updated_at = clock_timestamp()::timestamp
+                WHERE id = ? AND status = 'RUNNING' AND claim_token = ? AND lease_until > clock_timestamp()::timestamp
+                """, """
+                UPDATE loadup_task
+                SET status = ?, claim_token = NULL, lease_until = NULL, last_error = ?,
+                    next_execute_at = COALESCE(TIMESTAMPADD(MICROSECOND, ? * 1000, CURRENT_TIMESTAMP(6)), next_execute_at), updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = ? AND status = 'RUNNING' AND claim_token = ? AND lease_until > CURRENT_TIMESTAMP(6)
+                """),
+        FIND_BY_ID("SELECT * FROM loadup_task WHERE id = ?"),
+        FIND_BY_BUSINESS("SELECT * FROM loadup_task WHERE task_type = ? AND biz_id = ?"),
+        FIND_FAILURES("SELECT * FROM loadup_task WHERE status = 'FAILED' ORDER BY created_at, id LIMIT ?"),
+        CANCEL("""
+                UPDATE loadup_task
+                SET status = 'CANCELLED', claim_token = NULL, lease_until = NULL, updated_at = clock_timestamp()::timestamp
+                WHERE id = ? AND status IN ('PENDING', 'RUNNING', 'FAILED')
+                """, """
+                UPDATE loadup_task
+                SET status = 'CANCELLED', claim_token = NULL, lease_until = NULL, updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = ? AND status IN ('PENDING', 'RUNNING', 'FAILED')
+                """),
+        RESCHEDULE("""
+                UPDATE loadup_task
+                SET status = 'PENDING', next_execute_at = ?, attempts = 0,
+                    claim_token = NULL, lease_until = NULL, last_error = NULL, updated_at = clock_timestamp()::timestamp
+                WHERE id = ? AND status IN ('PENDING', 'FAILED', 'CANCELLED')
+                """, """
+                UPDATE loadup_task
+                SET status = 'PENDING', next_execute_at = ?, attempts = 0,
+                    claim_token = NULL, lease_until = NULL, last_error = NULL, updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = ? AND status IN ('PENDING', 'FAILED', 'CANCELLED')
+                """),
+        RETRY_FAILED("""
+                UPDATE loadup_task
+                SET status = 'PENDING', next_execute_at = clock_timestamp()::timestamp, attempts = 0,
+                    claim_token = NULL, lease_until = NULL, last_error = NULL, updated_at = clock_timestamp()::timestamp
+                WHERE id = ? AND status = 'FAILED'
+                """, """
+                UPDATE loadup_task
+                SET status = 'PENDING', next_execute_at = CURRENT_TIMESTAMP(6), attempts = 0,
+                    claim_token = NULL, lease_until = NULL, last_error = NULL, updated_at = CURRENT_TIMESTAMP(6)
+                WHERE id = ? AND status = 'FAILED'
+                """),
+        INSERT_OPERATION("""
+                INSERT INTO loadup_task_operation(id, created_at, updated_at, task_id, operator_id, reason)
+                VALUES (?, clock_timestamp()::timestamp, clock_timestamp()::timestamp, ?, ?, ?)
+                """, """
+                INSERT INTO loadup_task_operation(id, created_at, updated_at, task_id, operator_id, reason)
+                VALUES (?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), ?, ?, ?)
+                """),
+        COUNT_PENDING("SELECT COUNT(*) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING')"),
+        COUNT_FAILED("SELECT COUNT(*) FROM loadup_task WHERE status = 'FAILED'"),
+        OLDEST_PENDING("""
+                SELECT COALESCE(CAST(EXTRACT(EPOCH FROM (clock_timestamp()::timestamp - MIN(created_at))) AS BIGINT), 0) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING')
+                """, """
+                SELECT COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_at), CURRENT_TIMESTAMP(6)), 0) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING')
+                """);
+
+        private final String postgres;
+        private final String mysql;
+
+        Query(String sql) {
+            this(sql, sql);
+        }
+
+        Query(String postgres, String mysql) {
+            this.postgres = postgres;
+            this.mysql = mysql;
+        }
+
+        String template(TaskProperties.DbType dbType) {
+            return switch (dbType) {
+                case PG -> postgres;
+                case MYSQL -> mysql;
+            };
+        }
     }
 
-    private static final Pattern HEADER = Pattern.compile("(?m)^-- name: ([A-Z_]+)\\R");
-    private final Map<Query, String> statements;
+    private final Map<Query, String> statements = new EnumMap<>(Query.class);
 
     TaskSql(TaskProperties properties) {
-        String dialect = properties.getDbType().name().toLowerCase(Locale.ROOT);
-        var resource = new ClassPathResource("db/task/" + dialect + "/queries.sql");
-        try (var input = resource.getInputStream()) {
-            String content = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            var headers = HEADER.matcher(content).results().toList();
-            var queries = new EnumMap<Query, String>(Query.class);
-            for (int i = 0; i < headers.size(); i++) {
-                var header = headers.get(i);
-                Query key = Query.valueOf(header.group(1));
-                int start = header.end();
-                int end = i + 1 < headers.size() ? headers.get(i + 1).start() : content.length();
-                String sql = content.substring(start, end).strip().replace("{{prefix}}", properties.getTablePrefix());
-                if (sql.isEmpty() || queries.putIfAbsent(key, sql) != null) {
-                    throw new IllegalStateException("Empty or duplicate task SQL statement: " + key);
-                }
-            }
-            if (queries.size() != Query.values().length) {
-                throw new IllegalStateException("Incomplete task SQL set: " + dialect);
-            }
-            statements = Map.copyOf(queries);
-        } catch (IOException failure) {
-            throw new IllegalStateException("Cannot load task SQL set: " + dialect, failure);
+        for (Query query : Query.values()) {
+            String template = query.template(properties.getDbType()).strip();
+            statements.put(query, TaskSchema.withTablePrefix(template, properties.getTablePrefix()));
         }
     }
 

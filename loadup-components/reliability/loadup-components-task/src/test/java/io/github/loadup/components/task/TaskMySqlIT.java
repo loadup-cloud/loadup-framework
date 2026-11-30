@@ -21,16 +21,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.List;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ByteArrayResource;
-import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -50,14 +46,9 @@ class TaskMySqlIT {
     void prefixedQueueDeduplicatesAndDeletesOnlyTheCurrentClaim(
             @Autowired DataSource source,
             @Autowired JdbcTaskRepository tasks,
-            @Autowired PlatformTransactionManager manager)
-            throws IOException {
-        var ddl = new ClassPathResource("db/task/mysql/schema.sql");
-        try (var input = ddl.getInputStream()) {
-            var script = new String(input.readAllBytes(), StandardCharsets.UTF_8).replace("loadup_", "ops_");
-            new ResourceDatabasePopulator(new ByteArrayResource(script.getBytes(StandardCharsets.UTF_8)))
-                    .execute(source);
-        }
+            @Autowired PlatformTransactionManager manager,
+            @Autowired TaskProperties properties) {
+        new ResourceDatabasePopulator(TaskSchema.initialScript(properties)).execute(source);
 
         var transaction = new TransactionTemplate(manager);
         var jdbc = new JdbcTemplate(source);
