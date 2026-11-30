@@ -1,6 +1,6 @@
 # Database 组件接入手册
 
-提供 Spring Data JDBC 和 Spring JDBC 集成、PostgreSQL 固定 schema、事务及业务 ID 分配。宿主负责数据源、驱动和业务迁移。
+提供 Spring Data JDBC 和 Spring JDBC 集成、PostgreSQL / MySQL 固定库、事务及业务 ID 分配。每个部署选择一种数据库，宿主负责数据源、驱动和业务迁移。
 
 ## Maven 依赖
 
@@ -31,8 +31,9 @@ spring:
 ```
 
 - Hikari `schema` 或 JDBC URL 的 `currentSchema` 如有显式配置，必须与目标一致。启动拒绝非空的 Hikari `connection-init-sql` 和 JDBC `options`，包括 Hikari 提供的驱动属性。
-- 启动校验 `current_schema()` 和完整 `search_path`。搜索路径只能包含配置的 schema，应用运行账号需获得相应权限。
-- 启用 Flyway 时添加 Flyway 和 PostgreSQL 适配工件。通过 `loadup.flyway.locations` 纳入应用自有与获准的模块目录，例如 `classpath:db/migration/pay/admin` 或 `classpath:db/migration/framework/upms`。通用迁移根也会发现依赖 JAR 的匹配资源。
+- PostgreSQL 启动校验 `current_schema()` 和完整 `search_path`。搜索路径只能包含配置的 schema，应用运行账号需获得相应权限。
+- MySQL 选择 8.0.17 或以上版本，JDBC URL 中的数据库名与 `loadup.database.schema` 一致。启动通过 `SELECT DATABASE()` 校验实际连接目标。
+- 启用 Flyway 时，按数据库添加 JDBC 驱动和 Flyway 数据库模块。PostgreSQL 使用 `org.postgresql:postgresql` 和 `org.flywaydb:flyway-database-postgresql`，MySQL 使用 `com.mysql:mysql-connector-j` 和 `org.flywaydb:flyway-mysql`。通过 `loadup.flyway.locations` 纳入该部署的迁移目录。通用迁移根也会发现依赖 JAR 的匹配资源。
 - 组件表模板位于 `db/schema`。在空 schema 初始化时将需要的模板纳入应用迁移。已发布的迁移版本保持内容不变，升级追加新版本。
 
 Task、Scheduler 和 Transfer 使用同一数据源。部署身份通过 `DeploymentIdentity` 表达，锁、AsyncResult 和 DFS 使用各自配置的部署命名空间。
@@ -48,7 +49,16 @@ Task、Scheduler 和 Transfer 使用同一数据源。部署身份通过 `Deploy
 
 启用 Sequence 时，默认 `IdGenerator` 为 `BusinessIdGenerator`。持久化写入显式申请 ID。消费应用可以提供单一 `IdGenerator` Bean（如 `UuidV7IdGenerator`）替换默认实现。关闭 `loadup.database.sequence.enabled` 时必须提供替代实现。显式设置的 ID 保留。
 
-Sequence 默认开启。使用前将 `db/schema/sequence_allocation.sql` 作为应用自有版本化迁移纳入 Flyway。每个编码站点应有一个权威分配数据库。故障切换或恢复时保留已提交的分配上界，限制序列行被删除或重置。
+Sequence 默认开启，号段分配器根据 JDBC 连接元数据选择 SQL。使用前，将对应脚本作为应用自有版本化迁移纳入 Flyway。
+
+| 数据库 | 号段表脚本 |
+| --- | --- |
+| PostgreSQL | `db/schema/sequence_allocation.sql` |
+| MySQL | `db/schema/mysql/V1__sequence_allocation.sql` |
+
+MySQL 独立初始化号段表时，可以将 `loadup.flyway.locations` 指向 `classpath:db/schema/mysql`。和业务迁移共用版本序列时，把脚本复制到应用自己的 MySQL 迁移目录，并分配该目录中的下一可用版本。
+
+每个编码站点应有一个权威分配数据库。故障切换或恢复时保留已提交的分配上界，限制序列行被删除或重置。
 
 ```yaml
 loadup:
@@ -101,12 +111,12 @@ long[] batch = sequence.nextBatch(scope, 100);
 
 存在共享 `MeterRegistry` 时，组件记录 `loadup.database.sequence.issued`、`loadup.database.sequence.refill` 和 `loadup.database.sequence.failures`。失败指标使用低基数的 `reason` 枚举。部署验收检查固定 schema、数据库权限、冷启动与补段延迟，并演练分配数据库切换和恢复。
 
-需要验证该组件时可执行以下定向测试，数据库 IT 需要 Docker 和 PostgreSQL 容器。
+需要验证该组件时可执行以下定向验证，数据库集成测试需要 Docker、PostgreSQL 和 MySQL 容器。
 
 ```shell
-mvnd clean test -pl loadup-components/data/loadup-components-database -am \
-  -Dtest=BusinessIdTest,SegmentSequenceTest,DatabaseSequenceIT \
-  -Dsurefire.failIfNoSpecifiedTests=false -Dspotless.skip=true -Dspotbugs.skip=true
+mvnd clean verify -pl :loadup-components-database \
+  -Dtest=BusinessIdTest,SegmentSequenceTest \
+  -Dit.test=DatabaseSequenceIT,DatabaseSequenceMySqlIT
 ```
 
 [数据库架构](ARCHITECTURE.md)

@@ -13,9 +13,9 @@ flowchart TD
     JDBC --> Tx
     Config["loadup.database.schema"] --> Pool["Hikari 固定物理连接 schema"]
     Config --> Flyway["Flyway defaultSchema 与 schemas"]
-    Config --> Verifier["启动验证当前 schema 与搜索路径"]
+    Config --> Verifier["启动验证连接目标"]
     Pool --> Tx
-    Tx --> Schema["固定 PostgreSQL schema"]
+    Tx --> Schema["固定 PostgreSQL schema 或 MySQL database"]
     Flyway --> Schema
 ```
 
@@ -33,7 +33,7 @@ flowchart TD
 
 ## 固定 schema 与迁移归属
 
-`FixedSchemaEnvironmentPostProcessor` 对齐连接池的 schema，拒绝不一致的显式 schema 和可改变连接初始状态的配置。`FixedSchemaVerifier` 在 Worker 等后台执行器开始前验证 `current_schema()` 与完整 `search_path`。请求和后台任务共用固定数据源，部署身份与连接目标分别配置。
+`FixedSchemaEnvironmentPostProcessor` 对齐连接池的 schema，拒绝不一致的显式 schema 和可改变连接初始状态的配置。`FixedSchemaVerifier` 在 Worker 等后台执行器开始前验证连接目标。PostgreSQL 验证 `current_schema()` 和完整 `search_path`，MySQL 验证 `DATABASE()`。请求和后台任务共用固定数据源，部署身份与连接目标分别配置。
 
 数据库角色负责实际访问边界。迁移与运行账号按部署分权，跨 schema 权限需在目标数据库验收。非关系存储按部署配置自己的命名空间。
 
@@ -42,6 +42,8 @@ flowchart TD
 ## 序列分配
 
 `BusinessIdGenerator` 在 Sequence 可用时提供默认应用 ID。Sequence 通过 Spring JDBC 以独立的 `REQUIRES_NEW` 事务预留区间，按 schema 内唯一 `scope_key` 更新分配上界，业务回滚后号码仍然有效。
+
+分配器启动时从数据源识别方言。PostgreSQL 用 `ON CONFLICT (scope_key) DO NOTHING`，MySQL 用 InnoDB 的 `ON DUPLICATE KEY UPDATE` 锁定已存在的记录并保留原值。两种数据库随后都按作用域执行 `SELECT … FOR UPDATE`、校验原始上限并推进已分配上界。MySQL DDL 从专用 Flyway 目录加载，作用域键使用区分大小写的排序规则。
 
 每个作用域持有一个活跃区间和最多一个备用区间，剩余 20% 时开始预取。热路径用原子操作领取号段中的号码，并发冷启动共享一次分配。初始化和死锁等短暂故障在新事务中有限重试并加入抖动。预取失败保留当前区间，失败冷却抑制重复分配请求。队列拒绝、超时、容量耗尽、最大值不一致和作用域接纳失败通过带 `DatabaseResultCodeEnum` 的 `CommonException` 报告。
 

@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import java.time.Clock;
@@ -28,11 +29,13 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
@@ -152,4 +155,82 @@ class DatabaseSequenceIT {
     @SpringBootConfiguration
     @EnableAutoConfiguration
     static class Application {}
+}
+
+@SpringBootTest(
+        classes = DatabaseSequenceIT.Application.class,
+        properties = {
+            "loadup.database.schema=testdb",
+            "loadup.flyway.locations=classpath:db/schema/mysql",
+            "loadup.flyway.migrate-at-start=true"
+        })
+@ActiveProfiles("test")
+@EnableTestContainers(value = ContainerType.MYSQL, reuse = false)
+class DatabaseSequenceMySqlIT {
+    @Test
+    void flywayMigratesTheFixedDatabaseAndEnablesPublicIdApis(
+            @Autowired Flyway flyway, @Autowired Sequence sequence, @Autowired IdGenerator ids) {
+        assertThat(flyway.getConfiguration().getDefaultSchema()).isEqualTo("testdb");
+        assertThat(flyway.info().applied())
+                .extracting(migration -> migration.getScript())
+                .containsExactly("V1__sequence_allocation.sql");
+        assertThat(flyway.migrate().migrationsExecuted).isZero();
+
+        assertThat(sequence.nextBatch(new SequenceScope("case", null, 100), 2)).containsExactly(1, 2);
+        assertThat(sequence.next(new SequenceScope("CASE", null, 100))).isEqualTo(1);
+        String first = ids.generate();
+        assertThat(first).isNotBlank();
+        assertThat(ids.generate()).isNotBlank().isNotEqualTo(first);
+    }
+
+    @Test
+    void concurrentFirstUseReservesDistinctRanges(@Autowired SequenceRangeAllocator allocator) throws Exception {
+        var scope = new SequenceScope("concurrent", null, 100);
+        var start = new CountDownLatch(1);
+        try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
+            var tasks = new ArrayList<Future<SequenceRange>>();
+            for (int i = 0; i < 8; i++) {
+                tasks.add(workers.submit(() -> {
+                    start.await();
+                    return allocator.reserve(scope, 5);
+                }));
+            }
+            start.countDown();
+
+            var ranges = new ArrayList<SequenceRange>();
+            for (var task : tasks) {
+                ranges.add(task.get(20, TimeUnit.SECONDS));
+            }
+            assertThat(ranges)
+                    .containsExactlyInAnyOrderElementsOf(List.of(
+                            new SequenceRange(1, 5),
+                            new SequenceRange(6, 10),
+                            new SequenceRange(11, 15),
+                            new SequenceRange(16, 20),
+                            new SequenceRange(21, 25),
+                            new SequenceRange(26, 30),
+                            new SequenceRange(31, 35),
+                            new SequenceRange(36, 40)));
+        }
+    }
+
+    @Test
+    void reservationsSurviveCallerRollbackAndPreserveTheOriginalLimit(
+            @Autowired SequenceRangeAllocator allocator, @Autowired PlatformTransactionManager manager) {
+        var scope = new SequenceScope("bounded", null, 13);
+        new TransactionTemplate(manager).executeWithoutResult(status -> {
+            assertThat(allocator.reserve(scope, 10)).isEqualTo(new SequenceRange(1, 10));
+            status.setRollbackOnly();
+        });
+        assertThatThrownBy(() -> allocator.reserve(new SequenceScope("bounded", null, 14), 1))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure ->
+                                assertThat(failure.getResultCode()).isEqualTo(DatabaseResultCodeEnum.CONFIG_CONFLICT));
+        assertThat(allocator.reserve(scope, 10)).isEqualTo(new SequenceRange(11, 13));
+        assertThatThrownBy(() -> allocator.reserve(scope, 1))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure -> assertThat(failure.getResultCode()).isEqualTo(DatabaseResultCodeEnum.EXHAUSTED));
+    }
 }

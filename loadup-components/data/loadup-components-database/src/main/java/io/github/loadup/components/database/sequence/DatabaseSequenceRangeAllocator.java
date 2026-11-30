@@ -23,6 +23,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.TransientDataAccessException;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -30,17 +31,36 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public final class DatabaseSequenceRangeAllocator implements SequenceRangeAllocator {
+    private static final String INSERT_ALLOCATION = """
+            INSERT INTO loadup_sequence_allocation
+                (id, created_at, updated_at, deleted, scope_key, max_allocated, max_value)
+            VALUES (?, ?, ?, FALSE, ?, 0, ?)
+            """;
+
     private final JdbcTemplate jdbc;
     private final Clock clock;
     private final TransactionTemplate transaction;
+    private final String insertAllocation;
 
     public DatabaseSequenceRangeAllocator(JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock) {
         this.jdbc = jdbc;
         this.clock = clock;
+        insertAllocation = insertAllocationSql(jdbc.execute((ConnectionCallback<String>)
+                connection -> connection.getMetaData().getDatabaseProductName()));
         transaction = new TransactionTemplate(manager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         transaction.setTimeout(3);
+    }
+
+    private static String insertAllocationSql(String databaseProduct) {
+        return switch (databaseProduct) {
+            case "PostgreSQL" -> INSERT_ALLOCATION + "ON CONFLICT (scope_key) DO NOTHING";
+            // Acquire the exclusive row lock on a duplicate without changing the stored allocation.
+            case "MySQL" -> INSERT_ALLOCATION + "ON DUPLICATE KEY UPDATE id = id";
+            default ->
+                throw new IllegalArgumentException("Unsupported database for sequence allocation: " + databaseProduct);
+        };
     }
 
     public SequenceRange reserve(SequenceScope scope, int step) {
@@ -68,12 +88,7 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
 
     private SequenceRange allocate(SequenceScope scope, int step) {
         LocalDateTime now = LocalDateTime.now(clock);
-        jdbc.update("""
-            INSERT INTO loadup_sequence_allocation
-                (id, created_at, updated_at, deleted, scope_key, max_allocated, max_value)
-            VALUES (?, ?, ?, FALSE, ?, 0, ?)
-            ON CONFLICT (scope_key) DO NOTHING
-            """, UUID.randomUUID().toString(), now, now, scope.key(), scope.maximum());
+        jdbc.update(insertAllocation, UUID.randomUUID().toString(), now, now, scope.key(), scope.maximum());
         Allocation row = jdbc.queryForObject(
                 """
                 SELECT max_allocated, max_value, deleted FROM loadup_sequence_allocation
