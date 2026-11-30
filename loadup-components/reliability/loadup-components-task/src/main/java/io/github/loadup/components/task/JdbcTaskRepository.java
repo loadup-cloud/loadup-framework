@@ -172,8 +172,9 @@ public class JdbcTaskRepository implements TaskTemplate {
         String error = errorType.substring(0, Math.min(256, errorType.length()));
         boolean exhausted = claim.attempt() >= claim.event().maxAttempts();
         String status = exhausted ? "FAILED" : "PENDING";
-        Long retryDelayMillis =
-                exhausted ? null : properties.policy(claim.event().taskType()).retryDelayMillis(claim.attempt());
+        Long retryDelayMillis = exhausted
+                ? null
+                : properties.policy(claim.event().taskType()).retryBackoff().delayMillis(claim.attempt());
         return Boolean.TRUE.equals(transactions.execute(tx -> lockOwner(claim)
                 && jdbc.update(
                                 sql.get(Query.FAIL),

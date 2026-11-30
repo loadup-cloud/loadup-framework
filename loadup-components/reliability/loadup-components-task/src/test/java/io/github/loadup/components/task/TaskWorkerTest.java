@@ -30,6 +30,7 @@ import io.github.loadup.commons.context.ContextHolder;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CountDownLatch;
@@ -47,10 +48,14 @@ class TaskWorkerTest {
     }
 
     private static JdbcTaskRepository.Claim claim(String traceId) {
+        return claim("payment.completed", "event-id", traceId);
+    }
+
+    private static JdbcTaskRepository.Claim claim(String taskType, String eventId, String traceId) {
         return new JdbcTaskRepository.Claim(
                 new TaskExecution(
-                        "event-id",
-                        TaskSubmission.immediate("payment.completed", "order-id", "{}"),
+                        eventId,
+                        TaskSubmission.immediate(taskType, "order-id", "{}"),
                         Instant.parse("2026-10-14T00:00:00Z"),
                         traceId),
                 "lease-token",
@@ -58,9 +63,13 @@ class TaskWorkerTest {
     }
 
     private static TaskHandler handler(HandlerAction action) {
+        return handler("payment.completed", action);
+    }
+
+    private static TaskHandler handler(String taskType, HandlerAction action) {
         return new TaskHandler() {
             public String taskType() {
-                return "payment.completed";
+                return taskType;
             }
 
             public void handle(TaskExecution event) throws Exception {
@@ -215,6 +224,39 @@ class TaskWorkerTest {
         when(other.taskType()).thenReturn("refund.completed");
         new TaskDispatcher(repository, settings, List.of(handler(event -> {}), other), null).execute();
         verify(repository).claim(List.of("payment.completed"));
+    }
+
+    @Test
+    void scansReadyTypesInRoundsWithinEachTypeBudget() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        when(repository.claim(List.of("payment.completed")))
+                .thenReturn(
+                        Optional.of(claim("payment.completed", "payment-1", null)),
+                        Optional.of(claim("payment.completed", "payment-2", null)),
+                        Optional.of(claim("payment.completed", "payment-3", null)));
+        when(repository.claim(List.of("payment.expired"))).thenReturn(Optional.empty());
+        when(repository.claim(List.of("refund.completed")))
+                .thenReturn(Optional.of(claim("refund.completed", "refund-1", null)), Optional.empty());
+        when(repository.complete(any())).thenReturn(true);
+        var delivered = new ArrayList<String>();
+        HandlerAction delivery = event -> delivered.add(event.id());
+        var settings = properties();
+        settings.setBatchSize(2);
+        var handlers =
+                List.of(handler("refund.completed", delivery), handler("payment.expired", delivery), handler(delivery));
+
+        new TaskDispatcher(repository, settings, handlers, null).execute();
+
+        assertThat(delivered).containsExactly("payment-1", "refund-1", "payment-2");
+        verify(repository, times(2)).claim(List.of("payment.completed"));
+        verify(repository).claim(List.of("payment.expired"));
+        verify(repository, times(2)).claim(List.of("refund.completed"));
     }
 
     @Test

@@ -50,9 +50,36 @@ loadup:
       "[order.expire]":
         max-attempts: 5
         lease: PT5M
+        backoff: fixed
         retry-delay: PT1M
-        exponential: false
+      "[order.notify]":
+        backoff: exponential
+        retry-delay: 10s
+      "[order.refresh]":
+        backoff: linear
+        retry-delay: 5s
+      "[order.recover]":
+        backoff: fibonacci
+        retry-delay: 5s
+      "[order.sync]":
+        backoff: sequence
+        retry-intervals: [5s, 30s, 2m]
 ```
+
+`types` 的键对应 `TaskHandler.taskType()`，含点的类型用 `"[order.expire]"` 保留完整键名。各类型可覆盖
+`max-attempts`（含首次执行，默认 8）和 `lease`（默认 2 分钟）。省略 `backoff` 时使用指数退避，基础间隔继承全局
+`retry-delay`（默认 5 秒）。
+
+| `backoff` | 间隔配置 | 失败后的间隔 |
+|---|---|---|
+| `fixed` | `retry-delay`，可继承全局值 | 每次等待相同时间 |
+| `exponential` | `retry-delay`，可继承全局值 | 首次等待基础间隔，随后翻倍，指数最高为 20，最终间隔最多 24 小时 |
+| `linear` | `retry-delay`，可继承全局值 | 基础间隔乘以本次尝试序号，依次为 1、2、3、4 倍，最多 24 小时 |
+| `fibonacci` | `retry-delay`，可继承全局值 | 基础间隔依次乘以 1、1、2、3、5、8 等斐波那契数，最多 24 小时 |
+| `sequence` | 非空 `retry-intervals` | 首次失败取第一项，后续依次取值，用完后沿用最后一项 |
+
+间隔有效范围为 1 毫秒到 24 小时。序列策略使用 `retry-intervals`，其余策略使用 `retry-delay`。
+原类型配置中的 `exponential: false` 改为 `backoff: fixed`，`exponential: true` 改为 `backoff: exponential`。
 
 `db-type` 选择 `pg` 或 `mysql`，默认 `pg`。MySQL 使用 8.0.17 及以上版本和 InnoDB。运行时查询集中在 `TaskSql.Query` 中，由 `db-type` 选择对应方言。配置只选择 SQL，数据库连接仍由应用提供。
 
@@ -67,7 +94,8 @@ ScriptUtils.executeSqlScript(connection, TaskSchema.initialScript(taskProperties
 `ops_task` 和 `ops_task_operation`。直接执行原始 SQL 文件会使用默认前缀 `loadup_`。已有库更换前缀时，应通过新的版本化迁移重命名已有表及索引。
 
 `trigger` 选择扫描入口。默认 `local`，上一批结束后按 `poll-interval` 等待，默认 1 分钟。`scheduler` 关闭本地轮询，由
-Scheduler 唤醒同一个 Dispatcher。每次最多处理 `batch-size` 条（默认 10），逐条领取后立即执行。
+Scheduler 唤醒同一个 Dispatcher。每次扫描按任务类型轮流领取，每轮从每个类型最多领取一条，每个类型在一次扫描中累计最多领取
+`batch-size` 条（默认 10）。某个类型当前没有可领取的任务时，本次扫描跳过该类型并继续处理其他类型。逐条领取后立即执行。
 
 使用 Scheduler 时，应用需引入一个 Scheduler binder（Local 或 PowerJob）。例如：
 
@@ -95,9 +123,6 @@ submit 返回任务 ID；find(id) 查询完整任务，find(type,bizId) 返回�
 PENDING/RUNNING/FAILED；reschedule(id,time) 支持 PENDING/FAILED/CANCELLED；retryFailed(id,operator,reason) 只接受
 FAILED，保留任务 ID、payload 和原计划时间并记录人工操作。
 
-`types` 可省略或配置为空。默认最多尝试 8 次（含首次执行），租约 2 分钟，重试从 5 秒开始按指数退避，最长 24 小时。按类型可覆盖
-`max-attempts`、`lease`、`retry-delay`、`exponential`，部分覆盖继承全局默认值。`exponential: false` 使用固定间隔。
-
 提交时把初始计划写入 `next_execute_at`，同时保存 `max_attempts`。领取时按当前类型配置计算 `lease_until`。失败且还有次数时，按当前类型配置更新
 `next_execute_at`；次数耗尽时进入 FAILED。状态变更更新 `updated_at`
 ，成功确认直接删除任务行。租约与退避以数据库时钟为准。业务截止时间由业务记录保存。应用与数据库会话应使用一致的时区。
@@ -110,7 +135,7 @@ FAILED，保留任务 ID、payload 和原计划时间并记录人工操作。
 | 去重             | 同一任务类型与业务 ID 返回同一任务 ID，载荷不同则冲突。重复提交保留当前执行时间，需要改期时调用 reschedule |
 | 立即/定时执行    | 同一提交接口；到期后领取，不保证精确触发时刻                                                               |
 | 多实例与崩溃恢复 | SKIP LOCKED + claim token + 有效租约确认                                                                   |
-| 失败恢复         | 有限指数退避、人工重试审计、取消与改期                                                                     |
+| 失败恢复         | 按类型选择固定间隔、指数退避、线性退避、斐波那契退避或间隔序列，支持人工重试审计、取消与改期                 |
 | 完成清理         | 有效领取者成功确认后直接删除任务行                                                                         |
 | 执行保证         | 至少一次，无顺序或恰好一次保证                                                                             |
 | 续租、归档       | 尚未提供；Handler 必须幂等，租约覆盖正常处理时间                                                           |

@@ -76,24 +76,21 @@ class TaskConfigurationTest {
                 .hasMessage("Invalid task delivery settings");
     }
 
-    static Stream<Consumer<TaskProperties>> invalidTypePolicies() {
+    static Stream<Consumer<TaskProperties.Policy>> invalidTypePolicies() {
         return Stream.of(
                 p -> p.setMaxAttempts(0),
                 p -> p.setMaxAttempts(1001),
-                p -> p.setLease(null),
                 p -> p.setLease(Duration.ofNanos(1)),
-                p -> p.setLease(Duration.ofDays(30).plusMillis(1)),
-                p -> p.setRetryDelay(null),
-                p -> p.setRetryDelay(Duration.ZERO),
-                p -> p.setRetryDelay(Duration.ofDays(1).plusMillis(1)));
+                p -> p.setLease(Duration.ofDays(30).plusMillis(1)));
     }
 
     @ParameterizedTest
     @MethodSource("invalidTypePolicies")
-    void rejectsAnOutOfRangeEffectivePolicyForAConfiguredTask(Consumer<TaskProperties> mutation) {
+    void rejectsAnOutOfRangeEffectivePolicyForAConfiguredTask(Consumer<TaskProperties.Policy> mutation) {
         var properties = new TaskProperties();
-        properties.setTypes(Map.of("order.expire", new TaskProperties.Policy()));
-        mutation.accept(properties);
+        var policy = new TaskProperties.Policy();
+        mutation.accept(policy);
+        properties.setTypes(Map.of("order.expire", policy));
         assertThatThrownBy(properties::validate)
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Invalid task type policy");
@@ -111,10 +108,10 @@ class TaskConfigurationTest {
         var fixed = new TaskProperties.Policy();
         fixed.setLease(Duration.ofSeconds(30));
         fixed.setRetryDelay(Duration.ofHours(8));
-        fixed.setExponential(false);
+        fixed.setBackoff(TaskProperties.Backoff.FIXED);
         var capped = new TaskProperties.Policy();
         capped.setRetryDelay(Duration.ofHours(8));
-        capped.setExponential(true);
+        capped.setBackoff(TaskProperties.Backoff.EXPONENTIAL);
         settings.setTypes(Map.of("order.expire", partial, "fixed", fixed, "capped", capped));
 
         settings.validate();
@@ -122,15 +119,93 @@ class TaskConfigurationTest {
         assertThat(expiration.getMaxAttempts()).isEqualTo(2);
         assertThat(expiration.getLease()).isEqualTo(Duration.ofSeconds(15));
         assertThat(expiration.getRetryDelay()).isEqualTo(Duration.ofSeconds(3));
-        assertThat(expiration.retryDelayMillis(3)).isEqualTo(12000);
+        assertThat(expiration.retryBackoff().delayMillis(3)).isEqualTo(12000);
         assertThat(settings.policy("fixed").getLease()).isEqualTo(Duration.ofSeconds(30));
-        assertThat(settings.policy("fixed").retryDelayMillis(3))
+        assertThat(settings.policy("fixed").retryBackoff().delayMillis(3))
                 .isEqualTo(Duration.ofHours(8).toMillis());
-        assertThat(settings.policy("capped").retryDelayMillis(12))
+        assertThat(settings.policy("capped").retryBackoff().delayMillis(12))
                 .isEqualTo(Duration.ofDays(1).toMillis());
         settings.setTypes(null);
         assertThat(settings.getTypes()).isEmpty();
         assertThat(settings.policy("order.expire").getMaxAttempts()).isEqualTo(4);
+    }
+
+    @Test
+    void bindsBackoffAdaptersForDottedTaskTypes() {
+        DataSource source = mock(DataSource.class);
+        runner.withBean(DataSource.class, () -> source)
+                .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
+                .withPropertyValues(
+                        "loadup.task.retry-delay=1ms",
+                        "loadup.task.types[order.expire].backoff=fixed",
+                        "loadup.task.types[order.notify].backoff=exponential",
+                        "loadup.task.types[order.notify].retry-delay=3s",
+                        "loadup.task.types[order.refresh].backoff=linear",
+                        "loadup.task.types[order.refresh].retry-delay=2m",
+                        "loadup.task.types[order.recover].backoff=fibonacci",
+                        "loadup.task.types[order.sync].backoff=sequence",
+                        "loadup.task.types[order.sync].retry-intervals[0]=5s",
+                        "loadup.task.types[order.sync].retry-intervals[1]=45s")
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    var settings = context.getBean(TaskProperties.class);
+                    assertThat(settings.policy("order.expire").retryBackoff().delayMillis(3))
+                            .isEqualTo(1);
+                    var exponential = settings.policy("order.notify").retryBackoff();
+                    assertThat(exponential.delayMillis(1)).isEqualTo(3000);
+                    assertThat(exponential.delayMillis(2)).isEqualTo(6000);
+                    var linear = settings.policy("order.refresh").retryBackoff();
+                    assertThat(Stream.of(1, 2, 3).map(linear::delayMillis).toList())
+                            .containsExactly(120000L, 240000L, 360000L);
+                    assertThat(linear.delayMillis(1000))
+                            .isEqualTo(Duration.ofDays(1).toMillis());
+                    var fibonacci = settings.policy("order.recover").retryBackoff();
+                    assertThat(Stream.of(1, 2, 3, 4, 5, 6)
+                                    .map(fibonacci::delayMillis)
+                                    .toList())
+                            .containsExactly(1L, 1L, 2L, 3L, 5L, 8L);
+                    assertThat(fibonacci.delayMillis(1000))
+                            .isEqualTo(Duration.ofDays(1).toMillis());
+                    var sequence = settings.policy("order.sync").retryBackoff();
+                    assertThat(sequence.delayMillis(1)).isEqualTo(5000);
+                    assertThat(sequence.delayMillis(2)).isEqualTo(45000);
+                    assertThat(sequence.delayMillis(1000)).isEqualTo(45000);
+                    var defaultBackoff = settings.policy("other").retryBackoff();
+                    assertThat(defaultBackoff.delayMillis(22)).isEqualTo(1L << 20);
+                });
+    }
+
+    static Stream<Consumer<TaskProperties.Policy>> invalidBackoffs() {
+        return Stream.of(
+                p -> p.setRetryDelay(Duration.ZERO),
+                p -> p.setRetryDelay(Duration.ofDays(1).plusMillis(1)),
+                p -> p.setRetryIntervals(List.of(Duration.ofSeconds(1))),
+                p -> p.setBackoff(TaskProperties.Backoff.SEQUENCE),
+                p -> {
+                    p.setBackoff(TaskProperties.Backoff.SEQUENCE);
+                    p.setRetryIntervals(List.of(Duration.ofSeconds(1), Duration.ofNanos(1)));
+                },
+                p -> {
+                    p.setBackoff(TaskProperties.Backoff.SEQUENCE);
+                    p.setRetryIntervals(List.of(Duration.ofDays(2)));
+                },
+                p -> {
+                    p.setBackoff(TaskProperties.Backoff.SEQUENCE);
+                    p.setRetryIntervals(List.of(Duration.ofSeconds(1)));
+                    p.setRetryDelay(Duration.ofSeconds(1));
+                });
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidBackoffs")
+    void rejectsInvalidBackoff(Consumer<TaskProperties.Policy> configure) {
+        var settings = new TaskProperties();
+        var policy = new TaskProperties.Policy();
+        configure.accept(policy);
+        settings.setTypes(Map.of("order.notify", policy));
+        assertThatThrownBy(settings::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("backoff");
     }
 
     @Test

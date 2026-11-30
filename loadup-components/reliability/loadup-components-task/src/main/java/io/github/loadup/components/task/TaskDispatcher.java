@@ -21,9 +21,11 @@ import io.github.loadup.commons.log.LogUtil;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
@@ -77,38 +79,45 @@ public final class TaskDispatcher {
     }
 
     private void dispatchBatch() {
+        var activeTypes = new ArrayList<>(taskTypes);
         var slots = new Semaphore(MAX_CONCURRENT_TASKS);
         var threadFactory =
                 Thread.ofVirtual().inheritInheritableThreadLocals(false).factory();
         try (var executor = Executors.newThreadPerTaskExecutor(threadFactory)) {
-            for (int i = 0;
-                    i < properties.getBatchSize() && !Thread.currentThread().isInterrupted();
-                    i++) {
-                try {
-                    slots.acquire();
-                } catch (InterruptedException failure) {
-                    Thread.currentThread().interrupt();
-                    return;
-                }
-                var next = repository.claim(taskTypes);
-                if (next.isEmpty()) {
-                    return;
-                }
-                var claim = next.orElseThrow();
-                var handler = handlers.get(claim.event().taskType());
-                if (handler.supportsConcurrentExecution()) {
-                    executor.execute(() -> {
-                        try {
-                            dispatch(claim, handler);
-                        } finally {
-                            slots.release();
-                        }
-                    });
-                } else {
-                    dispatch(claim, handler);
-                    slots.release();
+            for (int round = 0; round < properties.getBatchSize() && !activeTypes.isEmpty(); round++) {
+                var types = activeTypes.iterator();
+                while (types.hasNext()) {
+                    try {
+                        slots.acquire();
+                    } catch (InterruptedException failure) {
+                        Thread.currentThread().interrupt();
+                        return;
+                    }
+                    var next = repository.claim(List.of(types.next()));
+                    if (next.isEmpty()) {
+                        types.remove();
+                        slots.release();
+                        continue;
+                    }
+                    dispatchClaim(next.orElseThrow(), executor, slots);
                 }
             }
+        }
+    }
+
+    private void dispatchClaim(JdbcTaskRepository.Claim claim, ExecutorService executor, Semaphore slots) {
+        var handler = handlers.get(claim.event().taskType());
+        Runnable delivery = () -> {
+            try {
+                dispatch(claim, handler);
+            } finally {
+                slots.release();
+            }
+        };
+        if (handler.supportsConcurrentExecution()) {
+            executor.execute(delivery);
+        } else {
+            delivery.run();
         }
     }
 

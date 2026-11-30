@@ -17,6 +17,7 @@ package io.github.loadup.components.task;
 
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -30,6 +31,14 @@ public class TaskProperties {
     public enum Trigger {
         LOCAL,
         SCHEDULER
+    }
+
+    public enum Backoff {
+        FIXED,
+        EXPONENTIAL,
+        LINEAR,
+        FIBONACCI,
+        SEQUENCE
     }
 
     private DbType dbType = DbType.PG;
@@ -79,29 +88,38 @@ public class TaskProperties {
     }
 
     public Policy policy(String type) {
-        Policy value = types.get(type);
-        return value == null
-                ? new Policy(maxAttempts, lease, retryDelay, true)
-                : new Policy(
-                        value.maxAttempts == null ? maxAttempts : value.maxAttempts,
-                        value.lease == null ? lease : value.lease,
-                        value.retryDelay == null ? retryDelay : value.retryDelay,
-                        value.exponential == null || value.exponential);
+        var overrides = types.get(type);
+        if (overrides == null) {
+            return new Policy(maxAttempts, lease, retryDelay, Backoff.EXPONENTIAL, List.of());
+        }
+        var backoff = overrides.backoff == null ? Backoff.EXPONENTIAL : overrides.backoff;
+        var delay = overrides.retryDelay;
+        if (delay == null && backoff != Backoff.SEQUENCE) {
+            delay = retryDelay;
+        }
+        return new Policy(
+                overrides.maxAttempts == null ? maxAttempts : overrides.maxAttempts,
+                overrides.lease == null ? lease : overrides.lease,
+                delay,
+                backoff,
+                overrides.retryIntervals);
     }
 
     public static class Policy {
         private Integer maxAttempts;
         private Duration lease;
         private Duration retryDelay;
-        private Boolean exponential;
+        private Backoff backoff;
+        private List<Duration> retryIntervals = List.of();
 
         public Policy() {}
 
-        public Policy(int attempts, Duration lease, Duration delay, boolean exponential) {
+        private Policy(int attempts, Duration lease, Duration delay, Backoff backoff, List<Duration> retryIntervals) {
             this.maxAttempts = attempts;
             this.lease = lease;
             this.retryDelay = delay;
-            this.exponential = exponential;
+            this.backoff = backoff;
+            this.retryIntervals = retryIntervals;
         }
 
         public Integer getMaxAttempts() {
@@ -128,17 +146,30 @@ public class TaskProperties {
             retryDelay = value;
         }
 
-        public boolean isExponential() {
-            return Boolean.TRUE.equals(exponential);
+        public Backoff getBackoff() {
+            return backoff;
         }
 
-        public void setExponential(boolean value) {
-            exponential = value;
+        public void setBackoff(Backoff value) {
+            backoff = value;
         }
 
-        long retryDelayMillis(int attempt) {
-            long multiplier = isExponential() ? (1L << Math.min(20, Math.max(0, attempt - 1))) : 1L;
-            return Math.min(Duration.ofDays(1).toMillis(), retryDelay.toMillis() * multiplier);
+        public List<Duration> getRetryIntervals() {
+            return retryIntervals;
+        }
+
+        public void setRetryIntervals(List<Duration> value) {
+            retryIntervals = value == null ? List.of() : List.copyOf(value);
+        }
+
+        TaskRetryBackoff retryBackoff() {
+            return switch (backoff) {
+                case FIXED -> new TaskRetryBackoff.Fixed(retryDelay.toMillis());
+                case EXPONENTIAL -> new TaskRetryBackoff.Exponential(retryDelay.toMillis());
+                case LINEAR -> new TaskRetryBackoff.Linear(retryDelay.toMillis());
+                case FIBONACCI -> new TaskRetryBackoff.Fibonacci(retryDelay.toMillis());
+                case SEQUENCE -> new TaskRetryBackoff.Sequence(retryIntervals);
+            };
         }
 
         void validate() {
@@ -146,13 +177,75 @@ public class TaskProperties {
                     || maxAttempts > 1000
                     || lease == null
                     || lease.toMillis() < 1
-                    || lease.compareTo(Duration.ofDays(30)) > 0
-                    || retryDelay == null
-                    || retryDelay.toMillis() < 1
-                    || retryDelay.compareTo(Duration.ofDays(1)) > 0) {
+                    || lease.compareTo(Duration.ofDays(30)) > 0) {
                 throw new IllegalArgumentException("Invalid task type policy");
             }
+            if (backoff == Backoff.SEQUENCE) {
+                if (retryDelay != null
+                        || retryIntervals.isEmpty()
+                        || !retryIntervals.stream().allMatch(TaskProperties::validRetryDelay)) {
+                    throw new IllegalArgumentException(
+                            "Sequence backoff requires retry-intervals between 1ms and 24h and no retry-delay");
+                }
+            } else if (!retryIntervals.isEmpty() || !validRetryDelay(retryDelay)) {
+                throw new IllegalArgumentException(
+                        backoff + " backoff requires retry-delay between 1ms and 24h and no retry-intervals");
+            }
         }
+    }
+
+    interface TaskRetryBackoff {
+        long MAX_DELAY_MILLIS = Duration.ofDays(1).toMillis();
+
+        /** Returns the delay after the failed attempt. The first attempt is numbered one. */
+        long delayMillis(int attempt);
+
+        record Fixed(long intervalMillis) implements TaskRetryBackoff {
+            @Override
+            public long delayMillis(int attempt) {
+                return intervalMillis;
+            }
+        }
+
+        record Exponential(long initialIntervalMillis) implements TaskRetryBackoff {
+            @Override
+            public long delayMillis(int attempt) {
+                long multiplier = 1L << Math.min(20, attempt - 1);
+                return Math.min(MAX_DELAY_MILLIS, initialIntervalMillis * multiplier);
+            }
+        }
+
+        record Linear(long initialIntervalMillis) implements TaskRetryBackoff {
+            @Override
+            public long delayMillis(int attempt) {
+                return Math.min(MAX_DELAY_MILLIS, initialIntervalMillis * attempt);
+            }
+        }
+
+        record Fibonacci(long initialIntervalMillis) implements TaskRetryBackoff {
+            @Override
+            public long delayMillis(int attempt) {
+                long previous = 0;
+                long delay = initialIntervalMillis;
+                for (int index = 1; index < attempt && delay < MAX_DELAY_MILLIS; index++) {
+                    long next = previous + delay;
+                    previous = delay;
+                    delay = next;
+                }
+                return Math.min(MAX_DELAY_MILLIS, delay);
+            }
+        }
+
+        record Sequence(List<Duration> intervals) implements TaskRetryBackoff {
+            @Override
+            public long delayMillis(int attempt) {
+                return intervals.get(Math.min(attempt, intervals.size()) - 1).toMillis();
+            }
+        }
+    }
+
+    private static boolean validRetryDelay(Duration delay) {
+        return delay != null && delay.compareTo(Duration.ofMillis(1)) >= 0 && delay.compareTo(Duration.ofDays(1)) <= 0;
     }
 
     public void validate() {
@@ -162,25 +255,23 @@ public class TaskProperties {
         if (taskType != null) {
             TaskSubmission.required(taskType, "taskType", 128);
         }
-        types.keySet().forEach(type -> {
-            TaskSubmission.required(type, "taskType", 128);
-            policy(type).validate();
-        });
         if (trigger == null
                 || pollInterval == null
                 || pollInterval.toMillis() < 1
                 || lease == null
                 || lease.toMillis() < 1
                 || lease.compareTo(Duration.ofDays(30)) > 0
-                || retryDelay == null
-                || retryDelay.toMillis() < 1
-                || retryDelay.toMillis() > 86400000
+                || !validRetryDelay(retryDelay)
                 || maxAttempts < 1
                 || maxAttempts > 1000
                 || batchSize < 1
                 || batchSize > 1000) {
             throw new IllegalArgumentException("Invalid task delivery settings");
         }
+        types.keySet().forEach(type -> {
+            TaskSubmission.required(type, "taskType", 128);
+            policy(type).validate();
+        });
     }
 
     public boolean isWorkerEnabled() {
