@@ -27,22 +27,23 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import javax.sql.DataSource;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest
+@SpringBootTest(properties = "loadup.global-unique.table-prefix=ops_")
 @ActiveProfiles("test")
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @DisplayName("GlobalUniqueTemplate integration tests")
-@Sql(
-        scripts = {"classpath:db/schema/global_unique.sql", "classpath:db/schema/sequence_allocation.sql"},
-        executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(scripts = "classpath:db/schema/sequence_allocation.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class GlobalUniqueTemplateIT {
     private final GlobalUniqueTemplate template;
     private final TransactionTemplate transactionTemplate;
@@ -51,6 +52,11 @@ class GlobalUniqueTemplateIT {
     GlobalUniqueTemplateIT(GlobalUniqueTemplate template, PlatformTransactionManager transactionManager) {
         this.template = template;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
+    }
+
+    @BeforeAll
+    static void createSchema(@Autowired DataSource source, @Autowired GlobalUniqueProperties properties) {
+        new ResourceDatabasePopulator(GlobalUniqueSchema.initialScript(properties)).execute(source);
     }
 
     @Test

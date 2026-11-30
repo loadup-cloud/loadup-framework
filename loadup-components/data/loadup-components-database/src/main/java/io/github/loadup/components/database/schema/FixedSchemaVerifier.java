@@ -45,20 +45,27 @@ public final class FixedSchemaVerifier {
 
     /** Fails startup when a physical connection does not resolve to the configured schema. */
     public void verify() {
-        try (Connection connection = dataSource.getConnection();
-                Statement statement = connection.createStatement();
-                ResultSet result = statement.executeQuery("SELECT current_schema(), current_setting('search_path')")) {
-            if (!result.next() || !Objects.equals(schema, result.getString(1))) {
-                throw new IllegalStateException(
-                        "Runtime connection does not resolve to loadup.database.schema " + schema);
-            }
-            String searchPath = result.getString(2);
-            if (!Objects.equals(schema, searchPath) && !Objects.equals("\"" + schema + "\"", searchPath)) {
-                throw new IllegalStateException(
-                        "Runtime search_path must contain only loadup.database.schema " + schema);
+        try (Connection connection = dataSource.getConnection()) {
+            boolean mysql = "MySQL".equalsIgnoreCase(connection.getMetaData().getDatabaseProductName());
+            String query = mysql ? "SELECT DATABASE()" : "SELECT current_schema(), current_setting('search_path')";
+            try (Statement statement = connection.createStatement();
+                    ResultSet result = statement.executeQuery(query)) {
+                if (!result.next() || !Objects.equals(schema, result.getString(1))) {
+                    throw new IllegalStateException(
+                            "Runtime connection does not resolve to loadup.database.schema " + schema);
+                }
+                if (!mysql) {
+                    verifyPostgresSearchPath(result.getString(2));
+                }
             }
         } catch (SQLException failure) {
             throw new IllegalStateException("Unable to verify the configured database schema " + schema, failure);
+        }
+    }
+
+    private void verifyPostgresSearchPath(String searchPath) {
+        if (!Objects.equals(schema, searchPath) && !Objects.equals("\"" + schema + "\"", searchPath)) {
+            throw new IllegalStateException("Runtime search_path must contain only loadup.database.schema " + schema);
         }
     }
 }

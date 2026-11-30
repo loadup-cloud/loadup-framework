@@ -42,28 +42,28 @@ CREATE TABLE IF NOT EXISTS dfs_file
 -- END loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/file_storage.sql
 
 -- BEGIN loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/schema/global_unique.sql
--- SHA-256: 219883e4560cc8be6df8078f5326c19df549b9a22ed00253e0582735ae70e02f
+-- SHA-256: 9e98ff22ededccbc188217dad71c59c7d0dc40b4ae71c8a3ea25a2c7abb3aaf5
 -- PostgreSQL initial schema.
 
-CREATE TABLE IF NOT EXISTS global_unique
+CREATE TABLE IF NOT EXISTS loadup_global_unique
 (
-    id           VARCHAR(64) COLLATE "C"  NOT NULL,
+    id           VARCHAR(64) COLLATE "C"        NOT NULL,
 
-    unique_key   VARCHAR(255) COLLATE "C" NOT NULL,
-    biz_type     VARCHAR(64) COLLATE "C"  NOT NULL,
-    biz_id       VARCHAR(100) COLLATE "C"          DEFAULT NULL,
-    request_data TEXT                              DEFAULT NULL,
+    unique_key   VARCHAR(255) COLLATE "C"       NOT NULL,
+    biz_type     VARCHAR(64) COLLATE "C"        NOT NULL,
+    biz_id       VARCHAR(100) COLLATE "C"                DEFAULT NULL,
+    request_data TEXT                                    DEFAULT NULL,
     created_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted      BOOLEAN                  NOT NULL DEFAULT FALSE,
+    deleted      BOOLEAN                        NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_global_unique_scope ON global_unique (biz_type, unique_key);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_global_unique_scope ON loadup_global_unique (biz_type, unique_key);
 
-CREATE INDEX IF NOT EXISTS idx_global_unique_biz ON global_unique (deleted, biz_type, biz_id);
+CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_biz ON loadup_global_unique (deleted, biz_type, biz_id);
 
-CREATE INDEX IF NOT EXISTS idx_global_unique_created_at ON global_unique (created_at);
+CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_created_at ON loadup_global_unique (created_at);
 -- END loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/schema/global_unique.sql
 
 -- BEGIN loadup-components/reliability/loadup-components-task/src/main/resources/db/task/pg/schema.sql

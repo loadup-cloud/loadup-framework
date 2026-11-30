@@ -24,6 +24,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.Optional;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
@@ -31,11 +32,18 @@ public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
     private final JdbcTemplate jdbc;
     private final IdGenerator idGenerator;
     private final Clock clock;
+    private final GlobalUniqueSql sql;
 
     public DefaultGlobalUniqueTemplate(JdbcTemplate jdbc, IdGenerator idGenerator, Clock clock) {
+        this(jdbc, idGenerator, clock, new GlobalUniqueProperties());
+    }
+
+    public DefaultGlobalUniqueTemplate(
+            JdbcTemplate jdbc, IdGenerator idGenerator, Clock clock, GlobalUniqueProperties properties) {
         this.jdbc = jdbc;
         this.idGenerator = idGenerator;
         this.clock = clock;
+        this.sql = GlobalUniqueSql.from(properties);
     }
 
     @Override
@@ -47,30 +55,24 @@ public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
     public boolean claim(GlobalUniqueClaim claim) {
         Objects.requireNonNull(claim, "claim must not be null");
         LocalDateTime now = LocalDateTime.now(clock);
-        int inserted = jdbc.update(
-                """
-                INSERT INTO global_unique
-                    (id, biz_type, unique_key, biz_id, request_data, created_at, updated_at, deleted)
-                VALUES (?, ?, ?, ?, ?, ?, ?, FALSE)
-                ON CONFLICT (biz_type, unique_key) DO NOTHING
-                """,
-                idGenerator.generate(),
-                claim.bizType(),
-                claim.uniqueKey(),
-                claim.bizId(),
-                claim.requestData(),
-                now,
-                now);
+        String id = idGenerator.generate();
+        int inserted;
+        try {
+            inserted = jdbc.update(
+                    sql.insert(), id, claim.bizType(), claim.uniqueKey(), claim.bizId(), claim.requestData(), now, now);
+        } catch (DuplicateKeyException failure) {
+            if (sql.dbType() != GlobalUniqueProperties.DbType.MYSQL
+                    || find(sql.findConflict(), claim.bizType(), claim.uniqueKey())
+                            .isEmpty()) {
+                throw failure;
+            }
+            return duplicateClaim(claim);
+        }
         if (inserted == 0) {
             if (find(claim.bizType(), claim.uniqueKey()).isEmpty()) {
                 throw new DataIntegrityViolationException("Global unique key exists but is not active");
             }
-            LogUtil.debug(
-                    DefaultGlobalUniqueTemplate.class,
-                    "Global unique claim already exists: bizType={}, uniqueKey={}",
-                    claim.bizType(),
-                    claim.uniqueKey());
-            return false;
+            return duplicateClaim(claim);
         }
         if (inserted != 1) {
             throw new IllegalStateException("Unexpected global unique insert count: " + inserted);
@@ -78,15 +80,24 @@ public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
         return true;
     }
 
+    private boolean duplicateClaim(GlobalUniqueClaim claim) {
+        LogUtil.debug(
+                DefaultGlobalUniqueTemplate.class,
+                "Global unique claim already exists: bizType={}, uniqueKey={}",
+                claim.bizType(),
+                claim.uniqueKey());
+        return false;
+    }
+
     @Override
     public Optional<GlobalUniqueRecord> find(String bizType, String uniqueKey) {
+        return find(sql.find(), bizType, uniqueKey);
+    }
+
+    private Optional<GlobalUniqueRecord> find(String statement, String bizType, String uniqueKey) {
         return jdbc
                 .query(
-                        """
-                    SELECT id, biz_type, unique_key, biz_id, request_data, created_at, updated_at
-                    FROM global_unique
-                    WHERE biz_type = ? AND unique_key = ? AND deleted = FALSE
-                    """,
+                        statement,
                         (rs, row) -> new GlobalUniqueRecord(
                                 rs.getString("id"),
                                 rs.getString("biz_type"),

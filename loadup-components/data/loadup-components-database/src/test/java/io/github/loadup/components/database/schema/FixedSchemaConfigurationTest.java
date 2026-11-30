@@ -22,6 +22,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -62,7 +63,7 @@ class FixedSchemaConfigurationTest {
     @Test
     void verifierAcceptsAConnectionResolvingToTheConfiguredSchema() throws SQLException {
         DataSource dataSource = mock(DataSource.class);
-        Connection connection = mock(Connection.class);
+        Connection connection = databaseConnection("PostgreSQL");
         Statement statement = mock(Statement.class);
         ResultSet result = mock(ResultSet.class);
         when(dataSource.getConnection()).thenReturn(connection);
@@ -80,7 +81,7 @@ class FixedSchemaConfigurationTest {
     @Test
     void verifierRejectsAConnectionBoundToAnotherSchema() throws SQLException {
         DataSource dataSource = mock(DataSource.class);
-        Connection connection = mock(Connection.class);
+        Connection connection = databaseConnection("PostgreSQL");
         Statement statement = mock(Statement.class);
         ResultSet result = mock(ResultSet.class);
         when(dataSource.getConnection()).thenReturn(connection);
@@ -98,7 +99,7 @@ class FixedSchemaConfigurationTest {
     @Test
     void verifierRejectsAMissingSchema() throws SQLException {
         DataSource dataSource = mock(DataSource.class);
-        Connection connection = mock(Connection.class);
+        Connection connection = databaseConnection("PostgreSQL");
         Statement statement = mock(Statement.class);
         ResultSet result = mock(ResultSet.class);
         when(dataSource.getConnection()).thenReturn(connection);
@@ -257,7 +258,7 @@ class FixedSchemaConfigurationTest {
     @Test
     void verifierRejectsFallbackSchemasEvenWhenTheFirstSchemaMatches() throws SQLException {
         DataSource dataSource = mock(DataSource.class);
-        Connection connection = mock(Connection.class);
+        Connection connection = databaseConnection("PostgreSQL");
         Statement statement = mock(Statement.class);
         ResultSet result = mock(ResultSet.class);
         when(dataSource.getConnection()).thenReturn(connection);
@@ -277,5 +278,33 @@ class FixedSchemaConfigurationTest {
         when(result.getString(2)).thenReturn("\"customer_a_payment\"");
         assertThatCode(() -> new FixedSchemaVerifier(dataSource, "customer_a_payment").verify())
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void verifiesTheSelectedMysqlDatabase() throws SQLException {
+        DataSource dataSource = mock(DataSource.class);
+        Connection connection = databaseConnection("MySQL");
+        Statement statement = mock(Statement.class);
+        ResultSet result = mock(ResultSet.class);
+        when(dataSource.getConnection()).thenReturn(connection);
+        when(connection.createStatement()).thenReturn(statement);
+        when(statement.executeQuery("SELECT DATABASE()")).thenReturn(result);
+        when(result.next()).thenReturn(true);
+        when(result.getString(1)).thenReturn("payment");
+
+        var verifier = new FixedSchemaVerifier(dataSource, "payment");
+        assertThatCode(verifier::verify).doesNotThrowAnyException();
+        when(result.getString(1)).thenReturn("other");
+        assertThatThrownBy(verifier::verify)
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("loadup.database.schema payment");
+    }
+
+    private static Connection databaseConnection(String product) throws SQLException {
+        Connection connection = mock(Connection.class);
+        DatabaseMetaData metadata = mock(DatabaseMetaData.class);
+        when(connection.getMetaData()).thenReturn(metadata);
+        when(metadata.getDatabaseProductName()).thenReturn(product);
+        return connection;
     }
 }

@@ -40,7 +40,8 @@ public class GlobalUniqueAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(GlobalUniqueTemplate.class)
-    public GlobalUniqueTemplate globalUniqueTemplate(JdbcTemplate jdbc, IdGenerator idGenerator, Clock clock) {
-        return new DefaultGlobalUniqueTemplate(jdbc, idGenerator, clock);
+    public GlobalUniqueTemplate globalUniqueTemplate(
+            JdbcTemplate jdbc, IdGenerator idGenerator, Clock clock, GlobalUniqueProperties properties) {
+        return new DefaultGlobalUniqueTemplate(jdbc, idGenerator, clock, properties);
     }
 }
