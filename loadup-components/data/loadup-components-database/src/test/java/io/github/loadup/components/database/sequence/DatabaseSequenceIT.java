@@ -49,9 +49,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @SpringBootTest(
         classes = DatabaseSequenceIT.Application.class,
-        properties = {"loadup.database.sequence.table-prefix=pg_it_", "spring.flyway.enabled=false"})
+        properties = {
+            "loadup.database.schema=loadup_sequence_it",
+            "loadup.database.sequence.table-prefix=pg_it_",
+            "spring.flyway.enabled=false",
+            "spring.sql.init.mode=always",
+            "spring.sql.init.schema-locations=classpath:db/sequence/pg/init-test-schema.sql"
+        })
 @ActiveProfiles("test")
-@EnableTestContainers(ContainerType.POSTGRESQL)
+@EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 class DatabaseSequenceIT {
     private final SequenceRangeAllocator allocator;
     private final PlatformTransactionManager manager;
