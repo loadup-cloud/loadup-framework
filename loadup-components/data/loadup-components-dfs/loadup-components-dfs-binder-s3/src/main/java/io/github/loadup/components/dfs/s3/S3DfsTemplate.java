@@ -335,6 +335,10 @@ public class S3DfsTemplate implements DfsTemplate {
                 uploadedAt);
     }
 
+    String scopedKey(String key) {
+        return keyPrefix.isBlank() ? key : keyPrefix + "/" + key;
+    }
+
     private String createFileId(String requestedPath) {
         List<String> segments = new ArrayList<>();
         if (!keyPrefix.isBlank()) {

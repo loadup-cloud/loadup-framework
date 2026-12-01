@@ -15,10 +15,12 @@
  */
 package io.github.loadup.components.dfs.s3.autoconfigure;
 
+import io.github.loadup.components.dfs.DfsDirectUpload;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
 import io.github.loadup.components.dfs.s3.S3DfsProperties;
 import io.github.loadup.components.dfs.s3.S3DfsTemplate;
+import io.github.loadup.components.dfs.s3.S3DirectUpload;
 import java.net.URI;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -89,8 +91,10 @@ public class S3DfsAutoConfiguration {
                 .serviceConfiguration(S3Configuration.builder()
                         .pathStyleAccessEnabled(properties.isPathStyleAccessEnabled())
                         .build());
-        if (hasText(properties.getEndpoint())) {
-            builder.endpointOverride(URI.create(properties.getEndpoint()));
+        String endpoint =
+                hasText(properties.getPresignEndpoint()) ? properties.getPresignEndpoint() : properties.getEndpoint();
+        if (hasText(endpoint)) {
+            builder.endpointOverride(URI.create(endpoint));
         }
         return builder.build();
     }
@@ -98,5 +102,12 @@ public class S3DfsAutoConfiguration {
     @Bean
     public S3DfsTemplate dfsTemplate(S3Client dfsS3Client, S3Presigner dfsS3Presigner, S3DfsProperties properties) {
         return new S3DfsTemplate(dfsS3Client, dfsS3Presigner, properties);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(DfsDirectUpload.class)
+    public DfsDirectUpload dfsDirectUpload(
+            S3Client dfsS3Client, S3Presigner dfsS3Presigner, S3DfsTemplate dfsTemplate, S3DfsProperties properties) {
+        return new S3DirectUpload(dfsS3Client, dfsS3Presigner, dfsTemplate, properties);
     }
 }

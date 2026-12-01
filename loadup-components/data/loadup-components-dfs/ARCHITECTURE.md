@@ -19,7 +19,7 @@ S3 binder 管理 AWS SDK 的 `S3Client` 和 `S3Presigner`，通过对象元数�
 
 ## 分层与调用路径
 
-预签名与分片操作取决于所选 binder 的能力。
+S3 承担标准部署的对象存储、浏览器直传和归档。Local 与 Database 提供基础 `DfsTemplate` 能力，宿主分别装配。
 
 ```text
 loadup-components-dfs
@@ -38,3 +38,10 @@ loadup-components-dfs
 聚合层只表达模块组合和依赖方向，实际能力由选定的子模块提供。
 
 集成方式与配置示例见 [README.md](README.md)。
+
+## S3 临时直传
+
+`DfsDirectUpload` 是 S3 binder 提供的可选接口。签名的对象键由 binder 生成，只能位于 `<key-prefix>/temp/<token>`。
+普通 PUT 签名使用条件写入，分片签名绑定 S3 Upload ID、片号和长度。服务端核对 S3 分片目录中的片号、大小与 ETag，
+再完成分片上传。业务归档使用带源对象 ETag 条件的 S3 服务端复制，目的键固定为
+`<key-prefix>/resources/<reference-type>/<reference-id>/<token>`。保留源对象直到其上传会话过期并经过清理缓冲。

@@ -20,6 +20,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties(prefix = "loadup.dfs.binder.s3")
 public class S3DfsProperties {
     private String endpoint;
+    private String presignEndpoint;
     private String region = "us-east-1";
     private String bucket;
     private String accessKey;
@@ -34,6 +35,14 @@ public class S3DfsProperties {
 
     public void setEndpoint(String endpoint) {
         this.endpoint = endpoint;
+    }
+
+    public String getPresignEndpoint() {
+        return presignEndpoint;
+    }
+
+    public void setPresignEndpoint(String presignEndpoint) {
+        this.presignEndpoint = presignEndpoint;
     }
 
     public String getRegion() {
