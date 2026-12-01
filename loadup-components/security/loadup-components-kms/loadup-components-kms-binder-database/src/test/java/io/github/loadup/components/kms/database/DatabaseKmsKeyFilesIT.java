@@ -46,7 +46,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
+import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.test.context.jdbc.Sql;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.ClassUtils;
 
 @SpringBootTest(classes = DatabaseKmsKeyFilesIT.Application.class)
@@ -179,11 +181,14 @@ class DatabaseKmsKeyFilesIT {
             assertThatThrownBy(() -> secrets.get("payments-token")).hasMessage("KMS operation failed: NOT_FOUND");
             assertThatThrownBy(() -> secrets.update("payments-token", "missing"))
                     .hasMessage("KMS operation failed: NOT_FOUND");
-            secrets.create("payments-token", "原始凭据");
-            assertThatThrownBy(() -> secrets.create("payments-token", "duplicate"))
-                    .hasMessage("KMS operation failed: INVALID_REQUEST");
-            assertThat(secrets.get("payments-token")).isEqualTo("原始凭据");
-            secrets.update("payments-token", "更新凭据");
+            var transactions = new TransactionTemplate(new JdbcTransactionManager(context.getBean(DataSource.class)));
+            transactions.executeWithoutResult(status -> {
+                secrets.create("payments-token", "原始凭据");
+                assertThatThrownBy(() -> secrets.create("payments-token", "duplicate"))
+                        .hasMessage("KMS operation failed: INVALID_REQUEST");
+                assertThat(secrets.get("payments-token")).isEqualTo("原始凭据");
+                secrets.update("payments-token", "更新凭据");
+            });
         });
 
         var jdbc = JdbcClient.create(dataSource);

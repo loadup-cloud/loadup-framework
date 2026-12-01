@@ -15,32 +15,41 @@
  */
 package io.github.loadup.components.kms.database;
 
-import io.github.loadup.components.database.jdbc.JdbcInsert;
 import io.github.loadup.components.kms.KmsException;
 import io.github.loadup.components.kms.keystore.KeyStoreKmsSecretManager;
 import java.util.Optional;
 import javax.sql.DataSource;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.jdbc.support.JdbcTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.TransactionException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 public final class DatabaseKmsSecretStore implements KeyStoreKmsSecretManager.Storage {
-    private final JdbcTemplate template;
     private final JdbcClient jdbc;
+    private final TransactionTemplate insertTransaction;
 
     public DatabaseKmsSecretStore(DataSource dataSource) {
-        this.template = new JdbcTemplate(dataSource);
-        this.jdbc = JdbcClient.create(template);
+        this.jdbc = JdbcClient.create(dataSource);
+        this.insertTransaction = new TransactionTemplate(new JdbcTransactionManager(dataSource));
+        // Roll back a duplicate insert to a savepoint inside a caller's JDBC transaction.
+        this.insertTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_NESTED);
     }
 
     @Override
     public boolean create(String id, String ciphertext) {
         try {
-            return JdbcInsert.ifAbsent(template, "PRIMARY", """
-                INSERT INTO kms_secret (id, ciphertext, created_at, updated_at, deleted)
-                VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)
-                """, id, ciphertext) == 1;
-        } catch (DataAccessException failure) {
+            int inserted = insertTransaction.execute(
+                    status -> jdbc.sql("""
+                        INSERT INTO kms_secret (id, ciphertext, created_at, updated_at, deleted)
+                        VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)
+                        """).param(id).param(ciphertext).update());
+            return inserted == 1;
+        } catch (DuplicateKeyException duplicate) {
+            return false;
+        } catch (DataAccessException | TransactionException failure) {
             throw new KmsException(KmsException.Code.UNAVAILABLE);
         }
     }
