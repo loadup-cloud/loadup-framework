@@ -36,6 +36,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest(
         classes = TaskIT.Application.class,
         properties = {
+            "loadup.database.schema=testdb",
             "spring.flyway.enabled=false",
             "loadup.task.db-type=mysql",
             "loadup.task.table-prefix=ops_",
