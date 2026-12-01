@@ -37,7 +37,6 @@ Handler 在领取事务提交后执行；自行调用业务事务并检查业务
 loadup:
   task:
     enabled: true
-    db-type: pg
     table-prefix: loadup_
     worker-enabled: true
     trigger: local
@@ -81,7 +80,7 @@ loadup:
 间隔有效范围为 1 毫秒到 24 小时。序列策略使用 `retry-intervals`，其余策略使用 `retry-delay`。
 原类型配置中的 `exponential: false` 改为 `backoff: fixed`，`exponential: true` 改为 `backoff: exponential`。
 
-`db-type` 选择 `pg` 或 `mysql`，默认 `pg`。MySQL 使用 8.0.17 及以上版本和 InnoDB。运行时查询集中在 `TaskSql.Query` 中，由 `db-type` 选择对应方言。配置只选择 SQL，数据库连接仍由应用提供。
+Task 从 JDBC 连接元数据识别 PostgreSQL 或 MySQL。MySQL 使用 8.0.17 及以上版本和 InnoDB。运行时查询集中在 `TaskSql.Query`。
 
 `table-prefix` 默认是 `loadup_`，应用于 `task` 和 `task_operation`。前缀可留空，非空时以小写字母开头，只含小写字母、数字和下划线，最多
 49 个字符。应用的初始迁移可将绑定后的 `TaskProperties` 传给 `TaskSchema.initialScript`，在迁移连接上执行返回的脚本。例如：

@@ -92,7 +92,15 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-components-extension</artifactId>
+            <artifactId>loadup-components-extension-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-components-extension-core</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.github.loadup-cloud</groupId>
+            <artifactId>loadup-components-extension-spring-boot</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>

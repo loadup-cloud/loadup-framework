@@ -35,7 +35,6 @@ import io.github.loadup.components.pipeline.stage.function.InnerDataPrepareFunct
 import io.github.loadup.components.pipeline.stage.function.InnerDataProcessBiConsumerStage;
 import io.github.loadup.components.pipeline.stage.function.InnerParamVerifyConsumerStage;
 import io.github.loadup.components.pipeline.stage.function.InnerResultAssembleFunctionStage;
-import io.github.loadup.components.pipeline.tx.EndTxMarker;
 import io.github.loadup.components.pipeline.tx.ITxInitializer;
 import java.util.ArrayList;
 import java.util.List;
@@ -76,59 +75,10 @@ public class PipelineExecutor {
         PipelineSpec spec = definition.definePipeline();
         ExceptionHandlerBus bus = definition.exceptions();
 
-        List<Class<? extends IStage>> stages = spec.getStageList();
         List<IFinallyStage> finallyStages = new ArrayList<>();
 
         try {
-            int i = 0;
-            while (i < stages.size()) {
-                Class<? extends IStage> stageClass = stages.get(i);
-
-                // ── Collect finally stages — execute them in the finally block ──
-                if (IFinallyStage.class.isAssignableFrom(stageClass)
-                        && !IFunctionStage.class.isAssignableFrom(stageClass)) {
-                    finallyStages.add((IFinallyStage) applicationContext.getBean(stageClass));
-                    i++;
-                    continue;
-                }
-
-                // ── Transaction block: startTx ... endTx ──────────────────────
-                if (ITxInitializer.class.isAssignableFrom(stageClass)) {
-                    ITxInitializer initializer = (ITxInitializer) applicationContext.getBean(stageClass);
-                    TransactionDefinition txDef = initializer.init(ctx);
-                    PlatformTransactionManager txManager = applicationContext.getBean(PlatformTransactionManager.class);
-                    TransactionTemplate txTemplate = new TransactionTemplate(txManager, txDef);
-
-                    // Collect the stages inside the tx block
-                    int txStart = i + 1;
-                    int txEnd = findEndTxIndex(stages, txStart);
-                    List<Class<? extends IStage>> txStages = new ArrayList<>(stages.subList(txStart, txEnd));
-                    int afterTx = txEnd + 1;
-
-                    PipelineContext ctxRef = ctx;
-                    txTemplate.execute(status -> {
-                        try {
-                            executeStageList(txStages, spec, txStart, ctxRef, finallyStages);
-                        } catch (RuntimeException re) {
-                            status.setRollbackOnly();
-                            throw re;
-                        }
-                        return null;
-                    });
-
-                    i = afterTx;
-                    continue;
-                }
-
-                // ── Normal stage ──────────────────────────────────────────────
-                IStage stage = resolveStage(stageClass, spec, i);
-                boolean shouldStop = dispatchStage(stage, ctx);
-                if (shouldStop) {
-                    break;
-                }
-                i++;
-            }
-
+            executeStages(spec, 0, spec.getStageList().size(), ctx, finallyStages);
             return (RES) ctx.getResponse();
 
         } catch (Throwable t) {
@@ -148,38 +98,33 @@ public class PipelineExecutor {
         }
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
-    private void executeStageList(
-            List<Class<? extends IStage>> stages,
-            PipelineSpec spec,
-            int baseOffset,
-            PipelineContext ctx,
-            List<IFinallyStage> finallyStages) {
-        for (int j = 0; j < stages.size(); j++) {
-            Class<? extends IStage> sc = stages.get(j);
-            if (IFinallyStage.class.isAssignableFrom(sc) && !IFunctionStage.class.isAssignableFrom(sc)) {
-                finallyStages.add((IFinallyStage) applicationContext.getBean(sc));
-                continue;
-            }
-            IStage stage = resolveStage(sc, spec, baseOffset + j);
-            boolean stop = dispatchStage(stage, ctx);
-            if (stop) {
-                break;
-            }
-        }
-    }
-
-    private int findEndTxIndex(List<Class<? extends IStage>> stages, int fromIndex) {
-        for (int i = fromIndex; i < stages.size(); i++) {
-            if (EndTxMarker.class.equals(stages.get(i))) {
-                return i;
+    private boolean executeStages(
+            PipelineSpec spec, int from, int to, PipelineContext ctx, List<IFinallyStage> finallyStages) {
+        List<Class<? extends IStage>> stages = spec.getStageList();
+        for (int index = from; index < to; index++) {
+            Class<? extends IStage> stageClass = stages.get(index);
+            if (IFinallyStage.class.isAssignableFrom(stageClass)
+                    && !IFunctionStage.class.isAssignableFrom(stageClass)) {
+                finallyStages.add((IFinallyStage) applicationContext.getBean(stageClass));
+            } else if (ITxInitializer.class.isAssignableFrom(stageClass)) {
+                ITxInitializer initializer = (ITxInitializer) applicationContext.getBean(stageClass);
+                TransactionDefinition definition = initializer.init(ctx);
+                PlatformTransactionManager manager = applicationContext.getBean(PlatformTransactionManager.class);
+                int start = index + 1;
+                int end = spec.transactionEnd(index);
+                var transaction = new TransactionTemplate(manager, definition);
+                if (Boolean.TRUE.equals(
+                        transaction.execute(status -> executeStages(spec, start, end, ctx, finallyStages)))) {
+                    return true;
+                }
+                index = end;
+            } else if (dispatchStage(resolveStage(stageClass, spec, index), ctx)) {
+                return true;
             }
         }
-        // No explicit EndTx — treat end of stage list as implicit end
-        return stages.size();
+        return false;
     }
 
-    @SuppressWarnings({"rawtypes", "unchecked"})
     private IStage resolveStage(Class<? extends IStage> stageClass, PipelineSpec spec, int index) {
         // Lambda/inner stages — construct from captured functional interfaces
         if (stageClass == InnerParamVerifyConsumerStage.class) {

@@ -17,6 +17,7 @@ package io.github.loadup.components.globalunique;
 
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.globalunique.model.GlobalUniqueClaim;
 import io.github.loadup.components.globalunique.model.GlobalUniqueRecord;
 import java.time.Clock;
@@ -34,16 +35,21 @@ public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
     private final Clock clock;
     private final GlobalUniqueSql sql;
 
-    public DefaultGlobalUniqueTemplate(JdbcTemplate jdbc, IdGenerator idGenerator, Clock clock) {
-        this(jdbc, idGenerator, clock, new GlobalUniqueProperties());
-    }
-
     public DefaultGlobalUniqueTemplate(
             JdbcTemplate jdbc, IdGenerator idGenerator, Clock clock, GlobalUniqueProperties properties) {
+        this(jdbc, idGenerator, clock, properties, JdbcDialect.detect(jdbc));
+    }
+
+    DefaultGlobalUniqueTemplate(
+            JdbcTemplate jdbc,
+            IdGenerator idGenerator,
+            Clock clock,
+            GlobalUniqueProperties properties,
+            JdbcDialect dialect) {
         this.jdbc = jdbc;
         this.idGenerator = idGenerator;
         this.clock = clock;
-        this.sql = GlobalUniqueSql.from(properties);
+        this.sql = GlobalUniqueSql.from(properties, dialect);
     }
 
     @Override
@@ -61,7 +67,7 @@ public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
             inserted = jdbc.update(
                     sql.insert(), id, claim.bizType(), claim.uniqueKey(), claim.bizId(), claim.requestData(), now, now);
         } catch (DuplicateKeyException failure) {
-            if (sql.dbType() != GlobalUniqueProperties.DbType.MYSQL
+            if (sql.dbType() != JdbcDialect.MYSQL
                     || find(sql.findConflict(), claim.bizType(), claim.uniqueKey())
                             .isEmpty()) {
                 throw failure;

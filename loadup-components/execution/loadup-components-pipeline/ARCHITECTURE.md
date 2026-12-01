@@ -21,7 +21,8 @@ overflow 的异常绕过 handler。没有匹配项或 bottom handler 时，异�
 ## 事务边界
 
 `startTx(initializer)` 与 `endTx()` 标记一段连续事务阶段。执行器使用 Spring 提供的 `PlatformTransactionManager` 执行该区间；默认 initializer
-使用 `PROPAGATION_REQUIRED`。事务边界由定义显式声明，区间外的 Stage 不属于该事务。
+使用 `PROPAGATION_REQUIRED`。嵌套事务块各自使用声明的传播行为，且内层必须显式结束。最外层可在阶段列表末尾隐式结束。
+构建 spec 时校验事务标记。事务内提前结束时，先正常完成已进入的事务块，再跳过整个流水线的后续阶段。
 
 ## 扩展边界
 

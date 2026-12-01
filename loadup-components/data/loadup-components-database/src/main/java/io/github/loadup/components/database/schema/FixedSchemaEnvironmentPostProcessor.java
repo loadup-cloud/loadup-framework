@@ -62,8 +62,6 @@ public final class FixedSchemaEnvironmentPostProcessor implements EnvironmentPos
             // InnoDB defaults to REPEATABLE READ. LoadUp workflows re-read committed rows
             // after locking or losing an insert race, just as on PostgreSQL.
             defaults.put("spring.datasource.hikari.transaction-isolation", "TRANSACTION_READ_COMMITTED");
-            defaults.put("loadup.task.db-type", "mysql");
-            defaults.put("loadup.global-unique.db-type", "mysql");
         } else {
             defaults.put(POOL_SCHEMA_PROPERTY, schema);
         }

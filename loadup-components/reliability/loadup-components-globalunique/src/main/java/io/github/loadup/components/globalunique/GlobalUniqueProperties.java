@@ -19,13 +19,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.global-unique")
 public class GlobalUniqueProperties {
-    public enum DbType {
-        PG,
-        MYSQL
-    }
-
     private boolean enabled = true;
-    private DbType dbType = DbType.PG;
     private String tablePrefix = "loadup_";
 
     public boolean isEnabled() {
@@ -34,14 +28,6 @@ public class GlobalUniqueProperties {
 
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
-    }
-
-    public DbType getDbType() {
-        return dbType;
-    }
-
-    public void setDbType(DbType dbType) {
-        this.dbType = dbType;
     }
 
     public String getTablePrefix() {
@@ -54,8 +40,8 @@ public class GlobalUniqueProperties {
 
     void validate() {
         // Leave room for idx_global_unique_created_at in PostgreSQL's 63-byte identifier limit.
-        if (dbType == null || tablePrefix == null || !tablePrefix.matches("(?:[a-z][a-z0-9_]{0,34})?")) {
-            throw new IllegalArgumentException("Invalid GlobalUnique database type or table prefix");
+        if (tablePrefix == null || !tablePrefix.matches("(?:[a-z][a-z0-9_]{0,34})?")) {
+            throw new IllegalArgumentException("Invalid GlobalUnique table prefix");
         }
     }
 }

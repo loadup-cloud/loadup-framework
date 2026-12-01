@@ -17,6 +17,7 @@ package io.github.loadup.components.task;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.task.TaskSql.Query;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -55,8 +56,8 @@ public class JdbcTaskRepository implements TaskTemplate {
         this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
         this.properties = properties;
         properties.validate();
-        sql = new TaskSql(properties);
         requireManager(dataSource, manager);
+        sql = new TaskSql(properties, JdbcDialect.detect(jdbc));
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);

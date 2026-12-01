@@ -23,11 +23,6 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.task")
 public class TaskProperties {
-    public enum DbType {
-        PG,
-        MYSQL
-    }
-
     public enum Trigger {
         LOCAL,
         SCHEDULER
@@ -41,17 +36,8 @@ public class TaskProperties {
         SEQUENCE
     }
 
-    private DbType dbType = DbType.PG;
     private String tablePrefix = "loadup_";
     private String taskType;
-
-    public DbType getDbType() {
-        return dbType;
-    }
-
-    public void setDbType(DbType dbType) {
-        this.dbType = dbType;
-    }
 
     public String getTablePrefix() {
         return tablePrefix;
@@ -249,8 +235,8 @@ public class TaskProperties {
     }
 
     public void validate() {
-        if (dbType == null || tablePrefix == null || !tablePrefix.matches("(?:[a-z][a-z0-9_]{0,48})?")) {
-            throw new IllegalArgumentException("Invalid task database type or table prefix");
+        if (tablePrefix == null || !tablePrefix.matches("(?:[a-z][a-z0-9_]{0,48})?")) {
+            throw new IllegalArgumentException("Invalid task table prefix");
         }
         if (taskType != null) {
             TaskSubmission.required(taskType, "taskType", 128);

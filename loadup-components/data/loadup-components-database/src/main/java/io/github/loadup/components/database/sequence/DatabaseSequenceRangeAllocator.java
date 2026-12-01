@@ -18,13 +18,13 @@ package io.github.loadup.components.database.sequence;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.id.RandomIdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.TransientDataAccessException;
-import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -53,9 +53,7 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
         String tableName = properties.tableName();
         this.jdbc = jdbc;
         this.clock = clock;
-        String databaseProduct = jdbc.execute((ConnectionCallback<String>)
-                connection -> connection.getMetaData().getDatabaseProductName());
-        insertAllocation = insertAllocationSql(databaseProduct, tableName);
+        insertAllocation = insertAllocationSql(JdbcDialect.detect(jdbc), tableName);
         selectAllocation = """
                 SELECT max_allocated, max_value, deleted FROM %s
                 WHERE scope_key = ? FOR UPDATE
@@ -70,14 +68,12 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
         transaction.setTimeout(3);
     }
 
-    private static String insertAllocationSql(String databaseProduct, String tableName) {
+    private static String insertAllocationSql(JdbcDialect dialect, String tableName) {
         String insert = INSERT_ALLOCATION.formatted(tableName);
-        return switch (databaseProduct) {
-            case "PostgreSQL" -> insert + "ON CONFLICT (scope_key) DO NOTHING";
+        return switch (dialect) {
+            case POSTGRESQL -> insert + "ON CONFLICT (scope_key) DO NOTHING";
             // Acquire the exclusive row lock on a duplicate without changing the stored allocation.
-            case "MySQL" -> insert + "ON DUPLICATE KEY UPDATE id = id";
-            default ->
-                throw new IllegalArgumentException("Unsupported database for sequence allocation: " + databaseProduct);
+            case MYSQL -> insert + "ON DUPLICATE KEY UPDATE id = id";
         };
     }
 

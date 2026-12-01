@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import java.time.Clock;
@@ -44,14 +45,13 @@ import org.springframework.transaction.support.TransactionTemplate;
             "spring.flyway.enabled=false",
             "loadup.database.schema=testdb",
             "loadup.database.sequence.enabled=false",
-            "loadup.global-unique.db-type=mysql",
             "loadup.global-unique.table-prefix=ops_"
         })
 @EnableTestContainers(value = ContainerType.MYSQL, reuse = false)
 class GlobalUniqueMysqlIT {
     @BeforeAll
     static void createSchema(@Autowired DataSource source, @Autowired GlobalUniqueProperties properties) {
-        new ResourceDatabasePopulator(GlobalUniqueSchema.initialScript(properties)).execute(source);
+        new ResourceDatabasePopulator(GlobalUniqueSchema.initialScript(properties, JdbcDialect.MYSQL)).execute(source);
     }
 
     @Test

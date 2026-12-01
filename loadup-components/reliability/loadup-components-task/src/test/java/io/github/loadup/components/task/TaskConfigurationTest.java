@@ -31,6 +31,9 @@ import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.github.loadup.components.scheduler.TaskSchedule;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
+import java.sql.Connection;
+import java.sql.DatabaseMetaData;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -134,7 +137,7 @@ class TaskConfigurationTest {
 
     @Test
     void bindsBackoffAdaptersForDottedTaskTypes() {
-        DataSource source = mock(DataSource.class);
+        DataSource source = postgresDataSource();
         runner.withBean(DataSource.class, () -> source)
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
                 .withPropertyValues(
@@ -211,14 +214,11 @@ class TaskConfigurationTest {
     }
 
     @Test
-    void validatesSqlDialectAndTablePrefixAtStartup() {
+    void validatesTablePrefixAtStartup() {
         var properties = new TaskProperties();
-        properties.setDbType(null);
-        assertThatThrownBy(properties::validate).hasMessage("Invalid task database type or table prefix");
-        properties.setDbType(TaskProperties.DbType.MYSQL);
         for (String prefix : new String[] {null, "Invalid_", "task name"}) {
             properties.setTablePrefix(prefix);
-            assertThatThrownBy(properties::validate).hasMessage("Invalid task database type or table prefix");
+            assertThatThrownBy(properties::validate).hasMessage("Invalid task table prefix");
         }
         properties.setTablePrefix("");
         assertThatCode(properties::validate).doesNotThrowAnyException();
@@ -226,7 +226,7 @@ class TaskConfigurationTest {
 
     @Test
     void localWorkerDoesNotStartWithoutHandlers() {
-        DataSource source = mock(DataSource.class);
+        DataSource source = postgresDataSource();
         runner.withBean(DataSource.class, () -> source)
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
                 .withPropertyValues("loadup.task.worker-enabled=true")
@@ -286,7 +286,7 @@ class TaskConfigurationTest {
     }
 
     private ApplicationContextRunner schedulerRunner() {
-        DataSource source = mock(DataSource.class);
+        DataSource source = postgresDataSource();
         return runner.withConfiguration(AutoConfigurations.of(SchedulerAutoConfiguration.class))
                 .withBean(DataSource.class, () -> source)
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
@@ -337,7 +337,7 @@ class TaskConfigurationTest {
 
     @Test
     void assemblesWithoutObservabilityAndHonorsWorkerSwitch() {
-        DataSource source = mock(DataSource.class);
+        DataSource source = postgresDataSource();
         runner.withBean(DataSource.class, () -> source)
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
                 .run(context -> {
@@ -351,7 +351,7 @@ class TaskConfigurationTest {
 
     @Test
     void rejectsTransactionManagerBoundToAnotherDataSource() {
-        DataSource source = mock(DataSource.class);
+        DataSource source = postgresDataSource();
         DataSource other = mock(DataSource.class);
         runner.withBean(DataSource.class, () -> source)
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(other))
@@ -360,7 +360,7 @@ class TaskConfigurationTest {
 
     @Test
     void gaugesUseSharedRegistryAndExistingRepository() {
-        DataSource source = mock(DataSource.class);
+        DataSource source = postgresDataSource();
         JdbcTaskRepository repository = mock(JdbcTaskRepository.class);
         doAnswer(call -> {
                     ((Runnable) call.getArgument(0)).run();
@@ -392,5 +392,19 @@ class TaskConfigurationTest {
                             .isZero();
                 });
         metrics.close();
+    }
+
+    private static DataSource postgresDataSource() {
+        var source = mock(DataSource.class);
+        var connection = mock(Connection.class);
+        var metadata = mock(DatabaseMetaData.class);
+        try {
+            when(source.getConnection()).thenReturn(connection);
+            when(connection.getMetaData()).thenReturn(metadata);
+            when(metadata.getDatabaseProductName()).thenReturn("PostgreSQL");
+        } catch (SQLException failure) {
+            throw new AssertionError(failure);
+        }
+        return source;
     }
 }

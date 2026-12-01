@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.task;
 
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.ByteArrayResource;
@@ -26,9 +27,13 @@ public final class TaskSchema {
 
     /** Returns the initial DDL for use by the consuming application's migration. */
     public static Resource initialScript(TaskProperties properties) {
+        return initialScript(properties, JdbcDialect.POSTGRESQL);
+    }
+
+    public static Resource initialScript(TaskProperties properties, JdbcDialect dialect) {
         properties.validate();
-        String path = switch (properties.getDbType()) {
-            case PG -> "db/task/pg/schema.sql";
+        String path = switch (dialect) {
+            case POSTGRESQL -> "db/task/pg/schema.sql";
             case MYSQL -> "db/task/mysql/schema.sql";
         };
         try {

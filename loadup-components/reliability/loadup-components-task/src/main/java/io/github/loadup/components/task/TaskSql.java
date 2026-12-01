@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.task;
 
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -152,9 +153,9 @@ final class TaskSql {
             this.mysql = mysql;
         }
 
-        String template(TaskProperties.DbType dbType) {
+        String template(JdbcDialect dbType) {
             return switch (dbType) {
-                case PG -> postgres;
+                case POSTGRESQL -> postgres;
                 case MYSQL -> mysql;
             };
         }
@@ -162,9 +163,9 @@ final class TaskSql {
 
     private final Map<Query, String> statements = new EnumMap<>(Query.class);
 
-    TaskSql(TaskProperties properties) {
+    TaskSql(TaskProperties properties, JdbcDialect dialect) {
         for (Query query : Query.values()) {
-            String template = query.template(properties.getDbType()).strip();
+            String template = query.template(dialect).strip();
             statements.put(query, TaskSchema.withTablePrefix(template, properties.getTablePrefix()));
         }
     }

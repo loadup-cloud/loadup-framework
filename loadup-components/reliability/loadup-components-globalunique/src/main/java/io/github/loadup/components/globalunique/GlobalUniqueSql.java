@@ -15,7 +15,9 @@
  */
 package io.github.loadup.components.globalunique;
 
-record GlobalUniqueSql(GlobalUniqueProperties.DbType dbType, String insert, String find, String findConflict) {
+import io.github.loadup.components.database.jdbc.JdbcDialect;
+
+record GlobalUniqueSql(JdbcDialect dbType, String insert, String find, String findConflict) {
     private static final String INSERT = """
             INSERT INTO loadup_global_unique
                 (id, biz_type, unique_key, biz_id, request_data, created_at, updated_at, deleted)
@@ -27,14 +29,13 @@ record GlobalUniqueSql(GlobalUniqueProperties.DbType dbType, String insert, Stri
             WHERE biz_type = ? AND unique_key = ? AND deleted = FALSE
             """;
 
-    static GlobalUniqueSql from(GlobalUniqueProperties properties) {
+    static GlobalUniqueSql from(GlobalUniqueProperties properties, JdbcDialect dbType) {
         properties.validate();
         String prefix = properties.getTablePrefix();
-        var dbType = properties.getDbType();
         String insert = GlobalUniqueSchema.withTablePrefix(INSERT, prefix);
         String find = GlobalUniqueSchema.withTablePrefix(FIND, prefix);
         return switch (dbType) {
-            case PG ->
+            case POSTGRESQL ->
                 new GlobalUniqueSql(dbType, insert + "ON CONFLICT (biz_type, unique_key) DO NOTHING", find, find);
             case MYSQL -> new GlobalUniqueSql(dbType, insert, find, find + "FOR SHARE");
         };

@@ -23,6 +23,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.globalunique.model.GlobalUniqueClaim;
 import io.github.loadup.components.globalunique.model.GlobalUniqueRecord;
 import java.nio.charset.StandardCharsets;
@@ -37,8 +38,8 @@ import org.springframework.jdbc.core.RowMapper;
 
 class GlobalUniqueContractTest {
     private final JdbcTemplate jdbc = mock(JdbcTemplate.class);
-    private final DefaultGlobalUniqueTemplate template =
-            new DefaultGlobalUniqueTemplate(jdbc, () -> "id", Clock.systemUTC());
+    private final DefaultGlobalUniqueTemplate template = new DefaultGlobalUniqueTemplate(
+            jdbc, () -> "id", Clock.systemUTC(), new GlobalUniqueProperties(), JdbcDialect.POSTGRESQL);
 
     @Test
     void insertedClaimWinsAndKnownDuplicateReturnsFalse() {
@@ -75,19 +76,13 @@ class GlobalUniqueContractTest {
     }
 
     @Test
-    void rejectsMissingDialectAndInvalidTablePrefixes() {
+    void rejectsInvalidTablePrefixes() {
         var properties = new GlobalUniqueProperties();
-        properties.setDbType(null);
-        assertThatThrownBy(() -> GlobalUniqueSchema.initialScript(properties))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("Invalid GlobalUnique database type or table prefix");
-
-        properties.setDbType(GlobalUniqueProperties.DbType.PG);
         for (String prefix : new String[] {null, "Ops_", "ops-", "a".repeat(36)}) {
             properties.setTablePrefix(prefix);
             assertThatThrownBy(() -> GlobalUniqueSchema.initialScript(properties))
                     .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("Invalid GlobalUnique database type or table prefix");
+                    .hasMessage("Invalid GlobalUnique table prefix");
         }
     }
 

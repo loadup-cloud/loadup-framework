@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.globalunique;
 
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import org.springframework.core.io.ByteArrayResource;
@@ -26,9 +27,13 @@ public final class GlobalUniqueSchema {
 
     /** Returns the initial DDL for use by the consuming application's migration. */
     public static Resource initialScript(GlobalUniqueProperties properties) {
+        return initialScript(properties, JdbcDialect.POSTGRESQL);
+    }
+
+    public static Resource initialScript(GlobalUniqueProperties properties, JdbcDialect dialect) {
         properties.validate();
-        String path = switch (properties.getDbType()) {
-            case PG -> "db/schema/global_unique.sql";
+        String path = switch (dialect) {
+            case POSTGRESQL -> "db/schema/global_unique.sql";
             case MYSQL -> "db/globalunique/mysql/schema.sql";
         };
         try {

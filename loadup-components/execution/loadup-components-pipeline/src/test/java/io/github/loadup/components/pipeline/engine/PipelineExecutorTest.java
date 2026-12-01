@@ -34,6 +34,7 @@ import io.github.loadup.components.pipeline.exception.IExceptionClassHandler;
 import io.github.loadup.components.pipeline.spec.PipelineSpec;
 import io.github.loadup.components.pipeline.tx.DefaultSpringTxInitializer;
 import io.github.loadup.components.pipeline.tx.EndTxMarker;
+import io.github.loadup.components.pipeline.tx.ITxInitializer;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +44,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.AbstractPlatformTransactionManager;
+import org.springframework.transaction.support.DefaultTransactionDefinition;
 import org.springframework.transaction.support.DefaultTransactionStatus;
 
 class PipelineExecutorTest {
@@ -259,6 +261,60 @@ class PipelineExecutorTest {
                         stages(DefaultSpringTxInitializer.class, Cleanup.class, Stop.class, Business.class), "request"))
                 .isNull();
         assertThat(events).containsExactly("begin", "commit", "cleanup");
+    }
+
+    @Test
+    void stopInsideExplicitTransactionSkipsStagesAfterCommit() {
+        register("transactions", new RecordingTransactions());
+        register("initializer", new DefaultSpringTxInitializer());
+        register("control", new Stop());
+        register("business", new Business());
+        register("cleanup", new Cleanup());
+
+        execute(
+                stages(DefaultSpringTxInitializer.class, Cleanup.class, Stop.class, EndTxMarker.class, Business.class),
+                "request");
+
+        assertThat(events).containsExactly("begin", "commit", "cleanup");
+    }
+
+    @Test
+    void nestedTransactionUsesItsOwnDefinitionAndClosesBeforeOuterStages() {
+        var transactions = new RecordingTransactions();
+        register("transactions", transactions);
+        register("initializer", new DefaultSpringTxInitializer());
+        register("nested", new NestedTransaction());
+        PipelineSpec spec = PipelineBuilder.builder()
+                .startTx(DefaultSpringTxInitializer.class)
+                .process(ctx -> events.add("outer"))
+                .startTx(NestedTransaction.class)
+                .process(ctx -> events.add("inner"))
+                .endTx()
+                .process(ctx -> events.add("after-inner"))
+                .endTx()
+                .process(ctx -> events.add("after-outer"))
+                .build();
+
+        execute(spec, "request");
+
+        assertThat(events)
+                .containsExactly("begin", "outer", "begin", "inner", "commit", "after-inner", "commit", "after-outer");
+        assertThat(transactions.definition.getPropagationBehavior())
+                .isEqualTo(TransactionDefinition.PROPAGATION_NESTED);
+    }
+
+    @Test
+    void rejectsInvalidTransactionMarkersBeforeExecution() {
+        assertThatThrownBy(() -> stages(EndTxMarker.class)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> stages(DefaultSpringTxInitializer.class, NestedTransaction.class))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    static class NestedTransaction implements ITxInitializer {
+        @Override
+        public TransactionDefinition init(PipelineContext context) {
+            return new DefaultTransactionDefinition(TransactionDefinition.PROPAGATION_NESTED);
+        }
     }
 
     @Test

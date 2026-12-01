@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import java.time.LocalDateTime;
@@ -38,7 +39,6 @@ import org.springframework.transaction.support.TransactionTemplate;
         properties = {
             "loadup.database.schema=testdb",
             "spring.flyway.enabled=false",
-            "loadup.task.db-type=mysql",
             "loadup.task.table-prefix=ops_",
             "loadup.task.worker-enabled=false"
         })
@@ -51,7 +51,8 @@ class TaskMySqlIT {
             @Autowired PlatformTransactionManager manager,
             @Autowired TaskProperties properties) {
         new ResourceDatabasePopulator(
-                        TaskSchema.initialScript(properties), new ClassPathResource("db/sequence/mysql/schema.sql"))
+                        TaskSchema.initialScript(properties, JdbcDialect.MYSQL),
+                        new ClassPathResource("db/sequence/mysql/schema.sql"))
                 .execute(source);
 
         var transaction = new TransactionTemplate(manager);

@@ -8,37 +8,13 @@
         <relativePath>../../../pom.xml</relativePath>
     </parent>
     <artifactId>loadup-components-extension</artifactId>
+    <packaging>pom</packaging>
     <name>LoadUp Components Extension</name>
-    <description>Business scenario extension registration, selection and execution.</description>
+    <description>Business extension contracts, routing and Spring Boot assembly.</description>
 
-    <dependencies>
-        <dependency>
-            <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-commons-error</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-commons-log</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aspectj</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-commons-json</artifactId>
-        </dependency>
-
-        <dependency>
-            <groupId>jakarta.annotation</groupId>
-            <artifactId>jakarta.annotation-api</artifactId>
-        </dependency>
-    </dependencies>
-
+    <modules>
+        <module>loadup-components-extension-api</module>
+        <module>loadup-components-extension-core</module>
+        <module>loadup-components-extension-spring-boot</module>
+    </modules>
 </project>
