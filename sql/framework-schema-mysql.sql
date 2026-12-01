@@ -3,22 +3,24 @@
 -- Import into a fresh empty schema. The connection selects the target.
 -- Does not create or update Flyway history.
 
--- BEGIN loadup-components/data/loadup-components-database/src/main/resources/db/schema/mysql/V1__sequence_allocation.sql
--- SHA-256: 42664f255887ea7f3784727bc14e4befbf2ed6e6785a4f06213910304b9c1757
+-- BEGIN loadup-components/data/loadup-components-database/src/main/resources/db/sequence/mysql/schema.sql
+-- SHA-256: 4ee5dad2b661c86c52be49050dd938c4bb04edaf12757613bdba6923e7f9cd80
+-- MySQL 8 sequence allocation schema.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
-    id            VARCHAR(64)  NOT NULL PRIMARY KEY,
+    id            VARCHAR(64)  NOT NULL,
     created_at    DATETIME(6)  NOT NULL,
     updated_at    DATETIME(6)  NOT NULL,
     deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) NOT NULL,
     max_allocated BIGINT       NOT NULL,
     max_value     BIGINT       NOT NULL,
+    PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
     CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
     CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET ascii COLLATE ascii_bin;
--- END loadup-components/data/loadup-components-database/src/main/resources/db/schema/mysql/V1__sequence_allocation.sql
+-- END loadup-components/data/loadup-components-database/src/main/resources/db/sequence/mysql/schema.sql
 
 -- BEGIN loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/mysql/file_storage.sql
 -- SHA-256: 0b886f85dd7a52917984ef0d1300b317b861ef5151f164bdc6dfcf0e6ec6e166
@@ -113,7 +115,7 @@ CREATE TABLE IF NOT EXISTS kms_secret
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 -- END loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/mysql/kms_secret.sql
 
--- BEGIN loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/mysql/migration/framework/audit/V20261002000001__create_audit_event.sql
+-- BEGIN loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/mysql/audit/V20261002000001__create_audit_event.sql
 -- SHA-256: f3091876420a9b58e5f954d05b32df5409f9aa371166f06dcee56b2302159cec
 CREATE TABLE IF NOT EXISTS audit_event
 (
@@ -131,9 +133,9 @@ CREATE TABLE IF NOT EXISTS audit_event
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE INDEX idx_audit_occurred_at ON audit_event (occurred_at);
 CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);
--- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/mysql/migration/framework/audit/V20261002000001__create_audit_event.sql
+-- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/mysql/audit/V20261002000001__create_audit_event.sql
 
--- BEGIN loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/mysql/migration/framework/dictionary/V20261002000002__create_data_dictionary.sql
+-- BEGIN loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/migration/modules/mysql/dictionary/V20261002000002__create_data_dictionary.sql
 -- SHA-256: 6061080fbd26505fd99aa411abe7f00122b0b71ebfa928cce5cc9ee49e65f6cb
 CREATE TABLE IF NOT EXISTS dictionary_type
 (
@@ -162,9 +164,9 @@ CREATE TABLE IF NOT EXISTS dictionary_item
     CONSTRAINT uk_dictionary_item_type_value UNIQUE (type_id, item_value)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE INDEX idx_dictionary_item_display ON dictionary_item (type_id, enabled, sort_order);
--- END loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/mysql/migration/framework/dictionary/V20261002000002__create_data_dictionary.sql
+-- END loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/migration/modules/mysql/dictionary/V20261002000002__create_data_dictionary.sql
 
--- BEGIN loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/mysql/migration/framework/file/V20261002000003__create_file_resource.sql
+-- BEGIN loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/migration/modules/mysql/file/V20261002000003__create_file_resource.sql
 -- SHA-256: 1b4debff68213214a4ec500787f7de46832c13996dffc5a489e4e8cc6f09fa08
 -- PostgreSQL initial schema.
 
@@ -205,9 +207,9 @@ CREATE TABLE file_resource_reference
 CREATE UNIQUE INDEX uk_file_resource_reference ON file_resource_reference (file_id, reference_type, reference_id);
 
 CREATE INDEX idx_file_resource_reference_target ON file_resource_reference (reference_type, reference_id);
--- END loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/mysql/migration/framework/file/V20261002000003__create_file_resource.sql
+-- END loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/migration/modules/mysql/file/V20261002000003__create_file_resource.sql
 
--- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/mysql/migration/framework/upms/V20261002000004__create_upms.sql
+-- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/mysql/upms/V20261002000004__create_upms.sql
 -- SHA-256: 94b0845b5d0a609e6b017a9650432d70bd4e904dfa97813048e1bfc56793505b
 -- ============================================================================
 -- LoadUp UPMS (User Permission Management System) Database Schema
@@ -535,9 +537,9 @@ CREATE TABLE IF NOT EXISTS upms_user_config
     PRIMARY KEY (id),
     UNIQUE (user_id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
--- END loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/mysql/migration/framework/upms/V20261002000004__create_upms.sql
+-- END loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/mysql/upms/V20261002000004__create_upms.sql
 
--- BEGIN loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/mysql/migration/framework/transfer/V20261003000002__create_transfer_task.sql
+-- BEGIN loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/migration/modules/mysql/transfer/V20261003000002__create_transfer_task.sql
 -- SHA-256: 308167615678bfe1f9bbd1ec1c22d5d493b74c8ec06cc9af9181e5a04f573000
 -- PostgreSQL initial schema.
 
@@ -578,13 +580,13 @@ CREATE TABLE transfer_task_option
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE UNIQUE INDEX uk_transfer_option ON transfer_task_option (task_id, option_name);
--- END loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/mysql/migration/framework/transfer/V20261003000002__create_transfer_task.sql
+-- END loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/migration/modules/mysql/transfer/V20261003000002__create_transfer_task.sql
 
--- BEGIN loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/mysql/migration/framework/form/V20261123000001__create_form.sql
--- SHA-256: 48694250b6cf62c2b580a62efda482e1456dc0d8991295bf44ef6880dff0513c
+-- BEGIN loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/migration/modules/mysql/form/V20261123000001__create_form.sql
+-- SHA-256: c764183cfdf2100cc97aa5f3b0d6778446e246b5d53d608034e0a6fa39348b8e
 CREATE TABLE form_field
 (
-    id             VARCHAR(36) PRIMARY KEY,
+    id             VARCHAR(64) PRIMARY KEY,
     namespace      VARCHAR(64) NOT NULL,
     field_key      VARCHAR(64) NOT NULL,
     value_type     VARCHAR(16) NOT NULL,
@@ -597,8 +599,8 @@ CREATE TABLE form_field
 
 CREATE TABLE form_field_version
 (
-    id         VARCHAR(36) PRIMARY KEY,
-    field_id VARCHAR(36) NOT NULL,
+    id         VARCHAR(64) PRIMARY KEY,
+    field_id VARCHAR(64) NOT NULL,
     version_no INTEGER     NOT NULL CHECK (version_no > 0),
     definition LONGTEXT        NOT NULL,
     CONSTRAINT uk_form_field_version UNIQUE (field_id, version_no),
@@ -607,7 +609,7 @@ CREATE TABLE form_field_version
 
 CREATE TABLE form_definition_version
 (
-    id          VARCHAR(36) PRIMARY KEY,
+    id          VARCHAR(64) PRIMARY KEY,
     namespace   VARCHAR(64) NOT NULL,
     kind        VARCHAR(16) NOT NULL CHECK (kind IN ('GROUP', 'TEMPLATE')),
     code        VARCHAR(64) NOT NULL,
@@ -620,8 +622,8 @@ CREATE TABLE form_definition_version
 
 CREATE TABLE form_release
 (
-    id                  VARCHAR(36) PRIMARY KEY,
-    template_version_id VARCHAR(36) NOT NULL UNIQUE,
+    id                  VARCHAR(64) PRIMARY KEY,
+    template_version_id VARCHAR(64) NOT NULL UNIQUE,
     snapshot            LONGTEXT        NOT NULL,
     schema_hash         CHAR(64)    NOT NULL,
     published_at        TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -630,8 +632,8 @@ CREATE TABLE form_release
 
 CREATE TABLE form_instance
 (
-    id           VARCHAR(36) PRIMARY KEY,
-    release_id VARCHAR(36)  NOT NULL,
+    id           VARCHAR(64) PRIMARY KEY,
+    release_id VARCHAR(64)  NOT NULL,
     namespace    VARCHAR(64)  NOT NULL,
     actor        VARCHAR(256) NOT NULL,
     start_key    VARCHAR(128) NOT NULL,
@@ -646,7 +648,7 @@ CREATE TABLE form_instance
 
 CREATE TABLE form_instance_item
 (
-    instance_id VARCHAR(36)  NOT NULL,
+    instance_id VARCHAR(64)  NOT NULL,
     item_key    VARCHAR(128) NOT NULL,
     PRIMARY KEY (instance_id, item_key),
     FOREIGN KEY (instance_id) REFERENCES form_instance (id)
@@ -654,19 +656,19 @@ CREATE TABLE form_instance_item
 
 CREATE TABLE form_instance_value
 (
-    instance_id      VARCHAR(36)  NOT NULL,
+    instance_id      VARCHAR(64)  NOT NULL,
     item_key         VARCHAR(128) NOT NULL,
-    field_version_id VARCHAR(36)  NOT NULL,
+    field_version_id VARCHAR(64)  NOT NULL,
     value_json       LONGTEXT         NOT NULL,
     value_origin     VARCHAR(24)  NOT NULL,
     PRIMARY KEY (instance_id, item_key, field_version_id),
     FOREIGN KEY (instance_id, item_key) REFERENCES form_instance_item (instance_id, item_key),
     FOREIGN KEY (field_version_id) REFERENCES form_field_version (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
--- END loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/mysql/migration/framework/form/V20261123000001__create_form.sql
+-- END loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/migration/modules/mysql/form/V20261123000001__create_form.sql
 
--- BEGIN loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/mysql/migration/framework/approval/V20261125000001__create_approval.sql
--- SHA-256: 6e6ac3988548c76295a77f84aa569a11e2583e5e00c28b31cd7ea155bfc3952d
+-- BEGIN loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/migration/modules/mysql/approval/V20261125000001__create_approval.sql
+-- SHA-256: 57e151f84420c69ea024efa979178664867fb1387634dca97d8a1209f6f01190
 CREATE TABLE approval_flow_lock (
     app_code VARCHAR(64) NOT NULL,
     flow_key VARCHAR(64) NOT NULL,
@@ -677,7 +679,7 @@ CREATE TABLE approval_definition
 (
     approval_definition_active_idx_slot SMALLINT GENERATED ALWAYS AS (CASE WHEN status = 'ACTIVE' THEN 1 END) STORED,
     approval_definition_draft_idx_slot SMALLINT GENERATED ALWAYS AS (CASE WHEN status = 'DRAFT' THEN 1 END) STORED,
-    id           varchar(36) PRIMARY KEY,
+    id           VARCHAR(64) PRIMARY KEY,
     app_code     varchar(64)  NOT NULL,
     flow_key     varchar(64)  NOT NULL,
     version      integer      NOT NULL CHECK (version > 0),
@@ -702,8 +704,8 @@ CREATE UNIQUE INDEX approval_definition_active_idx ON approval_definition (app_c
 CREATE TABLE approval_instance
 (
     approval_instance_live_idx_slot SMALLINT GENERATED ALWAYS AS (CASE WHEN status = 'PENDING' THEN 1 END) STORED,
-    id               varchar(36) PRIMARY KEY,
-    definition_id    varchar(36)  NOT NULL,
+    id               VARCHAR(64) PRIMARY KEY,
+    definition_id    VARCHAR(64)  NOT NULL,
     app_code         varchar(64)  NOT NULL,
     flow_key         varchar(64)  NOT NULL,
     business_type    varchar(64)  NOT NULL,
@@ -733,8 +735,8 @@ CREATE INDEX approval_instance_applicant_idx ON approval_instance (app_code, app
 CREATE TABLE approval_instance_step
 (
     approval_step_live_idx_slot SMALLINT GENERATED ALWAYS AS (CASE WHEN status = 'PENDING' THEN 1 END) STORED,
-    id               varchar(36) PRIMARY KEY,
-    instance_id varchar(36)  NOT NULL,
+    id               VARCHAR(64) PRIMARY KEY,
+    instance_id VARCHAR(64)  NOT NULL,
     step_key         varchar(64)  NOT NULL,
     step_order       integer      NOT NULL CHECK (step_order > 0),
     step_name        varchar(200) NOT NULL,
@@ -758,9 +760,9 @@ CREATE INDEX approval_step_role_idx ON approval_instance_step (assignee_role_id,
 
 CREATE TABLE approval_action
 (
-    id                varchar(36) PRIMARY KEY,
-    instance_id varchar(36)  NOT NULL,
-    step_id           varchar(36),
+    id                VARCHAR(64) PRIMARY KEY,
+    instance_id VARCHAR(64)  NOT NULL,
+    step_id           VARCHAR(64),
     action            varchar(24)  NOT NULL CHECK (action IN
                                                    ('SUBMITTED', 'ASSIGNEE_CHANGED', 'APPROVED_STEP', 'REJECTED_STEP',
                                                     'WITHDRAWN')),
@@ -778,9 +780,9 @@ CREATE TABLE approval_action
     UNIQUE (instance_id, result_revision),
     FOREIGN KEY (instance_id) REFERENCES approval_instance (id)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
--- END loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/mysql/migration/framework/approval/V20261125000001__create_approval.sql
+-- END loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/migration/modules/mysql/approval/V20261125000001__create_approval.sql
 
--- BEGIN loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/mysql/migration/modules/inbox/V20261126000001__create_inbox.sql
+-- BEGIN loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/migration/modules/mysql/inbox/V20261126000001__create_inbox.sql
 -- SHA-256: f54631995f91ebd62d4fe8fa515f2d2ce39cbff7dfa0a15abc027cd7e31ad5e1
 CREATE TABLE IF NOT EXISTS inbox_message
 (
@@ -801,9 +803,9 @@ CREATE TABLE IF NOT EXISTS inbox_message
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 CREATE INDEX idx_inbox_message ON inbox_message (recipient_id, archived_at, created_at);
 CREATE INDEX idx_inbox_message_unread ON inbox_message (recipient_id, archived_at, read_at);
--- END loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/mysql/migration/modules/inbox/V20261126000001__create_inbox.sql
+-- END loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/migration/modules/mysql/inbox/V20261126000001__create_inbox.sql
 
--- BEGIN loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/mysql/migration/modules/gotone/V20261126000002__create_gotone.sql
+-- BEGIN loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/migration/modules/mysql/gotone/V20261126000002__create_gotone.sql
 -- SHA-256: b0012ef8d12c9babf15482ca25ee862a42005392318d99b00f62359754aaf408
 CREATE TABLE gotone_service
 (
@@ -969,4 +971,4 @@ CREATE TABLE gotone_delivery_retry
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 
 CREATE INDEX gotone_request_recency ON gotone_request (accepted_at);
--- END loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/mysql/migration/modules/gotone/V20261126000002__create_gotone.sql
+-- END loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/migration/modules/mysql/gotone/V20261126000002__create_gotone.sql

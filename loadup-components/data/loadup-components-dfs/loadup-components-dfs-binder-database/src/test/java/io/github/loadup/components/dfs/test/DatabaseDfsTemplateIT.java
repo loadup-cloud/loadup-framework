@@ -50,7 +50,7 @@ import org.springframework.test.context.jdbc.Sql;
 @ActiveProfiles("test")
 @TestPropertySource(properties = {"loadup.dfs.binder-type=database", "loadup.database.schema=loadup_dfs_test"})
 @Sql(
-        scripts = {"classpath:db/schema/file_storage.sql", "classpath:db/schema/sequence_allocation.sql"},
+        scripts = {"classpath:db/schema/file_storage.sql", "classpath:db/sequence/pg/schema.sql"},
         executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class DatabaseDfsTemplateIT {
     @SpringBootConfiguration

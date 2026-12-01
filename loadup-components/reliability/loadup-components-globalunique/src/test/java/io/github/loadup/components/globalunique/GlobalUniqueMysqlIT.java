@@ -41,7 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
         classes = {TestApplication.class, GlobalUniqueMysqlIT.IdConfiguration.class},
         properties = {
             "spring.flyway.enabled=false",
-            "loadup.flyway.enabled=false",
+            "spring.flyway.enabled=false",
             "loadup.database.schema=testdb",
             "loadup.database.sequence.enabled=false",
             "loadup.global-unique.db-type=mysql",

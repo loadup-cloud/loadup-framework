@@ -33,8 +33,9 @@ spring:
 - Hikari `schema` 或 JDBC URL 的 `currentSchema` 如有显式配置，必须与目标一致。启动拒绝非空的 Hikari `connection-init-sql` 和 JDBC `options`，包括 Hikari 提供的驱动属性。
 - PostgreSQL 启动校验 `current_schema()` 和完整 `search_path`。搜索路径只能包含配置的 schema，应用运行账号需获得相应权限。
 - MySQL 选择 8.0.17 或以上版本，JDBC URL 中的数据库名与 `loadup.database.schema` 一致。启动通过 `SELECT DATABASE()` 校验实际连接目标。MySQL JDBC URL 会让框架默认选用 READ COMMITTED 以及 Task、GlobalUnique 的 MySQL 方言。
-- 启用 Flyway 时，按数据库添加 JDBC 驱动和 Flyway 数据库模块。PostgreSQL 使用 `org.postgresql:postgresql` 和 `org.flywaydb:flyway-database-postgresql`，MySQL 使用 `com.mysql:mysql-connector-j` 和 `org.flywaydb:flyway-mysql`。通过 `loadup.flyway.locations` 纳入该部署的迁移目录。通用迁移根也会发现依赖 JAR 的匹配资源。路径中的 `{vendor}` 按实际 JDBC 产品解析为 `postgresql` 或 `mysql`。
-- 组件表模板位于 `db/schema`。在空 schema 初始化时将需要的模板纳入应用迁移。已发布的迁移版本保持内容不变，升级追加新版本。
+- 启用 Flyway 时，按数据库添加 JDBC 驱动和 Flyway 数据库模块。PostgreSQL 使用 `org.postgresql:postgresql` 和 `org.flywaydb:flyway-database-postgresql`，MySQL 使用 `com.mysql:mysql-connector-j` 和 `org.flywaydb:flyway-mysql`。在 `spring.flyway.locations` 中显式选择 `classpath:db/migration/<归属>/{vendor}/<应用或模块>`。路径中的 `{vendor}` 按实际 JDBC 产品解析为 `postgresql` 或 `mysql`。共享 SQL 使用同一归属的 `common` 目录。
+- Flyway 的启用、脚本目录、历史表、初始化 SQL 和校验选项均使用 `spring.flyway.*`。LoadUp 使用 `loadup.database.schema` 作为唯一迁移 schema。设置 `spring.flyway.enabled=false` 可关闭 Flyway。
+- 组件表模板位于各组件的资源目录。在空 schema 初始化时，由宿主将所需模板纳入应用迁移。开发期结构变化直接更新初始脚本。
 
 Task、Scheduler 和 Transfer 使用同一数据源。部署身份通过 `DeploymentIdentity` 表达，锁、AsyncResult 和 DFS 使用各自配置的部署命名空间。
 
@@ -47,16 +48,25 @@ Task、Scheduler 和 Transfer 使用同一数据源。部署身份通过 `Deploy
 
 ## 业务 ID 与序列
 
-启用 Sequence 时，默认 `IdGenerator` 为 `BusinessIdGenerator`。持久化写入显式申请 ID。消费应用可以提供单一 `IdGenerator` Bean（如 `UuidV7IdGenerator`）替换默认实现。关闭 `loadup.database.sequence.enabled` 时必须提供替代实现。显式设置的 ID 保留。
+启用 Sequence 时，默认 `IdGenerator` 为 `BusinessIdGenerator`。新增记录的代理主键由写入方显式调用 `IdGenerator.generate()` 生成，默认长度为 32 个字符，配置扩展码后最长为 64 个字符。写入时保留已有 ID，以及来源系统标识、共享主键或复合主键。消费应用可以提供单一 `IdGenerator` Bean 替换默认实现。关闭 `loadup.database.sequence.enabled` 时必须提供替代实现。
 
 Sequence 默认开启，号段分配器根据 JDBC 连接元数据选择 SQL。使用前，将对应脚本作为应用自有版本化迁移纳入 Flyway。
 
 | 数据库 | 号段表脚本 |
 | --- | --- |
-| PostgreSQL | `db/schema/sequence_allocation.sql` |
-| MySQL | `db/schema/mysql/V1__sequence_allocation.sql` |
+| PostgreSQL | `db/sequence/pg/schema.sql` |
+| MySQL | `db/sequence/mysql/schema.sql` |
 
-MySQL 独立初始化号段表时，可以将 `loadup.flyway.locations` 指向 `classpath:db/schema/mysql`。和业务迁移共用版本序列时，把脚本复制到应用自己的 MySQL 迁移目录，并分配该目录中的下一可用版本。
+组件提供未编号的 schema 模板。应用将对应方言的模板放入自己的 Flyway 迁移目录，并使用应用的迁移版本。
+
+号段表名由 `loadup.database.sequence.table-prefix` 配置，默认前缀为 `loadup_`。例如 `ops_` 对应 `ops_sequence_allocation`。
+前缀支持空字符串。非空时以小写字母开头，只含小写 ASCII 字母、数字或下划线，最长 43 个字符。
+
+新库使用自定义前缀时，在宿主的版本化迁移中执行带前缀的 DDL。Java 迁移可把绑定后的 `SequenceProperties` 和迁移连接传给组件：
+
+```java
+ScriptUtils.executeSqlScript(connection, SequenceSchema.initialScript(connection, sequenceProperties));
+```
 
 每个编码站点应有一个权威分配数据库。故障切换或恢复时保留已提交的分配上界，限制序列行被删除或重置。
 
@@ -65,6 +75,7 @@ loadup:
   database:
     sequence:
       enabled: true
+      table-prefix: loadup_
       step: 10000
       max-scopes: 1024
       prefetch-threads: 2

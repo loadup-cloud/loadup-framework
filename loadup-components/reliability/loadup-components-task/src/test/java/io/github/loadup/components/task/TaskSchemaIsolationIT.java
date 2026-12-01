@@ -22,6 +22,7 @@ import static org.awaitility.Awaitility.await;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.loadup.commons.context.ContextHolder;
+import io.github.loadup.components.database.id.RandomIdGenerator;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 import io.github.loadup.components.testcontainers.database.SharedPostgreSQLContainer;
@@ -124,7 +125,7 @@ class TaskSchemaIsolationIT {
     void businessAndTaskRollbackTogetherWithinEachRuntimeDataSource() {
         for (DataSource source : List.of(first, second)) {
             var manager = new DataSourceTransactionManager(source);
-            var repository = new JdbcTaskRepository(source, manager, properties);
+            var repository = new JdbcTaskRepository(source, manager, properties, new RandomIdGenerator(32));
             var jdbc = new JdbcTemplate(source);
             assertThatThrownBy(() -> new TransactionTemplate(manager).executeWithoutResult(status -> {
                         jdbc.update("INSERT INTO business_probe (id) VALUES (?)", "same-biz");
@@ -140,7 +141,8 @@ class TaskSchemaIsolationIT {
                 jdbc.update("INSERT INTO business_probe (id) VALUES (?)", "same-biz");
             });
         }
-        assertThatThrownBy(() -> new JdbcTaskRepository(first, new DataSourceTransactionManager(second), properties))
+        assertThatThrownBy(() -> new JdbcTaskRepository(
+                        first, new DataSourceTransactionManager(second), properties, new RandomIdGenerator(32)))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
@@ -169,7 +171,8 @@ class TaskSchemaIsolationIT {
     }
 
     private JdbcTaskRepository repository(DataSource source) {
-        return new JdbcTaskRepository(source, new DataSourceTransactionManager(source), properties);
+        return new JdbcTaskRepository(
+                source, new DataSourceTransactionManager(source), properties, new RandomIdGenerator(32));
     }
 
     private static String publish(DataSource source, JdbcTaskRepository repository, String payload) {

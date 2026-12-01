@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.dfs.database;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsObjectNotFoundException;
 import io.github.loadup.components.dfs.DfsStorageException;
 import io.github.loadup.components.dfs.DfsTemplate;
@@ -27,7 +28,6 @@ import java.io.IOException;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.Map;
-import java.util.UUID;
 import org.springframework.jdbc.core.BeanPropertyRowMapper;
 import org.springframework.jdbc.core.namedparam.BeanPropertySqlParameterSource;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -42,16 +42,19 @@ public class DatabaseDfsTemplate implements DfsTemplate {
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
     private final Clock clock;
+    private final IdGenerator ids;
 
-    public DatabaseDfsTemplate(NamedParameterJdbcTemplate jdbc, ObjectMapper objectMapper, Clock clock) {
+    public DatabaseDfsTemplate(
+            NamedParameterJdbcTemplate jdbc, ObjectMapper objectMapper, Clock clock, IdGenerator ids) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
         this.clock = clock;
+        this.ids = ids;
     }
 
     @Override
     public FileMetadata upload(FileUploadRequest request) {
-        String fileId = UUID.randomUUID().toString().replace("-", "");
+        String fileId = ids.generate();
         try {
             byte[] content = request.content().readAllBytes();
             if (content.length != request.contentLength()) {

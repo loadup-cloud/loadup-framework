@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.task;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.scheduler.ScheduledTask;
 import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -34,7 +35,8 @@ import org.springframework.transaction.PlatformTransactionManager;
         afterName = {
             "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
             "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration",
-            "io.github.loadup.components.database.autoconfigure.JdbcTransactionAutoConfiguration"
+            "io.github.loadup.components.database.autoconfigure.JdbcTransactionAutoConfiguration",
+            "io.github.loadup.components.database.autoconfigure.IdGeneratorAutoConfiguration"
         })
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnProperty(prefix = "loadup.task", name = "enabled", havingValue = "true", matchIfMissing = true)
@@ -43,8 +45,8 @@ public class TaskAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public JdbcTaskRepository taskTemplate(
-            DataSource source, PlatformTransactionManager manager, TaskProperties properties) {
-        return new JdbcTaskRepository(source, manager, properties);
+            DataSource source, PlatformTransactionManager manager, TaskProperties properties, IdGenerator ids) {
+        return new JdbcTaskRepository(source, manager, properties, ids);
     }
 
     @Bean

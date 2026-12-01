@@ -14,28 +14,28 @@ OUTPUT = ROOT / "sql/framework-schema.sql"
 
 def render_schema(vendor: str) -> tuple[bytes, int]:
     components = sorted(ROOT.glob("loadup-components/**/src/main/resources/db/schema/*.sql"))
-    task_vendor = "pg" if vendor == "postgresql" else vendor
+    dialect = "pg" if vendor == "postgresql" else vendor
     task_schema = ROOT / (
-        f"loadup-components/reliability/loadup-components-task/src/main/resources/db/task/{task_vendor}/schema.sql"
+        f"loadup-components/reliability/loadup-components-task/src/main/resources/db/task/{dialect}/schema.sql"
+    )
+    sequence_schema = ROOT / (
+        f"loadup-components/data/loadup-components-database/src/main/resources/db/sequence/{dialect}/schema.sql"
     )
     if vendor == "mysql":
         overrides = {
             "global_unique.sql": ROOT / (
                 "loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/globalunique/mysql/schema.sql"
             ),
-            "sequence_allocation.sql": ROOT / (
-                "loadup-components/data/loadup-components-database/src/main/resources/db/schema/mysql/V1__sequence_allocation.sql"
-            ),
         }
         components = [overrides.get(source.name, source.parent / "mysql" / source.name)
                       for source in components]
-    components = sorted([*components, task_schema])
+    components = sorted([*components, sequence_schema, task_schema])
     modules = ROOT / "loadup-modules"
     if not modules.is_dir():
         modules = ROOT.parent / "loadup-modules"
     migrations = sorted(
-        (source for prefix in ("", f"{vendor}/") for namespace in ("framework", "modules")
-         for source in modules.glob(f"**/src/main/resources/db/{prefix}migration/{namespace}/*/V*.sql")),
+        (source for dialect in ("common", vendor)
+         for source in modules.glob(f"**/src/main/resources/db/migration/modules/{dialect}/*/V*.sql")),
         key=lambda path: (int(path.name[1:].split("__", 1)[0]), path.as_posix()),
     )
     if not migrations:

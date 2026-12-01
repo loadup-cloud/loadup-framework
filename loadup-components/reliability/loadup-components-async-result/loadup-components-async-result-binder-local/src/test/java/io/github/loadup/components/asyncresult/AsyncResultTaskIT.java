@@ -21,6 +21,7 @@ import static org.awaitility.Awaitility.await;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.asyncresult.local.LocalAsyncResultProvider;
+import io.github.loadup.components.database.id.RandomIdGenerator;
 import io.github.loadup.components.task.JdbcTaskRepository;
 import io.github.loadup.components.task.TaskDispatcher;
 import io.github.loadup.components.task.TaskExecution;
@@ -58,7 +59,7 @@ class AsyncResultTaskIT {
         new ResourceDatabasePopulator(new ClassPathResource("db/task/pg/schema.sql")).execute(ds);
         var props = new TaskProperties();
         var manager = new DataSourceTransactionManager(ds);
-        var tasks = new JdbcTaskRepository(ds, manager, props);
+        var tasks = new JdbcTaskRepository(ds, manager, props, new RandomIdGenerator(32));
         var tx = new TransactionTemplate(manager);
         var mapper = JsonMapper.builder().build();
         try (var provider = new LocalAsyncResultProvider(100);

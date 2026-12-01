@@ -25,6 +25,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.scheduler.SchedulerAutoConfiguration;
 import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.github.loadup.components.scheduler.TaskSchedule;
@@ -47,6 +48,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 class TaskConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(TaskAutoConfiguration.class))
+            .withBean(IdGenerator.class, () -> () -> "task-id")
             .withPropertyValues("loadup.task.worker-enabled=false");
 
     static Stream<Consumer<TaskProperties>> invalidSettings() {

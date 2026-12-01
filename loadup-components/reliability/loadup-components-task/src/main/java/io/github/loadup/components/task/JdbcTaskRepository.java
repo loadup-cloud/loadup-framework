@@ -16,6 +16,7 @@
 package io.github.loadup.components.task;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.task.TaskSql.Query;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -39,14 +40,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 public class JdbcTaskRepository implements TaskTemplate {
     private final DataSource dataSource;
+    private final IdGenerator ids;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final TransactionTemplate transactions;
     private final TaskProperties properties;
     private final TaskSql sql;
 
-    public JdbcTaskRepository(DataSource dataSource, PlatformTransactionManager manager, TaskProperties properties) {
+    public JdbcTaskRepository(
+            DataSource dataSource, PlatformTransactionManager manager, TaskProperties properties, IdGenerator ids) {
         this.dataSource = dataSource;
+        this.ids = ids;
         this.jdbc = new JdbcTemplate(dataSource);
         this.namedJdbc = new NamedParameterJdbcTemplate(jdbc);
         this.properties = properties;
@@ -111,7 +115,7 @@ public class JdbcTaskRepository implements TaskTemplate {
         }
         var policy = properties.policy(task.taskType());
         policy.validate();
-        String id = UUID.randomUUID().toString();
+        String id = ids.generate();
         String trace = MDC.get("traceId");
         if (trace != null && !trace.matches("[a-fA-F0-9]{16,32}")) {
             trace = null;
@@ -250,7 +254,7 @@ public class JdbcTaskRepository implements TaskTemplate {
             if (jdbc.update(sql.get(Query.RETRY_FAILED), id) != 1) {
                 throw new CommonException(TaskResultCodeEnum.INVALID_STATE);
             }
-            jdbc.update(sql.get(Query.INSERT_OPERATION), UUID.randomUUID().toString(), id, operator, reason);
+            jdbc.update(sql.get(Query.INSERT_OPERATION), ids.generate(), id, operator, reason);
         });
     }
 

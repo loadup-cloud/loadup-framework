@@ -22,6 +22,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,20 +36,20 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
-import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-@SpringBootTest(classes = DatabaseSequenceIT.Application.class)
+@SpringBootTest(
+        classes = DatabaseSequenceIT.Application.class,
+        properties = {"loadup.database.sequence.table-prefix=pg_it_", "spring.flyway.enabled=false"})
 @ActiveProfiles("test")
 @EnableTestContainers(ContainerType.POSTGRESQL)
 class DatabaseSequenceIT {
@@ -56,21 +57,20 @@ class DatabaseSequenceIT {
     private final PlatformTransactionManager manager;
 
     @Autowired
-    DatabaseSequenceIT(SequenceRangeAllocator allocator, PlatformTransactionManager manager, DataSource source) {
+    DatabaseSequenceIT(
+            SequenceRangeAllocator allocator,
+            PlatformTransactionManager manager,
+            DataSource source,
+            SequenceProperties properties)
+            throws SQLException {
         this.allocator = allocator;
         this.manager = manager;
-        ensureSchema(source, "loadup_sequence_allocation", "db/schema/sequence_allocation.sql");
+        initializeSchema(source, properties);
     }
 
-    private static void ensureSchema(DataSource source, String table, String resource) {
-        JdbcTemplate jdbc = new JdbcTemplate(source);
-        Integer count = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables"
-                        + " WHERE table_schema = current_schema() AND table_name = ?",
-                Integer.class,
-                table);
-        if (count == null || count == 0) {
-            new ResourceDatabasePopulator(new ClassPathResource(resource)).execute(source);
+    static void initializeSchema(DataSource source, SequenceProperties properties) throws SQLException {
+        try (var connection = source.getConnection()) {
+            new ResourceDatabasePopulator(SequenceSchema.initialScript(connection, properties)).populate(connection);
         }
     }
 
@@ -159,23 +159,18 @@ class DatabaseSequenceIT {
 
 @SpringBootTest(
         classes = DatabaseSequenceIT.Application.class,
-        properties = {
-            "loadup.database.schema=testdb",
-            "loadup.flyway.locations=classpath:db/schema/mysql",
-            "loadup.flyway.migrate-at-start=true"
-        })
+        properties = {"loadup.database.schema=testdb", "spring.flyway.enabled=false"})
 @ActiveProfiles("test")
 @EnableTestContainers(value = ContainerType.MYSQL, reuse = false)
 class DatabaseSequenceMySqlIT {
-    @Test
-    void flywayMigratesTheFixedDatabaseAndEnablesPublicIdApis(
-            @Autowired Flyway flyway, @Autowired Sequence sequence, @Autowired IdGenerator ids) {
-        assertThat(flyway.getConfiguration().getDefaultSchema()).isEqualTo("testdb");
-        assertThat(flyway.info().applied())
-                .extracting(migration -> migration.getScript())
-                .containsExactly("V1__sequence_allocation.sql");
-        assertThat(flyway.migrate().migrationsExecuted).isZero();
+    @BeforeAll
+    static void initializeSchema(@Autowired DataSource source, @Autowired SequenceProperties properties)
+            throws SQLException {
+        DatabaseSequenceIT.initializeSchema(source, properties);
+    }
 
+    @Test
+    void publicIdApisUseCaseSensitiveScopes(@Autowired Sequence sequence, @Autowired IdGenerator ids) {
         assertThat(sequence.nextBatch(new SequenceScope("case", null, 100), 2)).containsExactly(1, 2);
         assertThat(sequence.next(new SequenceScope("CASE", null, 100))).isEqualTo(1);
         String first = ids.generate();

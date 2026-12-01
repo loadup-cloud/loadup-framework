@@ -27,6 +27,7 @@ import javax.sql.DataSource;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -48,13 +49,16 @@ class TaskMySqlIT {
             @Autowired JdbcTaskRepository tasks,
             @Autowired PlatformTransactionManager manager,
             @Autowired TaskProperties properties) {
-        new ResourceDatabasePopulator(TaskSchema.initialScript(properties)).execute(source);
+        new ResourceDatabasePopulator(
+                        TaskSchema.initialScript(properties), new ClassPathResource("db/sequence/mysql/schema.sql"))
+                .execute(source);
 
         var transaction = new TransactionTemplate(manager);
         var jdbc = new JdbcTemplate(source);
         var deadline = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP - INTERVAL 1 HOUR", LocalDateTime.class);
         var submission = TaskSubmission.scheduled("order.expire", "order", deadline);
         String id = transaction.execute(status -> tasks.submit(submission));
+        assertThat(id).matches("[0-9]{32}");
         String duplicate = transaction.execute(status -> tasks.submit(submission));
         assertThat(duplicate).isEqualTo(id);
         assertThatThrownBy(() -> transaction.execute(

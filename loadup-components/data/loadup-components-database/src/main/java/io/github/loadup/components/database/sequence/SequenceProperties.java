@@ -22,6 +22,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("loadup.database.sequence")
 public class SequenceProperties {
     private boolean enabled = true;
+    private String tablePrefix = "loadup_";
     private int step = 10_000;
     private int maxScopes = 1024;
     private int prefetchThreads = 2;
@@ -29,6 +30,7 @@ public class SequenceProperties {
     private Duration waitTimeout = Duration.ofSeconds(3);
 
     public void validate() {
+        validateTablePrefix();
         if (step < 1
                 || step > 1_000_000
                 || maxScopes < 1
@@ -40,6 +42,26 @@ public class SequenceProperties {
                 || waitTimeout.compareTo(Duration.ofMinutes(1)) > 0) {
             throw new CommonException(DatabaseResultCodeEnum.INVALID_INPUT);
         }
+    }
+
+    String tableName() {
+        validateTablePrefix();
+        return tablePrefix + "sequence_allocation";
+    }
+
+    private void validateTablePrefix() {
+        // Leave room for chk_<prefix>sequence_deleted within PostgreSQL's 63-byte identifier limit.
+        if (tablePrefix == null || !tablePrefix.matches("(?:[a-z][a-z0-9_]{0,42})?")) {
+            throw new IllegalArgumentException("Invalid sequence table prefix");
+        }
+    }
+
+    public String getTablePrefix() {
+        return tablePrefix;
+    }
+
+    public void setTablePrefix(String tablePrefix) {
+        this.tablePrefix = tablePrefix;
     }
 
     public boolean isEnabled() {

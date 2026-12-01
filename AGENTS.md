@@ -238,7 +238,7 @@ deleted    BOOLEAN NOT NULL DEFAULT FALSE
 - 迁移脚本保持 schema 无关，不写死 schema 名；Flyway 使用与连接池同源的唯一 `loadup.database.schema`。后台 worker（Task、
   Task 等）直接使用本应用固定 schema，不跨 schema 扫描。
 - 非关系型资源（Redis 锁/异步结果 key、DFS 对象路径）使用部署固定命名空间；部署之间不共享这些键空间。
-- 所有 Flyway 脚本统一放在资源目录的 `db/migration/` 下（即 `src/main/resources/db/migration/`）。
+- Flyway 迁移放在 `db/migration/<归属>/<方言>/<模块或应用>`，方言使用 `postgresql`、`mysql` 或 `common`。宿主显式配置扫描路径并纳入组件建表模板。
 - Flyway 版本统一使用 14 位时间戳，文件命名为 `V<yyyyMMddHHmmss>__desc.sql`，例如
   `V20261020153000__create_user_table.sql`。
 
@@ -551,4 +551,4 @@ multipart，下载可以返回流式二进制。`loadup-components-webmvc` 对 A
 
 ## 快速开发阶段
 
-- 项目处于快速开发阶段；修改时直接迁移调用方和配置，移除旧代码，不保留历史兼容层或兼容性分支，除非用户明确要求。
+- 开发期直接更新契约、调用方和配置，移除旧代码。数据库以空 schema 初始化为基准，直接更新初始 DDL 并同步方言、应用快照、校验锁和整库 SQL。兼容层、历史数据及 Flyway 历史仅在用户明确要求时处理。 迁移只验证最新脚本在空库的执行结果。

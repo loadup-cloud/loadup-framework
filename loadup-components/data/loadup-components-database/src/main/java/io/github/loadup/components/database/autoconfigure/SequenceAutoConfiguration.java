@@ -43,8 +43,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class SequenceAutoConfiguration {
     @Bean
     public SequenceRangeAllocator sequenceRangeAllocator(
-            JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock) {
-        return new DatabaseSequenceRangeAllocator(jdbc, manager, clock);
+            JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock, SequenceProperties properties) {
+        return new DatabaseSequenceRangeAllocator(jdbc, manager, clock, properties);
     }
 
     @Bean(destroyMethod = "close")

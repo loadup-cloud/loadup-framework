@@ -16,9 +16,10 @@
 package io.github.loadup.components.database.sequence;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.database.id.IdGenerator;
+import io.github.loadup.components.database.id.RandomIdGenerator;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.locks.LockSupport;
 import org.springframework.dao.DataAccessException;
@@ -31,8 +32,11 @@ import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
 public final class DatabaseSequenceRangeAllocator implements SequenceRangeAllocator {
+    // Business IDs need this allocator, so allocation rows use an independent generator.
+    private static final IdGenerator ALLOCATION_IDS = new RandomIdGenerator(32);
+
     private static final String INSERT_ALLOCATION = """
-            INSERT INTO loadup_sequence_allocation
+            INSERT INTO %s
                 (id, created_at, updated_at, deleted, scope_key, max_allocated, max_value)
             VALUES (?, ?, ?, FALSE, ?, 0, ?)
             """;
@@ -41,23 +45,37 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
     private final Clock clock;
     private final TransactionTemplate transaction;
     private final String insertAllocation;
+    private final String selectAllocation;
+    private final String updateAllocation;
 
-    public DatabaseSequenceRangeAllocator(JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock) {
+    public DatabaseSequenceRangeAllocator(
+            JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock, SequenceProperties properties) {
+        String tableName = properties.tableName();
         this.jdbc = jdbc;
         this.clock = clock;
-        insertAllocation = insertAllocationSql(jdbc.execute((ConnectionCallback<String>)
-                connection -> connection.getMetaData().getDatabaseProductName()));
+        String databaseProduct = jdbc.execute((ConnectionCallback<String>)
+                connection -> connection.getMetaData().getDatabaseProductName());
+        insertAllocation = insertAllocationSql(databaseProduct, tableName);
+        selectAllocation = """
+                SELECT max_allocated, max_value, deleted FROM %s
+                WHERE scope_key = ? FOR UPDATE
+                """.formatted(tableName);
+        updateAllocation = """
+                UPDATE %s SET max_allocated = ?, updated_at = ?
+                WHERE scope_key = ? AND max_allocated = ? AND deleted = FALSE
+                """.formatted(tableName);
         transaction = new TransactionTemplate(manager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         transaction.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
         transaction.setTimeout(3);
     }
 
-    private static String insertAllocationSql(String databaseProduct) {
+    private static String insertAllocationSql(String databaseProduct, String tableName) {
+        String insert = INSERT_ALLOCATION.formatted(tableName);
         return switch (databaseProduct) {
-            case "PostgreSQL" -> INSERT_ALLOCATION + "ON CONFLICT (scope_key) DO NOTHING";
+            case "PostgreSQL" -> insert + "ON CONFLICT (scope_key) DO NOTHING";
             // Acquire the exclusive row lock on a duplicate without changing the stored allocation.
-            case "MySQL" -> INSERT_ALLOCATION + "ON DUPLICATE KEY UPDATE id = id";
+            case "MySQL" -> insert + "ON DUPLICATE KEY UPDATE id = id";
             default ->
                 throw new IllegalArgumentException("Unsupported database for sequence allocation: " + databaseProduct);
         };
@@ -88,12 +106,9 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
 
     private SequenceRange allocate(SequenceScope scope, int step) {
         LocalDateTime now = LocalDateTime.now(clock);
-        jdbc.update(insertAllocation, UUID.randomUUID().toString(), now, now, scope.key(), scope.maximum());
+        jdbc.update(insertAllocation, ALLOCATION_IDS.generate(), now, now, scope.key(), scope.maximum());
         Allocation row = jdbc.queryForObject(
-                """
-                SELECT max_allocated, max_value, deleted FROM loadup_sequence_allocation
-                WHERE scope_key = ? FOR UPDATE
-                """,
+                selectAllocation,
                 (rs, index) ->
                         new Allocation(rs.getLong("max_allocated"), rs.getLong("max_value"), rs.getBoolean("deleted")),
                 scope.key());
@@ -108,10 +123,7 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
             throw new CommonException(DatabaseResultCodeEnum.EXHAUSTED);
         }
         long last = row.allocated() + Math.min((long) step, scope.maximum() - row.allocated());
-        if (jdbc.update("""
-            UPDATE loadup_sequence_allocation SET max_allocated = ?, updated_at = ?
-            WHERE scope_key = ? AND max_allocated = ? AND deleted = FALSE
-            """, last, LocalDateTime.now(clock), scope.key(), row.allocated()) != 1) {
+        if (jdbc.update(updateAllocation, last, LocalDateTime.now(clock), scope.key(), row.allocated()) != 1) {
             throw new CommonException(DatabaseResultCodeEnum.CORRUPT_STATE);
         }
         return new SequenceRange(first, last);

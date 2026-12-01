@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.dfs.database.autoconfigure;
 
+import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.dfs.DfsTemplate;
 import io.github.loadup.components.dfs.autoconfigure.DfsAutoConfiguration;
 import io.github.loadup.components.dfs.database.DatabaseDfsTemplate;
@@ -30,7 +31,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfiguration(
         before = DfsAutoConfiguration.class,
         afterName = {
-            "io.github.loadup.components.database.autoconfigure.DatabaseCoreAutoConfiguration",
+            "io.github.loadup.components.database.autoconfigure.IdGeneratorAutoConfiguration",
             "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
         })
 @ConditionalOnClass({NamedParameterJdbcTemplate.class, ObjectMapper.class})
@@ -39,7 +40,8 @@ public class DatabaseDfsAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(DfsTemplate.class)
-    public DatabaseDfsTemplate dfsTemplate(NamedParameterJdbcTemplate jdbc, ObjectMapper objectMapper, Clock clock) {
-        return new DatabaseDfsTemplate(jdbc, objectMapper, clock);
+    public DatabaseDfsTemplate dfsTemplate(
+            NamedParameterJdbcTemplate jdbc, ObjectMapper objectMapper, Clock clock, IdGenerator ids) {
+        return new DatabaseDfsTemplate(jdbc, objectMapper, clock, ids);
     }
 }

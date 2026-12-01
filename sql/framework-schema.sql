@@ -3,26 +3,24 @@
 -- Import into a fresh empty schema. The connection selects the target.
 -- Does not create or update Flyway history.
 
--- BEGIN loadup-components/data/loadup-components-database/src/main/resources/db/schema/sequence_allocation.sql
--- SHA-256: b54355f38400959ba33a3db1ec4b2d9f905797e47c57bc2925bb673cc75ce64f
--- PostgreSQL initial schema.
-
+-- BEGIN loadup-components/data/loadup-components-database/src/main/resources/db/sequence/pg/schema.sql
+-- SHA-256: 16196a13fa142ceaddbc2e08cc9ba360ab18fc3f7de99720065ab432e4f82dff
+-- PostgreSQL sequence allocation schema.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
-    id            VARCHAR(64) COLLATE "C"        NOT NULL PRIMARY KEY,
-
+    id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
-    scope_key     VARCHAR(160) COLLATE "C"       NOT NULL,
+    scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
     CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
     CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
 );
-
-CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_sequence_scope ON loadup_sequence_allocation (scope_key);
--- END loadup-components/data/loadup-components-database/src/main/resources/db/schema/sequence_allocation.sql
+-- END loadup-components/data/loadup-components-database/src/main/resources/db/sequence/pg/schema.sql
 
 -- BEGIN loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/file_storage.sql
 -- SHA-256: 54ba8c88d4428fdf1b1e1a3b044bd1e171e5e51c146b3980404ef35ec21f0d02
@@ -122,7 +120,7 @@ CREATE TABLE IF NOT EXISTS kms_secret
 );
 -- END loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/kms_secret.sql
 
--- BEGIN loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/postgresql/migration/framework/audit/V20261002000001__create_audit_event.sql
+-- BEGIN loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
 -- SHA-256: d3b86adb792efc83d7d0b3bd209261ef7c8a7c3b0061e8b6c061c0f210aa989d
 CREATE TABLE IF NOT EXISTS audit_event
 (
@@ -140,9 +138,9 @@ CREATE TABLE IF NOT EXISTS audit_event
 );
 CREATE INDEX idx_audit_occurred_at ON audit_event (occurred_at);
 CREATE INDEX idx_audit_actor_time ON audit_event (actor_id, occurred_at);
--- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/postgresql/migration/framework/audit/V20261002000001__create_audit_event.sql
+-- END loadup-modules/loadup-modules-audit/loadup-modules-audit-core/src/main/resources/db/migration/modules/postgresql/audit/V20261002000001__create_audit_event.sql
 
--- BEGIN loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/postgresql/migration/framework/dictionary/V20261002000002__create_data_dictionary.sql
+-- BEGIN loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/migration/modules/postgresql/dictionary/V20261002000002__create_data_dictionary.sql
 -- SHA-256: 773073db7a4690cbbf89788a3071d1f039aa7d08b2bee3e245dc577b60d8736b
 CREATE TABLE IF NOT EXISTS dictionary_type
 (
@@ -171,9 +169,9 @@ CREATE TABLE IF NOT EXISTS dictionary_item
     CONSTRAINT uk_dictionary_item_type_value UNIQUE (type_id, item_value)
 );
 CREATE INDEX idx_dictionary_item_display ON dictionary_item (type_id, enabled, sort_order);
--- END loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/postgresql/migration/framework/dictionary/V20261002000002__create_data_dictionary.sql
+-- END loadup-modules/loadup-modules-dictionary/loadup-modules-dictionary-core/src/main/resources/db/migration/modules/postgresql/dictionary/V20261002000002__create_data_dictionary.sql
 
--- BEGIN loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/postgresql/migration/framework/file/V20261002000003__create_file_resource.sql
+-- BEGIN loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/migration/modules/postgresql/file/V20261002000003__create_file_resource.sql
 -- SHA-256: faae49aa63475275463712a1694281d489bcac77a827fdbba17cd5ec38dbf34e
 -- PostgreSQL initial schema.
 
@@ -214,9 +212,9 @@ CREATE TABLE file_resource_reference
 CREATE UNIQUE INDEX uk_file_resource_reference ON file_resource_reference (file_id, reference_type, reference_id);
 
 CREATE INDEX idx_file_resource_reference_target ON file_resource_reference (reference_type, reference_id);
--- END loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/postgresql/migration/framework/file/V20261002000003__create_file_resource.sql
+-- END loadup-modules/loadup-modules-file/loadup-modules-file-core/src/main/resources/db/migration/modules/postgresql/file/V20261002000003__create_file_resource.sql
 
--- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/postgresql/migration/framework/upms/V20261002000004__create_upms.sql
+-- BEGIN loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
 -- SHA-256: dcccd01b7831b24fdcc2387325c689683cf7ee0665a66fa3595db4d7b2d44bee
 -- ============================================================================
 -- LoadUp UPMS (User Permission Management System) Database Schema
@@ -539,9 +537,9 @@ CREATE TABLE IF NOT EXISTS upms_user_config
     PRIMARY KEY (id),
     UNIQUE (user_id)
 );
--- END loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/postgresql/migration/framework/upms/V20261002000004__create_upms.sql
+-- END loadup-modules/loadup-modules-upms/loadup-modules-upms-infrastructure/src/main/resources/db/migration/modules/postgresql/upms/V20261002000004__create_upms.sql
 
--- BEGIN loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/postgresql/migration/framework/transfer/V20261003000002__create_transfer_task.sql
+-- BEGIN loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/migration/modules/postgresql/transfer/V20261003000002__create_transfer_task.sql
 -- SHA-256: 98925b64cafe6d62b978c8cd77bcf4119d41bc7e54d7c63bba8949dc6552a451
 -- PostgreSQL initial schema.
 
@@ -582,13 +580,13 @@ CREATE TABLE transfer_task_option
 );
 
 CREATE UNIQUE INDEX uk_transfer_option ON transfer_task_option (task_id, option_name);
--- END loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/postgresql/migration/framework/transfer/V20261003000002__create_transfer_task.sql
+-- END loadup-modules/loadup-modules-transfer/loadup-modules-transfer-core/src/main/resources/db/migration/modules/postgresql/transfer/V20261003000002__create_transfer_task.sql
 
--- BEGIN loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/postgresql/migration/framework/form/V20261123000001__create_form.sql
--- SHA-256: bdb1a894d741e95e45e345a99906a616cb93819e4029d0d50c2300f2db1e5a96
+-- BEGIN loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/migration/modules/postgresql/form/V20261123000001__create_form.sql
+-- SHA-256: 32c36359226cb7641483a7e95f3e744d382eb37450e6665ec9e83bbddfc7fa7f
 CREATE TABLE form_field
 (
-    id             VARCHAR(36) PRIMARY KEY,
+    id             VARCHAR(64) PRIMARY KEY,
     namespace      VARCHAR(64) NOT NULL,
     field_key      VARCHAR(64) NOT NULL,
     value_type     VARCHAR(16) NOT NULL,
@@ -601,8 +599,8 @@ CREATE TABLE form_field
 
 CREATE TABLE form_field_version
 (
-    id         VARCHAR(36) PRIMARY KEY,
-    field_id   VARCHAR(36) NOT NULL REFERENCES form_field (id),
+    id         VARCHAR(64) PRIMARY KEY,
+    field_id   VARCHAR(64) NOT NULL REFERENCES form_field (id),
     version_no INTEGER     NOT NULL CHECK (version_no > 0),
     definition TEXT        NOT NULL,
     CONSTRAINT uk_form_field_version UNIQUE (field_id, version_no)
@@ -610,7 +608,7 @@ CREATE TABLE form_field_version
 
 CREATE TABLE form_definition_version
 (
-    id          VARCHAR(36) PRIMARY KEY,
+    id          VARCHAR(64) PRIMARY KEY,
     namespace   VARCHAR(64) NOT NULL,
     kind        VARCHAR(16) NOT NULL CHECK (kind IN ('GROUP', 'TEMPLATE')),
     code        VARCHAR(64) NOT NULL,
@@ -623,8 +621,8 @@ CREATE TABLE form_definition_version
 
 CREATE TABLE form_release
 (
-    id                  VARCHAR(36) PRIMARY KEY,
-    template_version_id VARCHAR(36) NOT NULL UNIQUE REFERENCES form_definition_version (id),
+    id                  VARCHAR(64) PRIMARY KEY,
+    template_version_id VARCHAR(64) NOT NULL UNIQUE REFERENCES form_definition_version (id),
     snapshot            TEXT        NOT NULL,
     schema_hash         CHAR(64)    NOT NULL,
     published_at        TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP
@@ -632,8 +630,8 @@ CREATE TABLE form_release
 
 CREATE TABLE form_instance
 (
-    id           VARCHAR(36) PRIMARY KEY,
-    release_id   VARCHAR(36)  NOT NULL REFERENCES form_release (id),
+    id           VARCHAR(64) PRIMARY KEY,
+    release_id   VARCHAR(64)  NOT NULL REFERENCES form_release (id),
     namespace    VARCHAR(64)  NOT NULL,
     actor        VARCHAR(256) NOT NULL,
     start_key    VARCHAR(128) NOT NULL,
@@ -647,25 +645,25 @@ CREATE TABLE form_instance
 
 CREATE TABLE form_instance_item
 (
-    instance_id VARCHAR(36)  NOT NULL REFERENCES form_instance (id),
+    instance_id VARCHAR(64)  NOT NULL REFERENCES form_instance (id),
     item_key    VARCHAR(128) NOT NULL,
     PRIMARY KEY (instance_id, item_key)
 );
 
 CREATE TABLE form_instance_value
 (
-    instance_id      VARCHAR(36)  NOT NULL,
+    instance_id      VARCHAR(64)  NOT NULL,
     item_key         VARCHAR(128) NOT NULL,
-    field_version_id VARCHAR(36)  NOT NULL REFERENCES form_field_version (id),
+    field_version_id VARCHAR(64)  NOT NULL REFERENCES form_field_version (id),
     value_json       TEXT         NOT NULL,
     value_origin     VARCHAR(24)  NOT NULL,
     PRIMARY KEY (instance_id, item_key, field_version_id),
     FOREIGN KEY (instance_id, item_key) REFERENCES form_instance_item (instance_id, item_key)
 );
--- END loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/postgresql/migration/framework/form/V20261123000001__create_form.sql
+-- END loadup-modules/loadup-modules-form/loadup-modules-form-core/src/main/resources/db/migration/modules/postgresql/form/V20261123000001__create_form.sql
 
--- BEGIN loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/postgresql/migration/framework/approval/V20261125000001__create_approval.sql
--- SHA-256: bb4befa51a3a96660a4297af891fa14562b7999a3365bd03fcd98e82a6752f58
+-- BEGIN loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/migration/modules/postgresql/approval/V20261125000001__create_approval.sql
+-- SHA-256: 4c469b4467cc784f58b65f2beb1ca763d3d8c5460909ad2d0860c969548da657
 CREATE TABLE approval_flow_lock (
     app_code VARCHAR(64) NOT NULL,
     flow_key VARCHAR(64) NOT NULL,
@@ -674,7 +672,7 @@ CREATE TABLE approval_flow_lock (
 
 CREATE TABLE approval_definition
 (
-    id           varchar(36) PRIMARY KEY,
+    id           VARCHAR(64) PRIMARY KEY,
     app_code     varchar(64)  NOT NULL,
     flow_key     varchar(64)  NOT NULL,
     version      integer      NOT NULL CHECK (version > 0),
@@ -698,8 +696,8 @@ CREATE UNIQUE INDEX approval_definition_active_idx ON approval_definition (app_c
 
 CREATE TABLE approval_instance
 (
-    id               varchar(36) PRIMARY KEY,
-    definition_id    varchar(36)  NOT NULL,
+    id               VARCHAR(64) PRIMARY KEY,
+    definition_id    VARCHAR(64)  NOT NULL,
     app_code         varchar(64)  NOT NULL,
     flow_key         varchar(64)  NOT NULL,
     business_type    varchar(64)  NOT NULL,
@@ -729,8 +727,8 @@ CREATE INDEX approval_instance_applicant_idx ON approval_instance (app_code, app
 
 CREATE TABLE approval_instance_step
 (
-    id               varchar(36) PRIMARY KEY,
-    instance_id      varchar(36)  NOT NULL REFERENCES approval_instance (id),
+    id               VARCHAR(64) PRIMARY KEY,
+    instance_id      VARCHAR(64)  NOT NULL REFERENCES approval_instance (id),
     step_key         varchar(64)  NOT NULL,
     step_order       integer      NOT NULL CHECK (step_order > 0),
     step_name        varchar(200) NOT NULL,
@@ -753,9 +751,9 @@ CREATE INDEX approval_step_role_idx ON approval_instance_step (assignee_role_id)
 
 CREATE TABLE approval_action
 (
-    id                varchar(36) PRIMARY KEY,
-    instance_id       varchar(36)  NOT NULL REFERENCES approval_instance (id),
-    step_id           varchar(36),
+    id                VARCHAR(64) PRIMARY KEY,
+    instance_id       VARCHAR(64)  NOT NULL REFERENCES approval_instance (id),
+    step_id           VARCHAR(64),
     action            varchar(24)  NOT NULL CHECK (action IN
                                                    ('SUBMITTED', 'ASSIGNEE_CHANGED', 'APPROVED_STEP', 'REJECTED_STEP',
                                                     'WITHDRAWN')),
@@ -772,9 +770,9 @@ CREATE TABLE approval_action
     UNIQUE (instance_id, command_key),
     UNIQUE (instance_id, result_revision)
 );
--- END loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/postgresql/migration/framework/approval/V20261125000001__create_approval.sql
+-- END loadup-modules/loadup-modules-approval/loadup-modules-approval-core/src/main/resources/db/migration/modules/postgresql/approval/V20261125000001__create_approval.sql
 
--- BEGIN loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/postgresql/migration/modules/inbox/V20261126000001__create_inbox.sql
+-- BEGIN loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/migration/modules/postgresql/inbox/V20261126000001__create_inbox.sql
 -- SHA-256: 115b43ae673da98d9aa67e0219077c63085f8c6d7d89c89b527dd220bd503269
 CREATE TABLE IF NOT EXISTS inbox_message
 (
@@ -795,9 +793,9 @@ CREATE TABLE IF NOT EXISTS inbox_message
 );
 CREATE INDEX idx_inbox_message ON inbox_message (recipient_id, archived_at, created_at);
 CREATE INDEX idx_inbox_message_unread ON inbox_message (recipient_id, archived_at, read_at);
--- END loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/postgresql/migration/modules/inbox/V20261126000001__create_inbox.sql
+-- END loadup-modules/loadup-modules-inbox/loadup-modules-inbox-core/src/main/resources/db/migration/modules/postgresql/inbox/V20261126000001__create_inbox.sql
 
--- BEGIN loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/postgresql/migration/modules/gotone/V20261126000002__create_gotone.sql
+-- BEGIN loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/migration/modules/postgresql/gotone/V20261126000002__create_gotone.sql
 -- SHA-256: c5a21688e960e3dda137496ab79dc2a7a4e94c4587b6e443981988b9456219e3
 CREATE TABLE gotone_service
 (
@@ -963,4 +961,4 @@ CREATE TABLE gotone_delivery_retry
 );
 
 CREATE INDEX gotone_request_recency ON gotone_request (accepted_at);
--- END loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/postgresql/migration/modules/gotone/V20261126000002__create_gotone.sql
+-- END loadup-modules/loadup-modules-gotone/loadup-modules-gotone-core/src/main/resources/db/migration/modules/postgresql/gotone/V20261126000002__create_gotone.sql

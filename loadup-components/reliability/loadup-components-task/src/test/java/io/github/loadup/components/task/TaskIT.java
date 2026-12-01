@@ -73,6 +73,7 @@ class TaskIT {
         jdbc = new JdbcTemplate(source);
         transactions = new TransactionTemplate(manager);
         ensureSchema(source, "loadup_task", "db/task/pg/schema.sql");
+        ensureSchema(source, "loadup_sequence_allocation", "db/sequence/pg/schema.sql");
     }
 
     private static void ensureSchema(DataSource source, String table, String resource) {

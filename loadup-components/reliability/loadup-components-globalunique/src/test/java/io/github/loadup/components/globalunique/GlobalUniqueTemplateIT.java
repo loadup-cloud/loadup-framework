@@ -43,7 +43,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @ActiveProfiles("test")
 @EnableTestContainers(value = ContainerType.POSTGRESQL, reuse = false)
 @DisplayName("GlobalUniqueTemplate integration tests")
-@Sql(scripts = "classpath:db/schema/sequence_allocation.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
+@Sql(scripts = "classpath:db/sequence/pg/schema.sql", executionPhase = Sql.ExecutionPhase.BEFORE_TEST_CLASS)
 class GlobalUniqueTemplateIT {
     private final GlobalUniqueTemplate template;
     private final TransactionTemplate transactionTemplate;

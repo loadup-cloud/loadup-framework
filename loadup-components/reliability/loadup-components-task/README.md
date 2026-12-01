@@ -4,7 +4,7 @@
 
 ## 接入
 
-引入 `io.github.loadup-cloud:loadup-components-task`，在应用的初始迁移中创建任务表。业务写入与任务提交必须使用同一 DataSource、同一 Spring JDBC 事务管理器。
+引入 `io.github.loadup-cloud:loadup-components-task`，在应用迁移中创建任务表。任务及操作记录的主键由 `IdGenerator` 分配。使用默认 `BusinessIdGenerator` 时，在同一 schema 中按 [Database 组件说明](../../data/loadup-components-database/README.md#业务-id-与序列) 创建号段表。业务写入与任务提交必须使用同一 DataSource、同一 Spring JDBC 事务管理器。
 
 ```java
 @Transactional

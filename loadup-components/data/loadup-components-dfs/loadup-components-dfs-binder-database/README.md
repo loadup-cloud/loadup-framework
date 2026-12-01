@@ -10,7 +10,7 @@ Database binder 适用于对象存储接入前的过渡期小文件场景。Flyw
 <dependency><groupId>io.github.loadup-cloud</groupId><artifactId>loadup-components-dfs-binder-database</artifactId></dependency>
 ```
 
-将 `loadup.dfs.binder-type` 设为 `database`，业务层注入 `DfsTemplate`。
+将 `loadup.dfs.binder-type` 设为 `database`，业务层注入 `DfsTemplate`。文件记录的主键由 `IdGenerator` 分配。使用默认 `BusinessIdGenerator` 时，在同一 schema 中按 [Database 组件说明](../../loadup-components-database/README.md#业务-id-与序列) 创建号段表。
 此 jar 负责接入具体技术实现；业务模块继续面向 API/facade 编程。
 
 ## 对外契约
