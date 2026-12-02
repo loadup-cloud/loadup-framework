@@ -73,7 +73,7 @@ loadup-framework/
 │   ├── data/           # cache, database, dfs
 │   ├── integration/    # http, rpc
 │   ├── reliability/    # lock, task, globalunique, resilience4j
-│   ├── execution/      # scheduler, pipeline
+│   ├── execution/      # scheduler
 │   └── platform/       # configcenter, extension, observability, testcontainers
 ├── loadup-coverage/            # component-coverage profile 启用的 JaCoCo 聚合器
 └── doc-sync-agent.py           # 将模块源文档同步到并列 docs 文档站
@@ -151,7 +151,7 @@ loadup-components-{name}/
 └── src/main/java/...
 ```
 
-- 示例：signature、database、authorization、pipeline
+- 示例：signature、database、authorization
 
 **判断标准**：如果一个组件有多于一种后端实现 → Mode A（单后端）或 Mode B（多后端共存）。反之 → 单一 jar。
 

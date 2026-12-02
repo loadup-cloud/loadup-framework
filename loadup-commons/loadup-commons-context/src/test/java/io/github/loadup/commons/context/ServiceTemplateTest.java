@@ -68,6 +68,34 @@ class ServiceTemplateTest {
     }
 
     @Test
+    void cleanupThrowingTheSameInstanceCannotReplaceThePrimaryFailure() {
+        var primary = new IllegalStateException("same exception");
+        var lifecycle = new ServiceTemplate.Lifecycle() {
+            @Override
+            public void clean() {
+                throw primary;
+            }
+        };
+        assertThatThrownBy(() -> ServiceTemplate.run(ExecutionContext.empty(), lifecycle, () -> {
+                    throw primary;
+                }))
+                .isSameAs(primary);
+    }
+
+    @Test
+    void cleanupFailureAfterSuccessPropagatesFromTheTemplate() {
+        var failure = new IllegalStateException("cleanup");
+        var lifecycle = new ServiceTemplate.Lifecycle() {
+            @Override
+            public void clean() {
+                throw failure;
+            }
+        };
+        assertThatThrownBy(() -> ServiceTemplate.execute(ExecutionContext.empty(), lifecycle, () -> "done"))
+                .isSameAs(failure);
+    }
+
+    @Test
     void cleansPartialInitializationWithoutRunningBusinessAndRestoresOuterContext() {
         var events = new ArrayList<String>();
         var primary = new IllegalArgumentException("init");

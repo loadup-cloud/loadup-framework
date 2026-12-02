@@ -13,17 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.loadup.components.pipeline.api;
+package io.github.loadup.commons.context;
 
-import io.github.loadup.components.pipeline.context.PipelineContext;
-
-public interface IResultAssembleStage<RES> extends IStage {
-
-    /**
-     * Assemble the response from the pipeline context.
-     *
-     * @param context the shared pipeline context (contains model, request, properties)
-     * @return the response object; must not be {@code null}
-     */
-    RES assemble(PipelineContext context);
+/** Resources acquired during one synchronous pipeline invocation. */
+public interface PipelineScope {
+    /** Run this action on exit, after all actions registered later. */
+    void defer(Runnable cleanup);
 }

@@ -56,7 +56,7 @@
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>
-            <artifactId>loadup-components-pipeline</artifactId>
+            <artifactId>loadup-commons-context</artifactId>
         </dependency>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>

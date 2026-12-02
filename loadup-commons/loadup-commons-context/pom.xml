@@ -9,7 +9,7 @@
     </parent>
     <artifactId>loadup-commons-context</artifactId>
     <name>Common Context</name>
-    <description>Immutable execution context and scoped service lifecycle support.</description>
+    <description>Immutable execution context, scoped lifecycle and typed synchronous steps.</description>
     <properties/>
     <dependencies>
         <dependency>

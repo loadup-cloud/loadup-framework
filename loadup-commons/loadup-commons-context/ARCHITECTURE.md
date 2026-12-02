@@ -20,8 +20,8 @@ preview/结构化并发依赖。类型化键避免调用方自行强转；不可
 - `ExecutionContext`：Map.copyOf 固定绑定，with 复制并派生新对象；不暴露内部 Map，toString 仅包含数量。值必须遵循不可变契约，容器不保证深不可变。
 - `ContextHolder`：私有单一 ScopedValue<ExecutionContext>，通过 run/call 管理动态作用域；没有可变 frame、清理 API 或手动
   close。
-- `ServiceTemplate`：可选生命周期包装；使用 try-with-resources 保留异常及 suppressed，init/clean 在绑定作用域内执行。普通
-  Service 无需继承或全量套模板。
+- `ServiceTemplate`：可选生命周期包装，init/clean 在绑定作用域内执行。
+- `Pipeline` 与 `Step`：类型化步骤组装。业务状态沿步骤输入和输出传递，请求元数据由上下文提供。
 
 同一虚拟线程挂起/恢复不会丢失绑定；并发任务共享不可变元数据，不共享可变容器。没有每次执行深拷贝值对象，也没有基于
 ThreadLocal 缓存昂贵资源。
@@ -46,6 +46,12 @@ ERROR 分派沿用当前作用域，独立 ASYNC/ERROR 分派从属性重新绑�
 
 按应用入口和实际资源需求使用，不批量改写所有 Service。模板不创建事务、鉴权链、日志/指标、重试或持久任务引擎；Spring
 代理边界与已有能力不变。调用内资源应局部持有，不保存在单例 lifecycle 可变字段中。
+
+## Pipeline 生命周期
+
+`Pipeline` 与 `ServiceTemplate` 共享每次调用的清理机制。流程清理先登记，取得资源后再登记对应清理，执行时逆序释放并保留主异常。
+Pipeline 执行完成后的普通清理异常记录日志，单独发生的 `Error` 在余下清理完成后向外抛出。业务异常映射在清理之后执行。
+传入显式上下文时，执行、清理和映射共用该绑定。Spring 事务由业务选择范围和传播策略。采用 `REQUIRED` 加入外层事务时，真正的提交仍发生在外层。
 
 ## 验证与后续
 

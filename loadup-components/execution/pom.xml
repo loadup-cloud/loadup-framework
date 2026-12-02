@@ -13,6 +13,5 @@
     <description>Pluggable wake-up scheduling for application scanners.</description>
     <modules>
         <module>loadup-components-scheduler</module>
-        <module>loadup-components-pipeline</module>
     </modules>
 </project>

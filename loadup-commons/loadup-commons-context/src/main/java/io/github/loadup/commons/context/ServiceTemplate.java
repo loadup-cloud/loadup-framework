@@ -36,11 +36,16 @@ public final class ServiceTemplate {
             ExecutionContext context, Lifecycle lifecycle, ScopedValue.CallableOp<T, X> action) throws X {
         Objects.requireNonNull(lifecycle, "lifecycle");
         Objects.requireNonNull(action, "action");
+        if (lifecycle == NOOP) {
+            return ContextHolder.callWith(context, action);
+        }
         return ContextHolder.callWith(context, () -> {
-            try (Cleanup unusedCleanup = new Cleanup(lifecycle)) {
+            var cleanups = new CleanupStack();
+            cleanups.defer(lifecycle::clean);
+            return cleanups.call(() -> {
                 lifecycle.init();
                 return action.call();
-            }
+            });
         });
     }
 
@@ -64,12 +69,5 @@ public final class ServiceTemplate {
         default void init() {}
 
         default void clean() {}
-    }
-
-    private record Cleanup(Lifecycle lifecycle) implements AutoCloseable {
-        @Override
-        public void close() {
-            lifecycle.clean();
-        }
     }
 }

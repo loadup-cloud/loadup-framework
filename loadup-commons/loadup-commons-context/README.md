@@ -54,6 +54,7 @@ scope。
 | 普通 Executor            | `wrap` / `wrapCallable` 在包装时捕获                        |
 | Spring 异步              | Observability 的 TaskDecorator 与标准 Micrometer 装饰器组合 |
 | Service 生命周期         | 可选 `ServiceTemplate.execute/run`，支持 init/clean         |
+| 类型化步骤               | `Pipeline<I, O>` 和 `Step<I, O>` 在一次同步调用内组合步骤     |
 | Trace、登录身份          | 由 Micrometer 与 Spring Security 管理                       |
 | 跨进程、持久任务、响应式 | 显式传递，不自动处理                                        |
 
@@ -106,6 +107,30 @@ var result = ServiceTemplate.execute(context, lifecycle, () -> executeBusiness()
 - lifecycle 默认无操作；execute 支持返回值和 checked exception，run 支持无返回值。
 - 每次调用需要独立的资源状态，或使用无状态、线程安全的 lifecycle；不要在 Spring 单例中共享每次调用的可变字段。
 - 事务、鉴权、限流、重试、指标使用 Spring/Micrometer 等已有机制。clean 负责释放资源，不承担事务提交或可靠消息发送；返回值的流式消费发生在模板结束之后时，资源生命周期应交给流本身。
+
+## Pipeline 类型化步骤
+
+两个命名方法就能清楚表达的用例可以直接调用。需要组合可复用的异构步骤时，用 `Step.then` 串接输出和输入类型，
+再把整段步骤交给 `Pipeline.from`。
+
+```java
+Step<Command, Prepared> prepare = Step.of(service::prepare);
+Step<Prepared, Result> write = Step.of(service::write);
+var flow = Pipeline.from(prepare.then(write));
+Result result = flow.run(context, command);
+```
+
+`run(input)` 沿用当前绑定，`run(context, input)` 在步骤、清理和异常映射期间绑定传入上下文，退出后恢复外层绑定。
+`Step.choose` 只执行命中的分支。提前完成整条调用时，将要跳过的步骤放入另一分支。
+
+`onFinally` 为每次运行登记清理，步骤通过 `scope.defer` 登记已取得的资源。清理逆序执行，失败附在主异常上。
+仅普通清理异常发生时，Pipeline 记录日志并返回业务结果，`ServiceTemplate` 则传播该异常。
+`recover` 在清理之后按最近的异常父类处理运行时异常。使用 Spring 的应用可以显式包裹需要事务的步骤。
+
+```java
+Step<Prepared, Result> transactionalWrite =
+        (prepared, scope) -> transactions.execute(status -> write.apply(prepared, scope));
+```
 
 ## Servlet 请求与租户
 
