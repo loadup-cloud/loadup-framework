@@ -104,6 +104,8 @@ loadup:
         # http://customer:8080, framework defaults
 ```
 
+服务间调用可在创建代理时使用 `http.authenticatedServiceClient(name, serviceType, accessToken)`。调用方将已绑定服务身份与目标 audience 的 token supplier 交给客户端，例如 `() -> tokens.token("acquire", "payment")`。客户端检查目标后设置 Bearer 头，token 缓存由凭证组件管理。同名普通客户端可以显式传递商户委托凭证。自动服务认证要求客户端标记为内部服务，且请求不能同时携带其他 Authorization 头。
+
 只有地址或协议参数不同于约定时才覆盖：
 
 ```yaml
@@ -131,7 +133,7 @@ HTTP 非 2xx（含 3xx）抛出安全的 HttpCallException，不暴露原响应�
 代理每次在当前客户端快照中查找标准代理，完整调用期间持有快照读锁；显式 `refresh` 后原代理使用新地址/连接池，
 失败刷新保留旧快照，关闭后拒绝调用。ConfigMap 更新不会自动调用 refresh，默认随应用重启生效。
 
-`HttpServiceClientsTest` 已补齐泛型 JSON、逐请求令牌、大小上限、超时、私网策略、无重试/重定向和刷新/关闭回归源码；尚未执行。
+`HttpServiceClientsTest` 覆盖泛型 JSON、服务凭证与委托凭证隔离、目标校验、大小上限、超时、私网策略、无自动重试和重定向，以及配置刷新和关闭。
 
 ## 凭证与配置更新
 

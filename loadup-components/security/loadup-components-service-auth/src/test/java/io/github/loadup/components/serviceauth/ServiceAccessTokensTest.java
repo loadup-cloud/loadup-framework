@@ -24,8 +24,12 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.assertj.core.api.Assertions;
 import org.junit.jupiter.api.AfterEach;
@@ -36,6 +40,7 @@ class ServiceAccessTokensTest {
     HttpServer server;
     final AtomicInteger requests = new AtomicInteger();
     final AtomicInteger status = new AtomicInteger(200);
+    final AtomicInteger lifetimeSeconds = new AtomicInteger(300);
     final List<String> basic = new ArrayList<>();
     final List<String> bodies = new ArrayList<>();
     final MutableClock clock = new MutableClock();
@@ -51,7 +56,9 @@ class ServiceAccessTokensTest {
             byte[] response = (status.get() == 200
                             ? "{\"access_token\":\"token-"
                                     + request
-                                    + "\",\"token_type\":\"Bearer\",\"expires_in\":300}"
+                                    + "\",\"token_type\":\"Bearer\",\"expires_in\":"
+                                    + lifetimeSeconds.get()
+                                    + "}"
                             : "{\"error\":\"invalid_client\",\"error_description\":\"synthetic-secret\"}")
                     .getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().set("Content-Type", "application/json");
@@ -81,14 +88,24 @@ class ServiceAccessTokensTest {
     }
 
     @Test
-    void cachesPerRouteAndReacquiresBeforeExpiryOnBackgroundThreads() {
+    void cachesPerRouteAndReacquiresOnceForConcurrentCallers() throws Exception {
         var tokens = ServiceAuthAutoConfiguration.create(settings, clock);
-        Assertions.assertThat(token(tokens, "acquire", "payment")).isEqualTo("token-1");
-        Assertions.assertThat(token(tokens, "acquire", "payment")).isEqualTo("token-1");
+        for (int call = 0; call < 100; call++) {
+            Assertions.assertThat(token(tokens, "acquire", "payment")).isEqualTo("token-1");
+        }
+        Assertions.assertThat(requests).hasValue(1);
         Assertions.assertThat(token(tokens, "acquire", "realtime")).isEqualTo("token-2");
         Assertions.assertThat(requests).hasValue(2);
         clock.now = clock.now.plusSeconds(280);
-        Assertions.assertThat(token(tokens, "acquire", "payment")).isEqualTo("token-3");
+        // Spring timestamps token responses with the system clock, so account for the test clock jump.
+        lifetimeSeconds.set(580);
+        Callable<String> requestToken = () -> token(tokens, "acquire", "payment");
+        try (var executor = Executors.newFixedThreadPool(8)) {
+            for (var result : executor.invokeAll(Collections.nCopies(8, requestToken), 5, TimeUnit.SECONDS)) {
+                Assertions.assertThat(result.get()).isEqualTo("token-3");
+            }
+        }
+        Assertions.assertThat(requests).hasValue(3);
         String expected = "Basic "
                 + Base64.getEncoder()
                         .encodeToString("acquire.payment:synthetic-secret".getBytes(StandardCharsets.UTF_8));

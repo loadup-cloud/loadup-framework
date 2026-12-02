@@ -76,6 +76,11 @@ class HttpServiceClientsTest {
         Integral fractional();
     }
 
+    public interface ManagedService extends Service {
+        @PostExchange(url = "/echo", contentType = "application/json", accept = "application/json")
+        Envelope<List<Value>> send(@RequestBody Value body);
+    }
+
     @BeforeEach
     void start() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -152,11 +157,16 @@ class HttpServiceClientsTest {
 
     private HttpProperties config(
             int requestLimit, long responseLimit, boolean privateAddresses, Duration readTimeout) {
+        return config(requestLimit, responseLimit, privateAddresses, readTimeout, false);
+    }
+
+    private HttpProperties config(
+            int requestLimit, long responseLimit, boolean privateAddresses, Duration readTimeout, boolean internal) {
         return new HttpProperties(Map.of(
                 "target",
                 new HttpProperties.Client(
                         URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
-                        false,
+                        internal,
                         Duration.ofSeconds(1),
                         readTimeout,
                         Duration.ofSeconds(1),
@@ -189,6 +199,65 @@ class HttpServiceClientsTest {
         assertThat(authorization.get()).isEqualTo("Bearer first");
         client.echo("Bearer rotated", new Value("two"));
         assertThat(authorization.get()).isEqualTo("Bearer rotated");
+    }
+
+    @Test
+    void credentialsStayBoundToTheirProxyAcrossRefreshAndDelegatedCalls() {
+        http.refresh(config(1024, 1024, true, Duration.ofSeconds(1), true));
+        var token = new AtomicReference<>("service-first");
+        var managed = http.authenticatedServiceClient("target", ManagedService.class, token::get);
+        var other = http.authenticatedServiceClient("target", ManagedService.class, () -> "other-service");
+        var delegated = http.serviceClient("target", ManagedService.class);
+
+        var value = new Value("one");
+        assertThat(managed.send(value).data()).containsExactly(value);
+        assertThat(authorization.get()).isEqualTo("Bearer service-first");
+        other.send(value);
+        assertThat(authorization.get()).isEqualTo("Bearer other-service");
+        delegated.echo("Bearer merchant", value);
+        assertThat(authorization.get()).isEqualTo("Bearer merchant");
+        delegated.send(value);
+        assertThat(authorization.get()).isNull();
+
+        token.set("service-renewed");
+        http.refresh(config(1024, 1024, true, Duration.ofSeconds(1), true));
+        managed.send(value);
+        assertThat(authorization.get()).isEqualTo("Bearer service-renewed");
+    }
+
+    @Test
+    void checksOriginAndExplicitCredentialsBeforeAcquiringAServiceToken() {
+        var acquisitions = new AtomicInteger();
+        assertThatThrownBy(() -> http.authenticatedServiceClient("target", ManagedService.class, () -> "token"))
+                .isInstanceOf(IllegalArgumentException.class);
+        http.refresh(config(1024, 1024, true, Duration.ofSeconds(1), true));
+        var managed = http.authenticatedServiceClient("target", ManagedService.class, () -> {
+            acquisitions.incrementAndGet();
+            return "token";
+        });
+
+        assertThatThrownBy(() -> managed.echo("Bearer merchant", new Value("one")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(managed::otherOrigin).isInstanceOf(IllegalArgumentException.class);
+        assertThat(acquisitions).hasValue(0);
+        assertThat(calls).hasValue(0);
+    }
+
+    @Test
+    void credentialFailureIsSanitizedAndBusinessFailureDoesNotResendTheRequest() {
+        http.refresh(config(1024, 1024, true, Duration.ofSeconds(1), true));
+        var unavailable = http.authenticatedServiceClient("target", ManagedService.class, () -> {
+            throw new IllegalStateException("synthetic sensitive detail");
+        });
+        assertThatThrownBy(() -> unavailable.send(new Value("one")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("HTTP service authorization unavailable")
+                .hasNoCause();
+        assertThat(calls).hasValue(0);
+
+        var managed = http.authenticatedServiceClient("target", ManagedService.class, () -> "token");
+        assertThatThrownBy(managed::fail).isInstanceOf(HttpCallException.class);
+        assertThat(calls).hasValue(1);
     }
 
     @Test

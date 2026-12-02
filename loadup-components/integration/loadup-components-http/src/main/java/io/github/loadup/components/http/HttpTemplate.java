@@ -31,11 +31,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import org.apache.hc.client5.http.config.ConnectionConfig;
 import org.apache.hc.client5.http.config.RequestConfig;
 import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
@@ -72,6 +74,7 @@ public final class HttpTemplate implements AutoCloseable {
     private final HttpPoolMetrics poolMetrics;
     private final DeploymentIdentity deploymentIdentity;
     private static final String DEPLOYMENT_HEADER = "X-Tenant-Code";
+    private static final Pattern BEARER_TOKEN = Pattern.compile("[A-Za-z0-9._~+/-]+=*");
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private Map<String, RuntimeClient> clients = Map.of();
     private Map<String, RuntimeClient> conventionalClients = Map.of();
@@ -297,14 +300,19 @@ public final class HttpTemplate implements AutoCloseable {
      * Creates a synchronous Spring HTTP Service Client sharing this named client's managed resources.
      */
     public <T> T serviceClient(String client, Class<T> serviceType) {
-        return HttpServiceClients.create(this, client, serviceType);
+        return HttpServiceClients.create(this, client, serviceType, null);
     }
 
-    <S, T> T withServiceClient(String name, Class<S> serviceType, Function<S, T> action) {
+    /** Binds a service token supplier to one named internal client and HTTP contract. */
+    public <T> T authenticatedServiceClient(String client, Class<T> serviceType, Supplier<String> accessToken) {
+        return HttpServiceClients.create(this, client, serviceType, Objects.requireNonNull(accessToken));
+    }
+
+    <S, T> T withServiceClient(String name, Class<S> serviceType, Supplier<String> accessToken, Function<S, T> action) {
         RuntimeClient runtime = acquireClient(name);
         try {
-            Object proxy =
-                    runtime.serviceProxies.computeIfAbsent(serviceType, type -> runtime.services.createClient(type));
+            var binding = new ServiceBinding(serviceType, accessToken);
+            Object proxy = runtime.serviceProxies.computeIfAbsent(binding, runtime::createServiceProxy);
             return action.apply(serviceType.cast(proxy));
         } catch (ResourceAccessException failure) {
             throw classify(failure);
@@ -577,15 +585,7 @@ public final class HttpTemplate implements AutoCloseable {
                     })
                     .build();
             return new RuntimeClient(
-                    config,
-                    baseUrl,
-                    client,
-                    HttpServiceProxyFactory.builderFor(RestClientAdapter.create(serviceClient))
-                            .build(),
-                    new ConcurrentHashMap<>(),
-                    transport,
-                    policy,
-                    poolState);
+                    config, baseUrl, client, serviceClient, new ConcurrentHashMap<>(), transport, policy, poolState);
         } catch (RuntimeException failure) {
             try {
                 transport.close();
@@ -644,13 +644,50 @@ public final class HttpTemplate implements AutoCloseable {
         }
     }
 
+    private record ServiceBinding(Class<?> type, Supplier<String> accessToken) {}
+
     private record RuntimeClient(
             HttpProperties.Client config,
             URI baseUrl,
             RestClient client,
-            HttpServiceProxyFactory services,
-            Map<Class<?>, Object> serviceProxies,
+            RestClient serviceClient,
+            Map<ServiceBinding, Object> serviceProxies,
             CloseableHttpClient transport,
             HttpTargetPolicy policy,
-            HttpPoolMetrics.State poolMetrics) {}
+            HttpPoolMetrics.State poolMetrics) {
+
+        private Object createServiceProxy(ServiceBinding binding) {
+            RestClient boundClient = serviceClient;
+            if (binding.accessToken() != null) {
+                if (!config.internalService() || config.credentialRef() != null) {
+                    throw new IllegalArgumentException(
+                            "Service authentication requires a dedicated internal HTTP client");
+                }
+                boundClient = serviceClient
+                        .mutate()
+                        // The named client's origin and network policy run before credentials are attached.
+                        .requestInterceptor((request, body, execution) -> {
+                            var headers = request.getHeaders();
+                            if (headers.containsHeader(HttpHeaders.AUTHORIZATION)) {
+                                throw new IllegalArgumentException("Conflicting HTTP service authorization");
+                            }
+                            String token;
+                            try {
+                                token = binding.accessToken().get();
+                            } catch (RuntimeException failure) {
+                                throw new IllegalStateException("HTTP service authorization unavailable");
+                            }
+                            if (token == null || !BEARER_TOKEN.matcher(token).matches()) {
+                                throw new IllegalStateException("Invalid HTTP service access token");
+                            }
+                            headers.setBearerAuth(token);
+                            return execution.execute(request, body);
+                        })
+                        .build();
+            }
+            return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(boundClient))
+                    .build()
+                    .createClient(binding.type());
+        }
+    }
 }

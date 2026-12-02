@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
+import java.util.function.Supplier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.ClientHttpResponse;
@@ -27,12 +28,12 @@ import org.springframework.http.client.ClientHttpResponse;
 final class HttpServiceClients {
     private HttpServiceClients() {}
 
-    static <T> T create(HttpTemplate template, String name, Class<T> serviceType) {
+    static <T> T create(HttpTemplate template, String name, Class<T> serviceType, Supplier<String> accessToken) {
         if (serviceType == null || !serviceType.isInterface() || !Modifier.isPublic(serviceType.getModifiers())) {
             throw new IllegalArgumentException("HTTP service type must be a public interface");
         }
         // Validate configuration now; do not retain a pool that refresh may close later.
-        template.withServiceClient(name, serviceType, client -> Boolean.TRUE);
+        template.withServiceClient(name, serviceType, accessToken, client -> Boolean.TRUE);
         Object proxy = Proxy.newProxyInstance(
                 serviceType.getClassLoader(), new Class<?>[] {serviceType}, (self, method, arguments) -> {
                     if (method.getDeclaringClass() == Object.class) {
@@ -43,7 +44,7 @@ final class HttpServiceClients {
                             default -> throw new IllegalStateException("Unexpected object method");
                         };
                     }
-                    return template.withServiceClient(name, serviceType, target -> {
+                    return template.withServiceClient(name, serviceType, accessToken, target -> {
                         try {
                             return method.invoke(target, arguments);
                         } catch (InvocationTargetException failure) {
