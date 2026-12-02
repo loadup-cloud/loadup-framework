@@ -37,6 +37,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.security.jackson.SecurityJacksonModules;
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationConsentService;
 import org.springframework.security.oauth2.server.authorization.JdbcOAuth2AuthorizationService;
 import org.springframework.security.oauth2.server.authorization.OAuth2AuthorizationConsentService;
@@ -44,6 +45,8 @@ import org.springframework.security.oauth2.server.authorization.OAuth2Authorizat
 import org.springframework.security.oauth2.server.authorization.client.JdbcRegisteredClientRepository;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 /** Standard JDBC stores. Never imports or synchronizes a client catalog. */
 @AutoConfiguration(
@@ -64,8 +67,16 @@ public class OAuthJdbcAutoConfiguration {
     public LifecycleRegisteredClientRepository registeredClientRepository(
             JdbcOperations jdbc, DataSourceTransactionManager transactions, Clock clock) {
         requireSameDataSource(jdbc, transactions);
-        return new LifecycleRegisteredClientRepository(
-                new JdbcRegisteredClientRepository(jdbc), jdbc, new TransactionTemplate(transactions), clock);
+        // Client settings persist the lifecycle revision as a Long.
+        var allowedTypes = BasicPolymorphicTypeValidator.builder().allowIfSubType(Long.class);
+        var mapper = JsonMapper.builder()
+                .addModules(SecurityJacksonModules.getModules(
+                        JdbcRegisteredClientRepository.class.getClassLoader(), allowedTypes))
+                .build();
+        var repository = new JdbcRegisteredClientRepository(jdbc);
+        repository.setRegisteredClientRowMapper(
+                new JdbcRegisteredClientRepository.JsonMapperRegisteredClientRowMapper(mapper));
+        return new LifecycleRegisteredClientRepository(repository, jdbc, new TransactionTemplate(transactions), clock);
     }
 
     @Bean
