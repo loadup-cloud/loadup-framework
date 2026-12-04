@@ -104,7 +104,7 @@
         <resilience4j.version>2.4.0</resilience4j.version>
 
         <!-- API Documentation -->
-        <nimbus-jose-jwt.version>10.9.1</nimbus-jose-jwt.version>
+        <nimbus-jose-jwt.version>10.11</nimbus-jose-jwt.version>
         <swagger-annotations.version>3.0.0</swagger-annotations.version>
         <springdoc.version>3.2.1</springdoc.version>
 
