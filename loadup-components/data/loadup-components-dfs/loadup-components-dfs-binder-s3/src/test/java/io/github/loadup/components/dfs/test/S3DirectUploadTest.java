@@ -18,7 +18,9 @@ package io.github.loadup.components.dfs.test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
+import io.github.loadup.components.dfs.DfsStorageException;
 import io.github.loadup.components.dfs.s3.S3DfsProperties;
 import io.github.loadup.components.dfs.s3.S3DfsTemplate;
 import io.github.loadup.components.dfs.s3.S3DirectUpload;
@@ -26,12 +28,17 @@ import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3Configuration;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
 class S3DirectUploadTest {
@@ -63,5 +70,35 @@ class S3DirectUploadTest {
             assertThatThrownBy(() -> direct.signUpload("../resources", "text/plain", 1, Duration.ofMinutes(10)))
                     .isInstanceOf(IllegalArgumentException.class);
         }
+    }
+
+    @Test
+    void distinguishesMissingSourceFromAnAlreadyCopiedDestination() {
+        var settings = new S3DfsProperties();
+        settings.setBucket("private-bucket");
+        settings.setCreateBucket(false);
+        var client = mock(S3Client.class);
+        var signer = mock(S3Presigner.class);
+        var storage = new S3DfsTemplate(client, signer, settings);
+        var direct = new S3DirectUpload(client, signer, storage, settings);
+        when(client.headObject(ArgumentMatchers.<Consumer<HeadObjectRequest.Builder>>any()))
+                .thenAnswer(call -> {
+                    Consumer<HeadObjectRequest.Builder> configure = call.getArgument(0);
+                    var request = HeadObjectRequest.builder();
+                    configure.accept(request);
+                    if ("resources/transfer-task/task/copied"
+                            .equals(request.build().key())) {
+                        return HeadObjectResponse.builder().contentLength(42L).build();
+                    }
+                    throw S3Exception.builder().statusCode(404).build();
+                });
+
+        assertThatThrownBy(() -> direct.archive("missing", "transfer-task", "task", 42))
+                .isInstanceOfSatisfying(
+                        DfsStorageException.class,
+                        failure -> assertThat(failure.getResultCode())
+                                .isEqualTo(DfsStorageException.Code.ARCHIVE_SOURCE_INVALID));
+        assertThat(direct.archive("copied", "transfer-task", "task", 42))
+                .isEqualTo("resources/transfer-task/task/copied");
     }
 }

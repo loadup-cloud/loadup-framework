@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -223,6 +224,39 @@ class HttpServiceClientsTest {
         http.refresh(config(1024, 1024, true, Duration.ofSeconds(1), true));
         managed.send(value);
         assertThat(authorization.get()).isEqualTo("Bearer service-renewed");
+    }
+
+    @Test
+    void equalSuppliersStillBelongToDifferentReturnedProxies() {
+        http.refresh(config(1024, 1024, true, Duration.ofSeconds(1), true));
+        class Token implements Supplier<String> {
+            private final String value;
+
+            Token(String value) {
+                this.value = value;
+            }
+
+            @Override
+            public String get() {
+                return value;
+            }
+
+            @Override
+            public boolean equals(Object other) {
+                return other instanceof Token;
+            }
+
+            @Override
+            public int hashCode() {
+                return 1;
+            }
+        }
+        var first = http.authenticatedServiceClient("target", ManagedService.class, new Token("first"));
+        var second = http.authenticatedServiceClient("target", ManagedService.class, new Token("second"));
+        first.send(new Value("one"));
+        assertThat(authorization.get()).isEqualTo("Bearer first");
+        second.send(new Value("two"));
+        assertThat(authorization.get()).isEqualTo("Bearer second");
     }
 
     @Test

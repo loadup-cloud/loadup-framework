@@ -175,6 +175,79 @@ class HttpTemplateTest {
     }
 
     @Test
+    void signingThatExceedsTheBudgetCannotSendEvenIfItReturnsAfterCancellation() throws Exception {
+        var signingThread = new AtomicReference<Thread>();
+        var call = new HttpCall(null, null, null, "raw");
+
+        assertThatThrownBy(() -> http.exchangeUntil(
+                        "test",
+                        "echo",
+                        call,
+                        (method, uri, bytes) -> {
+                            signingThread.set(Thread.currentThread());
+                            try {
+                                Thread.sleep(Duration.ofSeconds(10));
+                            } catch (InterruptedException ignored) {
+                                // Simulate a signer that eventually succeeds despite cancellation.
+                            }
+                            return Map.of();
+                        },
+                        System.nanoTime() + Duration.ofSeconds(1).toNanos()))
+                .isInstanceOfSatisfying(
+                        HttpCallException.class,
+                        failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
+
+        assertThat(signingThread.get()).isNotNull();
+        signingThread.get().join(Duration.ofSeconds(2));
+        assertThat(signingThread.get().isAlive()).isFalse();
+        assertThat(calls).hasValue(0);
+        assertThat(http.exchangeUntil(
+                                "test",
+                                "echo",
+                                call,
+                                null,
+                                System.nanoTime() + Duration.ofSeconds(2).toNanos())
+                        .getStatusCode()
+                        .value())
+                .isEqualTo(200);
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void cancelsAnActiveRequestAtTheOverallDeadline() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        server.removeContext("/echo");
+        server.createContext("/echo", exchange -> {
+            calls.incrementAndGet();
+            entered.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+                exchange.sendResponseHeaders(204, -1);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        try {
+            assertThatThrownBy(() -> http.exchangeUntil(
+                            "test",
+                            "echo",
+                            HttpCall.empty(),
+                            (method, uri, bytes) -> Map.of(),
+                            System.nanoTime() + Duration.ofMillis(500).toNanos()))
+                    .isInstanceOfSatisfying(
+                            HttpCallException.class,
+                            failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
+            assertThat(entered.getCount()).isZero();
+            assertThat(calls).hasValue(1);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
     void rawBodiesAndDownloadsAreNotWrapped() {
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         var response = http.download("test", "echo", new HttpCall(null, null, null, "raw"), output);

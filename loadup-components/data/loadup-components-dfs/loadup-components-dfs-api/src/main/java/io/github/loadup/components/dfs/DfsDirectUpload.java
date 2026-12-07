@@ -32,7 +32,12 @@ public interface DfsDirectUpload {
 
     boolean complete(String token, String multipartId, long size, long partSize);
 
-    /** Copy a verified object to a deterministic destination. Repeating a successful copy is safe. */
+    /**
+     * Copy a verified object to a deterministic destination. Repeating a successful copy is safe.
+     *
+     * @throws DfsStorageException with ARCHIVE_SOURCE_INVALID when no valid destination exists and
+     *         the temporary source is confirmed missing or has an unexpected size
+     */
     String archive(String token, String type, String referenceId, long size);
 
     void discard(String token, String multipartId);

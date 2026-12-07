@@ -32,7 +32,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Function;
@@ -44,6 +44,7 @@ import org.apache.hc.client5.http.impl.classic.CloseableHttpClient;
 import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.client5.http.impl.io.PoolingHttpClientConnectionManagerBuilder;
 import org.apache.hc.client5.http.ssl.ClientTlsStrategyBuilder;
+import org.apache.hc.core5.http.ClassicHttpRequest;
 import org.apache.hc.core5.http.HttpHost;
 import org.apache.hc.core5.http.io.SocketConfig;
 import org.apache.hc.core5.util.Timeout;
@@ -308,12 +309,10 @@ public final class HttpTemplate implements AutoCloseable {
         return HttpServiceClients.create(this, client, serviceType, Objects.requireNonNull(accessToken));
     }
 
-    <S, T> T withServiceClient(String name, Class<S> serviceType, Supplier<String> accessToken, Function<S, T> action) {
+    <S, T> T withServiceClient(String name, HttpServiceClients.Binding<S> binding, Function<S, T> action) {
         RuntimeClient runtime = acquireClient(name);
         try {
-            var binding = new ServiceBinding(serviceType, accessToken);
-            Object proxy = runtime.serviceProxies.computeIfAbsent(binding, runtime::createServiceProxy);
-            return action.apply(serviceType.cast(proxy));
+            return action.apply(binding.target(version, runtime::createServiceProxy));
         } catch (ResourceAccessException failure) {
             throw classify(failure);
         } catch (HttpMessageNotWritableException failure) {
@@ -378,11 +377,23 @@ public final class HttpTemplate implements AutoCloseable {
 
     /** The signer observes the same resolved target and wire bytes used by this exchange. */
     public ResponseEntity<byte[]> exchange(String client, String operation, HttpCall call, HttpRequestSigner signer) {
-        return execute(client, operation, call, signer, (response, limit) -> {
-            ByteArrayOutputStream output = new ByteArrayOutputStream();
-            copy(response, output, limit);
-            return output.toByteArray();
-        });
+        return execute(client, operation, call, signer, null, HttpTemplate::readBytes);
+    }
+
+    /**
+     * Runs the signed exchange within an absolute {@link System#nanoTime()} deadline.
+     * The signer runs on a separate thread and must not depend on caller thread-local state.
+     */
+    public ResponseEntity<byte[]> exchangeUntil(
+            String client, String operation, HttpCall call, HttpRequestSigner signer, long deadlineNanos) {
+        return execute(
+                client, operation, call, signer, new HttpExchangeDeadline(deadlineNanos), HttpTemplate::readBytes);
+    }
+
+    private static byte[] readBytes(InputStream response, long limit) throws IOException {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        copy(response, output, limit);
+        return output.toByteArray();
     }
 
     public <T> ResponseEntity<T> exchange(String client, String operation, HttpCall call, Class<T> responseType) {
@@ -410,12 +421,21 @@ public final class HttpTemplate implements AutoCloseable {
         if (output == null) {
             throw new IllegalArgumentException("output is required");
         }
-        return execute(client, operation, call, signer, (response, limit) -> copy(response, output, limit));
+        return execute(client, operation, call, signer, null, (response, limit) -> copy(response, output, limit));
     }
 
     private <T> ResponseEntity<T> execute(
-            String name, String operation, HttpCall call, HttpRequestSigner signer, BodyReader<T> reader) {
-        lock.readLock().lock();
+            String name,
+            String operation,
+            HttpCall call,
+            HttpRequestSigner signer,
+            HttpExchangeDeadline deadline,
+            BodyReader<T> reader) {
+        if (deadline == null) {
+            lock.readLock().lock();
+        } else {
+            deadline.lock(lock.readLock());
+        }
         long started = System.nanoTime();
         String outcome = "failure";
         boolean configured = false;
@@ -435,46 +455,11 @@ public final class HttpTemplate implements AutoCloseable {
             if (call == null) {
                 throw new IllegalArgumentException("call is required");
             }
-            URI uri = uri(runtime.baseUrl(), definition.path(), call);
-            try {
-                runtime.policy.resolve(uri.getHost());
-            } catch (UnknownHostException blocked) {
-                throw new HttpCallException(HttpCallException.Kind.CONNECTION);
-            }
-            HttpHeaders requestHeaders = new HttpHeaders();
-            requestHeaders.setAll(headers(runtime.config.headers()));
-            requestHeaders.setAll(headers(definition.headers()));
-            requestHeaders.setAll(headers(call.headers()));
-            if (runtime.config.credentialRef() != null) {
-                requestHeaders.setAll(headers(credentials.headers(runtime.config.credentialRef())));
-            }
-            byte[] body = encode(call.body(), runtime.config.maxRequestBytes());
-            if (body != null && !requestHeaders.containsHeader(HttpHeaders.CONTENT_TYPE)) {
-                requestHeaders.setContentType(
-                        call.body() instanceof byte[] || call.body() instanceof String
-                                ? MediaType.APPLICATION_OCTET_STREAM
-                                : MediaType.APPLICATION_JSON);
-            }
-            if (signer != null) {
-                Map<String, String> signed =
-                        signer.sign(definition.method(), uri, body == null ? new byte[0] : body.clone());
-                requestHeaders.setAll(headers(signed));
-            }
-            applyDeploymentHeader(runtime.config(), requestHeaders);
-            RestClient.RequestBodySpec request =
-                    runtime.client.method(definition.method()).uri(uri).headers(h -> h.addAll(requestHeaders));
-            if (body != null) {
-                request.body(body);
-            }
-            ResponseEntity<T> result = request.exchange((sent, response) -> {
-                if (response.getHeaders().getContentLength() > runtime.config.maxResponseBytes()) {
-                    throw new HttpCallException(HttpCallException.Kind.SIZE_LIMIT);
-                }
-                return new ResponseEntity<>(
-                        reader.read(response.getBody(), runtime.config.maxResponseBytes()),
-                        HttpHeaders.readOnlyHttpHeaders(response.getHeaders()),
-                        response.getStatusCode());
-            });
+            ResponseEntity<T> result = deadline == null
+                    ? exchangeLocked(runtime, definition, call, signer, reader, null)
+                    : deadline.run(
+                            runtime.deadlineSlots(),
+                            () -> exchangeLocked(runtime, definition, call, signer, reader, deadline));
             outcome = result.getStatusCode().is2xxSuccessful() ? "success" : "failure";
             return result;
         } catch (ResourceAccessException failure) {
@@ -489,6 +474,61 @@ public final class HttpTemplate implements AutoCloseable {
                 lock.readLock().unlock();
             }
         }
+    }
+
+    private <T> ResponseEntity<T> exchangeLocked(
+            RuntimeClient runtime,
+            HttpProperties.Operation definition,
+            HttpCall call,
+            HttpRequestSigner signer,
+            BodyReader<T> reader,
+            HttpExchangeDeadline deadline) {
+        URI uri = uri(runtime.baseUrl(), definition.path(), call);
+        try {
+            runtime.policy.resolve(uri.getHost());
+        } catch (UnknownHostException blocked) {
+            throw new HttpCallException(HttpCallException.Kind.CONNECTION);
+        }
+        HttpHeaders requestHeaders = new HttpHeaders();
+        requestHeaders.setAll(headers(runtime.config.headers()));
+        requestHeaders.setAll(headers(definition.headers()));
+        requestHeaders.setAll(headers(call.headers()));
+        if (runtime.config.credentialRef() != null) {
+            requestHeaders.setAll(headers(credentials.headers(runtime.config.credentialRef())));
+        }
+        byte[] body = encode(call.body(), runtime.config.maxRequestBytes());
+        if (body != null && !requestHeaders.containsHeader(HttpHeaders.CONTENT_TYPE)) {
+            requestHeaders.setContentType(
+                    call.body() instanceof byte[] || call.body() instanceof String
+                            ? MediaType.APPLICATION_OCTET_STREAM
+                            : MediaType.APPLICATION_JSON);
+        }
+        if (deadline != null) {
+            deadline.check();
+        }
+        if (signer != null) {
+            Map<String, String> signed =
+                    signer.sign(definition.method(), uri, body == null ? new byte[0] : body.clone());
+            requestHeaders.setAll(headers(signed));
+        }
+        if (deadline != null) {
+            deadline.check();
+        }
+        applyDeploymentHeader(runtime.config(), requestHeaders);
+        RestClient.RequestBodySpec request =
+                runtime.client.method(definition.method()).uri(uri).headers(h -> h.addAll(requestHeaders));
+        if (body != null) {
+            request.body(body);
+        }
+        return request.exchange((sent, response) -> {
+            if (response.getHeaders().getContentLength() > runtime.config.maxResponseBytes()) {
+                throw new HttpCallException(HttpCallException.Kind.SIZE_LIMIT);
+            }
+            return new ResponseEntity<>(
+                    reader.read(response.getBody(), runtime.config.maxResponseBytes()),
+                    HttpHeaders.readOnlyHttpHeaders(response.getHeaders()),
+                    response.getStatusCode());
+        });
     }
 
     private RuntimeClient create(String name, HttpProperties.Client config, int defaultPort) {
@@ -544,7 +584,12 @@ public final class HttpTemplate implements AutoCloseable {
         try {
             RestClient client = builders.get()
                     .clone()
-                    .requestFactory(new HttpComponentsClientHttpRequestFactory(transport))
+                    .requestFactory(new HttpComponentsClientHttpRequestFactory(transport) {
+                        @Override
+                        protected void postProcessHttpRequest(ClassicHttpRequest request) {
+                            HttpExchangeDeadline.attach(request);
+                        }
+                    })
                     .build();
             RestClient serviceClient = client.mutate()
                     .baseUrl(baseUrl.toString())
@@ -585,7 +630,14 @@ public final class HttpTemplate implements AutoCloseable {
                     })
                     .build();
             return new RuntimeClient(
-                    config, baseUrl, client, serviceClient, new ConcurrentHashMap<>(), transport, policy, poolState);
+                    config,
+                    baseUrl,
+                    client,
+                    serviceClient,
+                    transport,
+                    policy,
+                    poolState,
+                    new Semaphore(config.maxConnections()));
         } catch (RuntimeException failure) {
             try {
                 transport.close();
@@ -644,19 +696,17 @@ public final class HttpTemplate implements AutoCloseable {
         }
     }
 
-    private record ServiceBinding(Class<?> type, Supplier<String> accessToken) {}
-
     private record RuntimeClient(
             HttpProperties.Client config,
             URI baseUrl,
             RestClient client,
             RestClient serviceClient,
-            Map<ServiceBinding, Object> serviceProxies,
             CloseableHttpClient transport,
             HttpTargetPolicy policy,
-            HttpPoolMetrics.State poolMetrics) {
+            HttpPoolMetrics.State poolMetrics,
+            Semaphore deadlineSlots) {
 
-        private Object createServiceProxy(ServiceBinding binding) {
+        private <T> T createServiceProxy(HttpServiceClients.Binding<T> binding) {
             RestClient boundClient = serviceClient;
             if (binding.accessToken() != null) {
                 if (!config.internalService() || config.credentialRef() != null) {

@@ -132,7 +132,9 @@ public final class S3DirectUpload implements DfsDirectUpload {
             return destination;
         }
         var uploaded = head(source);
-        requireSize(uploaded, size);
+        if (uploaded == null || uploaded.contentLength() != size) {
+            throw new DfsStorageException(DfsStorageException.Code.ARCHIVE_SOURCE_INVALID);
+        }
         s3.copyObject(request -> request.sourceBucket(bucket)
                 .sourceKey(source)
                 .destinationBucket(bucket)

@@ -32,7 +32,8 @@ public class DfsStorageException extends CommonException {
 
     public enum Code implements ResultCode {
         OPERATION_FAILED,
-        OBJECT_NOT_FOUND;
+        OBJECT_NOT_FOUND,
+        ARCHIVE_SOURCE_INVALID;
 
         public String getCode() {
             return "DFS_" + name();
@@ -43,7 +44,11 @@ public class DfsStorageException extends CommonException {
         }
 
         public String getMessage() {
-            return this == OBJECT_NOT_FOUND ? "Storage object not found" : "Storage operation failed";
+            return switch (this) {
+                case OBJECT_NOT_FOUND -> "Storage object not found";
+                case ARCHIVE_SOURCE_INVALID -> "Archive source is missing or has an unexpected size";
+                case OPERATION_FAILED -> "Storage operation failed";
+            };
         }
     }
 }

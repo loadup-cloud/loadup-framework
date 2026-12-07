@@ -20,6 +20,7 @@ import java.io.InputStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
@@ -32,8 +33,8 @@ final class HttpServiceClients {
         if (serviceType == null || !serviceType.isInterface() || !Modifier.isPublic(serviceType.getModifiers())) {
             throw new IllegalArgumentException("HTTP service type must be a public interface");
         }
-        // Validate configuration now; do not retain a pool that refresh may close later.
-        template.withServiceClient(name, serviceType, accessToken, client -> Boolean.TRUE);
+        var binding = new Binding<>(serviceType, accessToken);
+        template.withServiceClient(name, binding, client -> Boolean.TRUE);
         Object proxy = Proxy.newProxyInstance(
                 serviceType.getClassLoader(), new Class<?>[] {serviceType}, (self, method, arguments) -> {
                     if (method.getDeclaringClass() == Object.class) {
@@ -44,7 +45,7 @@ final class HttpServiceClients {
                             default -> throw new IllegalStateException("Unexpected object method");
                         };
                     }
-                    return template.withServiceClient(name, serviceType, accessToken, target -> {
+                    return template.withServiceClient(name, binding, target -> {
                         try {
                             return method.invoke(target, arguments);
                         } catch (InvocationTargetException failure) {
@@ -61,6 +62,35 @@ final class HttpServiceClients {
                     });
                 });
         return serviceType.cast(proxy);
+    }
+
+    // Owned by the returned proxy. The named runtime never retains a caller's supplier.
+    static final class Binding<T> {
+        private final Class<T> type;
+        private final Supplier<String> accessToken;
+        private T target;
+        private long version;
+
+        Binding(Class<T> type, Supplier<String> accessToken) {
+            this.type = type;
+            this.accessToken = accessToken;
+        }
+
+        Class<T> type() {
+            return type;
+        }
+
+        Supplier<String> accessToken() {
+            return accessToken;
+        }
+
+        synchronized T target(long runtimeVersion, Function<Binding<T>, T> factory) {
+            if (target == null || version != runtimeVersion) {
+                target = factory.apply(this);
+                version = runtimeVersion;
+            }
+            return target;
+        }
     }
 
     /** The transport response is fully bounded and closed before a converter receives it. */
