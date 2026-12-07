@@ -23,6 +23,7 @@ import java.math.BigDecimal;
 import java.util.Currency;
 import java.util.Objects;
 
+/** Immutable monetary amount stored in minor units with its currency. */
 public final class Money implements Comparable<Money> {
     private final long cent;
     private final Currency currency;

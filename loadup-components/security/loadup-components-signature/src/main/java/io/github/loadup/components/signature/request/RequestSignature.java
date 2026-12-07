@@ -22,6 +22,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Signed request parameters and their encoded signature.
+ *
+ * @param parameters canonical parameters covered by the signature
+ * @param signature encoded signature value
+ */
 public record RequestSignature(RequestSignatureParameters parameters, String signature) {
     public RequestSignature {
         if (parameters == null || signature == null || signature.length() > 684) {

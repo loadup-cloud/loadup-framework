@@ -34,6 +34,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.ScanOptions;
 
+/** Spring cache backed by a JetCache cache. */
 public class JetCacheSpringCache extends AbstractValueAdaptingCache {
 
     private final String name;

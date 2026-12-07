@@ -16,6 +16,7 @@
 package io.github.loadup.components.kms;
 
 @FunctionalInterface
+/** Provides management tokens for OpenBao administration calls. */
 public interface KmsManagementTokenProvider {
     String token();
 }

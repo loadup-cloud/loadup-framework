@@ -17,6 +17,7 @@ package io.github.loadup.components.lock;
 
 import java.util.Objects;
 
+/** Template for acquiring distributed locks. */
 public interface LockTemplate {
     <T, X extends Throwable> T execute(LockKey key, ScopedValue.CallableOp<T, X> action) throws X, InterruptedException;
 

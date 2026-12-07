@@ -25,6 +25,7 @@ import org.springframework.boot.context.properties.source.ConfigurationPropertyS
 import org.springframework.boot.context.properties.source.MapConfigurationPropertySource;
 import org.springframework.core.env.Environment;
 
+/** Default HTTP client tuning values. */
 public final class HttpClientDefaults {
     private HttpClientDefaults() {}
 

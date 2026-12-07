@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared Redis container reused across tests. */
 public final class SharedRedisContainer {
 
     /** Default Redis version to use */

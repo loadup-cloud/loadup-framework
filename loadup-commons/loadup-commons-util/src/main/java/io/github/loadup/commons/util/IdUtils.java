@@ -19,6 +19,7 @@ import io.github.loadup.commons.util.internal.InternalThreadLocalMap;
 import java.security.SecureRandom;
 import java.util.UUID;
 
+/** Identifier generation helpers. */
 public class IdUtils {
 
     private static final SecureRandom random = new SecureRandom();

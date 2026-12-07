@@ -17,6 +17,13 @@ package io.github.loadup.commons.context;
 
 import java.util.Objects;
 
+/**
+ * Typed key identifying a value in the execution context.
+ *
+ * @param name key name
+ * @param type value type
+ * @param <T> value type
+ */
 public record ContextKey<T>(String name, Class<T> type) {
     public ContextKey {
         Objects.requireNonNull(name, "context key name");

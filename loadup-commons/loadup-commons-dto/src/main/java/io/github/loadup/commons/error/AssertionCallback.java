@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.error;
 
+/** Callback that resolves the result code of a failed assertion. */
 public interface AssertionCallback {
     void failAction();
 }

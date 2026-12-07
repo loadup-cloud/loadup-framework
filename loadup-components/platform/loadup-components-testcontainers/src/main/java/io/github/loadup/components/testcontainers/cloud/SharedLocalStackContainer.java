@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testcontainers.localstack.LocalStackContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared LocalStack container reused across tests. */
 public final class SharedLocalStackContainer {
 
     /** Default LocalStack version to use */

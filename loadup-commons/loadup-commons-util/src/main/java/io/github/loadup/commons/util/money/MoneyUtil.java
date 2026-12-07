@@ -24,6 +24,7 @@ import java.util.Collection;
 import java.util.Currency;
 import java.util.Objects;
 
+/** Money arithmetic and rounding helpers. */
 public final class MoneyUtil {
     private MoneyUtil() {}
 

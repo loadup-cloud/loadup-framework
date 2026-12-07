@@ -21,6 +21,14 @@ import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 
+/**
+ * Task registration request.
+ *
+ * @param taskType task type
+ * @param bizId business id
+ * @param payload task payload
+ * @param executeAt earliest execution time
+ */
 public record TaskSubmission(
         String taskType, String bizId, @DiagnosticHidden String payload, LocalDateTime executeAt) {
     public TaskSubmission {

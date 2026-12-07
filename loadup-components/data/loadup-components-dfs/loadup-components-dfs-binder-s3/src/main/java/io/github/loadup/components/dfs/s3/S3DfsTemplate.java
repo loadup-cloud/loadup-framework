@@ -58,6 +58,7 @@ import software.amazon.awssdk.services.s3.model.UploadPartResponse;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.GetObjectPresignRequest;
 
+/** Storage template backed by S3-compatible object storage. */
 public class S3DfsTemplate implements DfsTemplate {
     private static final String BINDER_TYPE = "s3";
     private static final String META_FILENAME = "loadup-filename";

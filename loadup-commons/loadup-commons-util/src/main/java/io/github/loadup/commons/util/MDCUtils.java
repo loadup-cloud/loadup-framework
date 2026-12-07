@@ -18,6 +18,7 @@ package io.github.loadup.commons.util;
 import io.github.loadup.commons.log.LogContext;
 import org.slf4j.MDC;
 
+/** Helpers for reading and writing the logging MDC. */
 public class MDCUtils {
 
     public static final String MDC_TRACE_ID = LogContext.TRACE_ID;

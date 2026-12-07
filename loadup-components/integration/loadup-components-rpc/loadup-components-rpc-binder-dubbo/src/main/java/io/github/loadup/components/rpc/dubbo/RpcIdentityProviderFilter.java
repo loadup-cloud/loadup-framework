@@ -31,6 +31,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.jwt.Jwt;
 
 @Activate(group = CommonConstants.PROVIDER, order = RpcIdentityProviderFilter.ORDER)
+/** Propagates the caller identity on outgoing RPC calls. */
 public final class RpcIdentityProviderFilter implements Filter {
     /**
      * Runs after the framework context filters but before the framework exception filter, so the

@@ -19,6 +19,14 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.net.URI;
 import java.util.Map;
 
+/**
+ * Request content covered by a signature.
+ *
+ * @param method HTTP method
+ * @param target request target
+ * @param contentType content type
+ * @param payload request payload bytes
+ */
 public record RequestContent(String method, String target, String contentType, byte[] payload) {
     public RequestContent {
         if (contentType != null && !contentType.matches("[\\x20-\\x7e]*")) {

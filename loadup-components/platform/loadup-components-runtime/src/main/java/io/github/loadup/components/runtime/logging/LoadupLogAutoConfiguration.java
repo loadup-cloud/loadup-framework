@@ -22,4 +22,5 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 @AutoConfiguration
 @EnableConfigurationProperties(LoadupLogProperties.class)
 @ConditionalOnProperty(prefix = "loadup.log", name = "enabled", havingValue = "true", matchIfMissing = true)
+/** Auto-configures LoadUp logging. */
 public class LoadupLogAutoConfiguration {}

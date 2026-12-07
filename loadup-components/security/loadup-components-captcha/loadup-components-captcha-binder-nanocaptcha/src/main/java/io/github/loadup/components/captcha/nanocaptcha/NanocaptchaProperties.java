@@ -18,6 +18,7 @@ package io.github.loadup.components.captcha.nanocaptcha;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.captcha.binder.nanocaptcha")
+/** Configuration properties for the nanocaptcha binder. */
 public class NanocaptchaProperties {
 
     /** Image width in pixels. */

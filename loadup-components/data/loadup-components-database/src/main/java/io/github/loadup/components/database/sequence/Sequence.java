@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.database.sequence;
 
+/** Monotonic sequence contract. */
 public interface Sequence {
     long next(SequenceScope scope);
 

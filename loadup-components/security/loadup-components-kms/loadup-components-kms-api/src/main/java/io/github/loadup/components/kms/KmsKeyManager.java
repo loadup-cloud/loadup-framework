@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.kms;
 
+/** Manages key lifecycle operations. */
 public interface KmsKeyManager {
     void create(String name, KmsKeyType type);
 

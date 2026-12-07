@@ -19,6 +19,7 @@ import io.github.loadup.commons.log.LogContext;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.log")
+/** Logging configuration properties. */
 public class LoadupLogProperties {
 
     private boolean enabled = true;

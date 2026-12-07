@@ -25,6 +25,7 @@ import tech.powerjob.worker.core.processor.ProcessResult;
 import tech.powerjob.worker.core.processor.TaskContext;
 import tech.powerjob.worker.core.processor.sdk.BasicProcessor;
 
+/** Scheduler provider backed by PowerJob. */
 public class PowerJobSchedulerProvider implements SchedulerProvider, BasicProcessor {
     static final String PROCESSOR_NAME = "loadupSchedulerProcessor";
 

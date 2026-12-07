@@ -27,6 +27,7 @@ import java.util.Random;
 import java.util.concurrent.ThreadLocalRandom;
 import org.apache.commons.lang3.ArrayUtils;
 
+/** Random value generation helpers. */
 public class RandomUtil {
 
     public static final String BASE_NUMBER = "0123456789";

@@ -26,6 +26,7 @@ import java.util.concurrent.TimeUnit;
 import org.springframework.cache.caffeine.CaffeineCache;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
 
+/** Caffeine cache manager with per-cache random expiry. */
 public class LoadupCaffeineCacheManager extends CaffeineCacheManager {
 
     private final LoadupCacheProperties properties;

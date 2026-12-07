@@ -18,6 +18,7 @@ package io.github.loadup.components.kms;
 import java.util.List;
 import java.util.stream.Stream;
 
+/** Encrypts, decrypts, signs and verifies through the configured KMS provider. */
 public interface KmsTemplate {
     KmsCiphertext encrypt(KmsKeyRef key, byte[] plaintext);
 

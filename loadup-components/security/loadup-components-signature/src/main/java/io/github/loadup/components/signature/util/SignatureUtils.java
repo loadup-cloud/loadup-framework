@@ -28,6 +28,7 @@ import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 
+/** Utility methods for signing and verifying payloads. */
 public final class SignatureUtils {
 
     private SignatureUtils() {

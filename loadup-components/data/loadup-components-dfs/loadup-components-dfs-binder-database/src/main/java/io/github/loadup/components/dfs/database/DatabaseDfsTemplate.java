@@ -36,6 +36,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+/** Storage template backed by the database. */
 public class DatabaseDfsTemplate implements DfsTemplate {
     private static final String BINDER_TYPE = "database";
 

@@ -21,6 +21,12 @@ import java.time.ZoneId;
 import java.util.Date;
 import java.util.Objects;
 
+/**
+ * Response metadata carrying the request id and response timestamp.
+ *
+ * @param requestId request identifier
+ * @param timestamp response timestamp
+ */
 public record ResultMeta(String requestId, String timestamp) {
 
     public ResultMeta {}

@@ -26,6 +26,7 @@ import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+/** Lock template backed by Redisson. */
 public final class RedissonLockTemplate implements LockTemplate {
     private final RedissonClient client;
     private final String namespace;

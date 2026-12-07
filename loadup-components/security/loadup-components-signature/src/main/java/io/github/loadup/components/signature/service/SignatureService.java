@@ -19,6 +19,7 @@ import io.github.loadup.components.signature.enums.SignatureAlgorithm;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 
+/** Signs and verifies payloads. */
 public interface SignatureService {
 
     /**

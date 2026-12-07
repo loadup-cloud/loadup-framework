@@ -15,4 +15,5 @@
  */
 package io.github.loadup.components.extension.api;
 
+/** Marker interface for extension points. */
 public interface IExtensionPoint {}

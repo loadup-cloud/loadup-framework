@@ -19,6 +19,17 @@ import io.github.loadup.components.kms.KmsSignatureAlgorithm;
 import java.time.DateTimeException;
 import java.time.Instant;
 
+/**
+ * Canonical parameters covered by a request signature.
+ *
+ * @param appId application id
+ * @param audience target audience
+ * @param keyVersion signing key version
+ * @param algorithm signature algorithm
+ * @param timestamp request timestamp
+ * @param nonce request nonce
+ * @param keyFingerprint signing key fingerprint
+ */
 public record RequestSignatureParameters(
         String appId,
         String audience,

@@ -39,6 +39,7 @@ import org.springframework.util.StringUtils;
 @SuppressFBWarnings(
         value = "CT_CONSTRUCTOR_THROW",
         justification = "ConfigService creation and initial load must fail fast at startup")
+/** Config center provider backed by Nacos. */
 public class NacosConfigCenterProvider implements ConfigCenterProvider, AutoCloseable {
     private static final String EMPTY_DOCUMENT_MD5 = DigestUtils.md5DigestAsHex(new byte[0]);
     private static final Logger LOGGER = LoggerFactory.getLogger(NacosConfigCenterProvider.class);

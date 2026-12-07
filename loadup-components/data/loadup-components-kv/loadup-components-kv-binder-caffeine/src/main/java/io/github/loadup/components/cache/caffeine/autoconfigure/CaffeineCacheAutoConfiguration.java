@@ -41,6 +41,7 @@ import org.springframework.context.annotation.Bean;
         havingValue = CacheBackendType.CAFFEINE,
         matchIfMissing = true)
 @EnableConfigurationProperties(CaffeineCacheProperties.class)
+/** Auto-configures the Caffeine cache binder. */
 public class CaffeineCacheAutoConfiguration {
 
     @Bean

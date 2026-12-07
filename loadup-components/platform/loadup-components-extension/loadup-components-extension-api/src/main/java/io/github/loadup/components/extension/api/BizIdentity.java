@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.extension.api;
 
+/** Identifies a business scenario. */
 public interface BizIdentity {
 
     String getBizCode();

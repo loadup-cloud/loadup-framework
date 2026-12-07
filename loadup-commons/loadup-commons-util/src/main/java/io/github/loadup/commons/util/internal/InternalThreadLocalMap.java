@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.util.internal;
 
+/** Minimal thread-local map backing internal thread-local utilities. */
 public final class InternalThreadLocalMap {
 
     private static final ThreadLocal<InternalThreadLocalMap> SLOW_THREAD_LOCAL = new ThreadLocal<>();

@@ -19,6 +19,13 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 @ConfigurationProperties("loadup.kms.database")
+/**
+ * Configuration properties for the database KMS binder.
+ *
+ * @param fileId stored key store file id
+ * @param keyStorePasswordEnv environment variable holding the key store password
+ * @param keyPasswordEnv environment variable holding the key password
+ */
 public record DatabaseKmsProperties(
         String fileId,
         @DefaultValue("KMS_KEYSTORE_PASSWORD") String keyStorePasswordEnv,

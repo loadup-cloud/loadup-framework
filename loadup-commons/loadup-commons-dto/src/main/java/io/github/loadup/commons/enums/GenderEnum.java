@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Gender values. */
 public enum GenderEnum implements IEnum {
     MALE("MALE", "Male"),
     FEMALE("FEMALE", "Female"),

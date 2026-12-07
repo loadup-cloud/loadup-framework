@@ -17,6 +17,7 @@ package io.github.loadup.components.scheduler.powerjob;
 
 import io.github.loadup.commons.context.ContextKey;
 
+/** PowerJob context bound to the current execution. */
 public final class PowerJobExecutionContext {
     public static final ContextKey<Long> JOB_ID = new ContextKey<>("powerjob.jobId", Long.class);
     public static final ContextKey<Long> INSTANCE_ID = new ContextKey<>("powerjob.instanceId", Long.class);

@@ -18,6 +18,7 @@ package io.github.loadup.components.springdoc.properties;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.springdoc")
+/** Configuration properties for OpenAPI documentation. */
 public class SpringDocProperties {
 
     /** Whether LoadUp's OpenAPI metadata auto-configuration is enabled. */
@@ -109,6 +110,7 @@ public class SpringDocProperties {
     }
 
     /** Contact sub-properties. */
+    /** OpenAPI contact details. */
     public static class Contact {
         /** Contact display name. */
         private String name = "LoadUp Team";
@@ -145,6 +147,7 @@ public class SpringDocProperties {
     }
 
     /** License sub-properties. */
+    /** OpenAPI license details. */
     public static class License {
         /** License name. */
         private String name = "Apache-2.0";

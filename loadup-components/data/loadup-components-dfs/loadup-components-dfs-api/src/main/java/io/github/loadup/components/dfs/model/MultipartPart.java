@@ -15,6 +15,12 @@
  */
 package io.github.loadup.components.dfs.model;
 
+/**
+ * One uploaded part of a multipart upload.
+ *
+ * @param partNumber part number
+ * @param eTag part entity tag
+ */
 public record MultipartPart(int partNumber, String eTag) {
 
     public MultipartPart {

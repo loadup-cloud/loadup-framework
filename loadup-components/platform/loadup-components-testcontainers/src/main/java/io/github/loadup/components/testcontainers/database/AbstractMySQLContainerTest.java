@@ -19,6 +19,7 @@ import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 
 @EnableTestContainers(ContainerType.MYSQL)
+/** Base test class backed by a shared MySQL container. */
 public abstract class AbstractMySQLContainerTest {
 
     /**

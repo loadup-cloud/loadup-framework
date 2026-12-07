@@ -34,6 +34,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 @RestControllerAdvice
+/** Wraps controller results in the standard response envelope. */
 public class ApiResponseAdvice implements ResponseBodyAdvice<Object> {
     private final ApiPathMatcher pathMatcher;
     private final ApiMaskingJson masking;

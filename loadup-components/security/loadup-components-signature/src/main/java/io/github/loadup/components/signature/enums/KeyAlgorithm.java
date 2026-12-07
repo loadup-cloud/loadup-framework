@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.signature.enums;
 
+/** Key algorithms with their default key sizes. */
 public enum KeyAlgorithm {
 
     /** RSA. */

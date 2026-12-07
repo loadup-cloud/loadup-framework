@@ -18,6 +18,14 @@ package io.github.loadup.components.dfs.model;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Request to start a multipart upload.
+ *
+ * @param filename file name
+ * @param contentType content type
+ * @param path storage path
+ * @param metadata user metadata
+ */
 public record MultipartUploadRequest(String filename, String contentType, String path, Map<String, String> metadata) {
 
     public MultipartUploadRequest {

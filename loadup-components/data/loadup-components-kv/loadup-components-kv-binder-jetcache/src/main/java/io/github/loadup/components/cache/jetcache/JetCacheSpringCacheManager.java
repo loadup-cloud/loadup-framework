@@ -24,6 +24,7 @@ import java.util.function.Function;
 import org.springframework.cache.support.AbstractCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 
+/** Spring cache manager backed by JetCache. */
 public class JetCacheSpringCacheManager extends AbstractCacheManager {
 
     private final com.alicp.jetcache.CacheManager jetCacheManager;

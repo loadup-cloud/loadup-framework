@@ -24,6 +24,7 @@ import jakarta.validation.ValidatorFactory;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/** Guard clauses that validate arguments and state. */
 public class ValidateUtils {
 
     private static final ValidatorFactory factory = Validation.buildDefaultValidatorFactory();

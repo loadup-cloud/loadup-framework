@@ -26,6 +26,7 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.TYPE)
 @Inherited
+/** Marks a class as an extension implementation for a business scenario. */
 public @interface Extension {
 
     String bizCode() default "";

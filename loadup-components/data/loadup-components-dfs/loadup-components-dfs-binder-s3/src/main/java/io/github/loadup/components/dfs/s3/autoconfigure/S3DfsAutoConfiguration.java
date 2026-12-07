@@ -45,6 +45,7 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 @ConditionalOnProperty(prefix = "loadup.dfs", name = "binder-type", havingValue = "s3")
 @EnableConfigurationProperties(S3DfsProperties.class)
 @ConditionalOnMissingBean(DfsTemplate.class)
+/** Auto-configures the S3 storage binder. */
 public class S3DfsAutoConfiguration {
 
     private static AwsCredentialsProvider credentialsProvider(S3DfsProperties properties) {

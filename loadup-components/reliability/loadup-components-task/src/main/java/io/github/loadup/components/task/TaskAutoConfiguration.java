@@ -41,6 +41,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 @ConditionalOnSingleCandidate(DataSource.class)
 @ConditionalOnProperty(prefix = "loadup.task", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(TaskProperties.class)
+/** Auto-configures task storage, dispatch and workers. */
 public class TaskAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean

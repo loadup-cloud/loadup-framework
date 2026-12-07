@@ -34,6 +34,7 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
+/** Registers started container connection properties in the environment. */
 public class TestContainersPropertyInitializer
         implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 

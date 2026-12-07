@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.signature.enums;
 
+/** Signature algorithms with their JCA names and key algorithms. */
 public enum SignatureAlgorithm {
 
     /** RSA with SHA-256 */

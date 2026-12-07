@@ -32,6 +32,7 @@ import org.redisson.api.RedissonClient;
 import org.redisson.client.codec.StringCodec;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Redis-backed asynchronous result provider. */
 public final class RedisAsyncResultProvider implements AsyncResultProvider {
     private static final String REGISTER = """
         if redis.call('EXISTS', KEYS[1]) == 1 then return 0 end

@@ -27,6 +27,10 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.ValueDeserializer;
 import tools.jackson.databind.ext.javatime.deser.LocalDateTimeDeserializer;
 
+/**
+ * Deserializes {@code LocalDateTime} values from any format accepted by {@link TemporalFormats}
+ * while honoring explicit {@code @JsonFormat} patterns.
+ */
 public class MultiLocalDateTimeDeserializer extends LocalDateTimeDeserializer {
     public MultiLocalDateTimeDeserializer() {
         super(DateTimeFormatter.ISO_LOCAL_DATE_TIME);

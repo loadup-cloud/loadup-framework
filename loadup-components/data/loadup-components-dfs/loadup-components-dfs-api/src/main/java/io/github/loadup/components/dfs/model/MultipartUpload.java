@@ -15,4 +15,10 @@
  */
 package io.github.loadup.components.dfs.model;
 
+/**
+ * An in-progress multipart upload.
+ *
+ * @param fileId file id
+ * @param uploadId upload id
+ */
 public record MultipartUpload(String fileId, String uploadId) {}

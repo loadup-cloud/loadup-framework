@@ -25,6 +25,14 @@ import java.util.concurrent.ScheduledFuture;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.scheduling.support.CronTrigger;
 
+/**
+ * Scheduler binder that runs cron schedules inside the application using a private {@code
+ * ThreadPoolTaskScheduler}.
+ *
+ * <p>Only suitable for single-instance or externally coordinated deployments, since every
+ * instance holding this provider fires its own copy of each schedule. Task failures are logged and
+ * swallowed so later firings continue.
+ */
 public class LocalSchedulerProvider implements SchedulerProvider {
     private final List<ScheduledFuture<?>> scheduled = new ArrayList<>();
     private ThreadPoolTaskScheduler scheduler;

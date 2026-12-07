@@ -23,6 +23,14 @@ import io.swagger.v3.oas.annotations.media.Schema;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({"result", "data", "traceId"})
+/**
+ * Failed response envelope carrying a trace id.
+ *
+ * @param result result metadata
+ * @param data error payload, may be {@code null}
+ * @param traceId request trace identifier
+ * @param <T> payload type
+ */
 public record FailureResponse<T>(
         @Schema(description = "Result metadata") @JsonProperty("result")
         Result result,

@@ -22,6 +22,15 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.List;
 import java.util.function.Function;
 
+/**
+ * Generic paged result.
+ *
+ * @param records entries on the current page
+ * @param total total record count
+ * @param page page number
+ * @param size page size
+ * @param <T> entry type
+ */
 public record PageResult<T>(List<T> records, long total, int page, int size) {
 
     public PageResult {

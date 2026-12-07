@@ -18,6 +18,7 @@ package io.github.loadup.commons.log;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Logging helpers for caller-aware loggers and safe message rendering. */
 public final class LogUtil {
 
     private static final Logger FALLBACK_LOGGER = LoggerFactory.getLogger(LogUtil.class);

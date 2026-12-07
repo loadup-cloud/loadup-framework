@@ -17,6 +17,7 @@ package io.github.loadup.components.asyncresult;
 
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes reported by asynchronous result coordination. */
 public enum AsyncResultCodeEnum implements ResultCode {
     TIMEOUT("Waiting for the asynchronous result timed out."),
     CAPACITY_EXCEEDED("Asynchronous result capacity is exhausted."),

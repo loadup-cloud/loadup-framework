@@ -30,6 +30,7 @@ import tools.jackson.databind.ser.BeanPropertyWriter;
 import tools.jackson.databind.ser.ValueSerializerModifier;
 import tools.jackson.databind.ser.std.StdSerializer;
 
+/** Serializes fields annotated with {@code @Masked} using their mask. */
 public final class ApiMaskingJson {
     private final JsonMapper mapper;
 

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.util.internal;
 
+/** Thread type that carries an {@link InternalThreadLocalMap}. */
 public class InternalThread extends Thread {
     private InternalThreadLocalMap threadLocalMap;
 

@@ -24,6 +24,7 @@ import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared Elasticsearch container reused across tests. */
 public final class SharedElasticsearchContainer {
 
     /** Default Elasticsearch version to use */

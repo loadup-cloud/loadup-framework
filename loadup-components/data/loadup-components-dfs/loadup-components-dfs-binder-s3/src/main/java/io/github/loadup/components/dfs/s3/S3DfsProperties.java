@@ -18,6 +18,7 @@ package io.github.loadup.components.dfs.s3;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.dfs.binder.s3")
+/** Configuration properties for the S3 storage binder. */
 public class S3DfsProperties {
     private String endpoint;
     private String presignEndpoint;

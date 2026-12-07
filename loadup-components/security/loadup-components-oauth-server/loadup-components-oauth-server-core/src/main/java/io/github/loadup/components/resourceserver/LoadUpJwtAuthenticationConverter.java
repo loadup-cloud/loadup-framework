@@ -25,6 +25,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
+/** Converts JWT claims into LoadUp authentication tokens. */
 public class LoadUpJwtAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
 
     private static List<GrantedAuthority> authoritiesOf(LoadUpUser user) {

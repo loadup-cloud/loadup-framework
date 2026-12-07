@@ -19,6 +19,14 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Map;
 
+/**
+ * Ciphertext produced by a KMS key.
+ *
+ * @param keyName key name
+ * @param version key version
+ * @param value encrypted value
+ * @param providerVersion provider version metadata
+ */
 public record KmsCiphertext(
         String keyName, int version, @DiagnosticHidden String value, KmsProviderVersion providerVersion) {
     public KmsCiphertext(String keyName, int version, String value) {

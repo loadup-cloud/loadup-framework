@@ -18,6 +18,7 @@ package io.github.loadup.components.scheduler.powerjob;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes reported by the PowerJob binder. */
 public enum PowerJobResultCodeEnum implements ResultCode {
     INVALID_CLIENT_CONFIGURATION("PowerJob client configuration is invalid"),
     PROCESSOR_FAILED("PowerJob processor reported failure"),

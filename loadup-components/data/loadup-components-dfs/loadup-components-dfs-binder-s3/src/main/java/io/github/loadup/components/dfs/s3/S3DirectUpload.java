@@ -31,6 +31,7 @@ import software.amazon.awssdk.services.s3.model.S3Exception;
 import software.amazon.awssdk.services.s3.model.UploadPartRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
+/** Issues direct uploads to S3-compatible storage. */
 public final class S3DirectUpload implements DfsDirectUpload {
     private static final String SEGMENT = "[A-Za-z0-9_-]{1,128}";
     private final S3Client s3;

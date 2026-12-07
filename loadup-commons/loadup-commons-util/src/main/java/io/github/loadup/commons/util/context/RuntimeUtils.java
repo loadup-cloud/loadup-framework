@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.util.context;
 
+/** Runtime environment inspection helpers. */
 public class RuntimeUtils {
 
     /**

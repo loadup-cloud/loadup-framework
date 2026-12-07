@@ -34,6 +34,7 @@ import tech.powerjob.worker.autoconfigure.PowerJobProperties;
 @AutoConfiguration(
         afterName = "org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration")
 @EnableConfigurationProperties({PowerJobClientProperties.class, PowerJobProperties.class})
+/** Auto-configures the LoadUp PowerJob integration. */
 public class LoadUpPowerJobAutoConfiguration {
     private static String value(String supplied, String fallback) {
         String value = supplied == null || supplied.isBlank() ? fallback : supplied;

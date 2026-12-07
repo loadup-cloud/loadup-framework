@@ -38,6 +38,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "loadup.webmvc.fallback-security", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(FallbackSecurityWebAutoConfiguration.FallbackSecurityProperties.class)
+/** Fallback security configuration for MVC applications. */
 public class FallbackSecurityWebAutoConfiguration {
 
     @Bean
@@ -57,6 +58,11 @@ public class FallbackSecurityWebAutoConfiguration {
     }
 
     @ConfigurationProperties(prefix = "loadup.webmvc.fallback-security")
+    /**
+     * Paths permitted for anonymous GET requests.
+     *
+     * @param permitGetPaths permitted path patterns
+     */
     record FallbackSecurityProperties(List<String> permitGetPaths) {
         FallbackSecurityProperties {
             permitGetPaths = permitGetPaths == null ? List.of() : List.copyOf(permitGetPaths);

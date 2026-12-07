@@ -19,6 +19,13 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Objects;
 
+/**
+ * Downloadable file content and its metadata.
+ *
+ * @param metadata file metadata
+ * @param content content stream
+ * @param contentLength content length
+ */
 public record FileDownloadResponse(FileMetadata metadata, InputStream content, long contentLength)
         implements AutoCloseable {
 

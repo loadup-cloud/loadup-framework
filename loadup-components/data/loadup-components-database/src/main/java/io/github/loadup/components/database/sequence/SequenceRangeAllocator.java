@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.database.sequence;
 
+/** Allocates ranges of sequence values. */
 public interface SequenceRangeAllocator {
     SequenceRange reserve(SequenceScope scope, int step);
 }

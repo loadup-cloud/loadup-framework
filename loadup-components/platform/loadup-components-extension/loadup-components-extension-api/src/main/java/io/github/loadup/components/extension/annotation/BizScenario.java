@@ -24,6 +24,7 @@ import java.lang.annotation.Target;
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.METHOD, ElementType.PARAMETER})
+/** Declares the business scenario an extension handles. */
 public @interface BizScenario {
 
     String bizCode() default "";

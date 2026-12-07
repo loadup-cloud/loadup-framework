@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Bean;
         })
 @EnableConfigurationProperties(AsyncResultProperties.class)
 @ConditionalOnProperty(prefix = "loadup.components.async-result", name = "binder-type", havingValue = "redis")
+/** Auto-configures the Redis asynchronous result binder. */
 public class RedisAsyncResultAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(AsyncResultProvider.class)

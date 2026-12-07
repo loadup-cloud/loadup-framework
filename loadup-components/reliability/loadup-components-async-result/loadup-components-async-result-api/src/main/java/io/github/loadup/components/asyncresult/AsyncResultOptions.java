@@ -18,6 +18,13 @@ package io.github.loadup.components.asyncresult;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.Duration;
 
+/**
+ * Options for one asynchronous result wait.
+ *
+ * @param operation operation name
+ * @param businessId business id
+ * @param waitTimeout maximum wait duration
+ */
 public record AsyncResultOptions(String operation, String businessId, Duration waitTimeout) {
     public AsyncResultOptions {
         AsyncReplyKey.required(operation, 128);

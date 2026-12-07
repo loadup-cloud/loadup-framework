@@ -23,6 +23,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
+/** Creates and validates the sequence schema. */
 public final class SequenceSchema {
     private SequenceSchema() {}
 

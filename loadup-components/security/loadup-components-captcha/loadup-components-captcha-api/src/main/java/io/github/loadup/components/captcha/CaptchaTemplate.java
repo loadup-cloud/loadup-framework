@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.captcha;
 
+/** Creates and verifies captcha challenges. */
 public interface CaptchaTemplate {
 
     /** Generate a captcha of the binder's default type. */

@@ -29,6 +29,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
 @AutoConfiguration
+/** Auto-configures extension discovery and execution. */
 public class ExtensionAutoConfiguration {
 
     @Bean

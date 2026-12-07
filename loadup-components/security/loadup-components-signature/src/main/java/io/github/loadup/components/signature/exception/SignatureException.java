@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Raised when a signature operation fails. */
 public class SignatureException extends CommonException {
 
     private final SignatureErrorCode errorCode;
@@ -38,6 +39,7 @@ public class SignatureException extends CommonException {
     }
 
     /** Categorized signature errors. */
+    /** Failure reasons for signature operations. */
     public enum SignatureErrorCode implements ResultCode {
         INVALID_KEY("Invalid key"),
         INVALID_ALGORITHM("Unsupported algorithm"),

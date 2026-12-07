@@ -19,6 +19,15 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.Base64;
 import java.util.Map;
 
+/**
+ * Signature produced by a KMS key.
+ *
+ * @param keyName key name
+ * @param version key version
+ * @param algorithm signature algorithm
+ * @param bytes signature bytes
+ * @param providerVersion provider version metadata
+ */
 public record KmsSignature(
         String keyName,
         int version,

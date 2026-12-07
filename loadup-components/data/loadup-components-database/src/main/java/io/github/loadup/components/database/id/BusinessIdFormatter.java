@@ -22,6 +22,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.ResolverStyle;
 
+/** Formats business ID parts into their string representation. */
 public final class BusinessIdFormatter {
     public static final long MAX_SEQUENCE = 99_999_999L;
     private static final DateTimeFormatter DATE =

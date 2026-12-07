@@ -16,6 +16,7 @@
 package io.github.loadup.components.kms;
 
 @FunctionalInterface
+/** Provides tokens for OpenBao requests. */
 public interface KmsTokenProvider {
     String token();
 }

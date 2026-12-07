@@ -20,6 +20,7 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.captcha.binder.tianai")
+/** Configuration properties for the Tianai captcha binder. */
 public class TianaiCaptchaProperties {
 
     /** Whether to load the default slider / rotate templates bundled in the tianai jar. */

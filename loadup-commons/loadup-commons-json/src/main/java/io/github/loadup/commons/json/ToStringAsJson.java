@@ -37,6 +37,7 @@ import java.util.Optional;
 import java.util.UUID;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Renders objects as bounded JSON snapshots for diagnostic logging. */
 public final class ToStringAsJson {
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
     private static final int MAX_DEPTH = 6;

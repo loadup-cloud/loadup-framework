@@ -46,6 +46,7 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnClass({SimpleCacheManager.class, CacheBuilderTemplate.class})
 @ConditionalOnProperty(prefix = "loadup.cache", name = "type", havingValue = CacheBackendType.JETCACHE)
 @EnableConfigurationProperties(JetCacheCacheProperties.class)
+/** Auto-configures JetCache as the cache binder. */
 public class JetCacheCacheAutoConfiguration {
 
     @Bean(destroyMethod = "close")

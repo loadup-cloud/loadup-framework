@@ -20,6 +20,7 @@ import java.text.MessageFormat;
 import java.util.Map;
 import org.apache.commons.lang3.ArrayUtils;
 
+/** Common string manipulation helpers. */
 public class StringUtils {
 
     /** The empty String {@code ""}. */

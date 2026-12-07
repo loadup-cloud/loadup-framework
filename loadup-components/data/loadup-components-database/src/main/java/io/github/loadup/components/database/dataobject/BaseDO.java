@@ -20,6 +20,7 @@ import java.io.Serializable;
 import java.time.LocalDateTime;
 import org.springframework.data.annotation.Id;
 
+/** Base class for persistence data objects. */
 public abstract class BaseDO implements Serializable {
     private static final long serialVersionUID = 1L;
 

@@ -19,6 +19,7 @@ import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 
 @EnableTestContainers(ContainerType.KAFKA)
+/** Base test class backed by a shared Kafka container. */
 public abstract class AbstractKafkaContainerTest {
 
     protected String getBootstrapServers() {

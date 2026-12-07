@@ -27,4 +27,5 @@ import org.springframework.cache.annotation.EnableCaching;
 @ConditionalOnClass(CacheManager.class)
 @EnableCaching
 @EnableConfigurationProperties(LoadupCacheProperties.class)
+/** Auto-configures cache support. */
 public class LoadupCacheAutoConfiguration {}

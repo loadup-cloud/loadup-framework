@@ -19,6 +19,12 @@ import io.github.loadup.components.scheduler.TaskSchedule;
 import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/**
+ * Configuration properties for the scheduler component under {@code loadup.scheduler}.
+ *
+ * @param binderType selector for the scheduler binder; a single matching provider must exist
+ * @param tasks declared schedules; never {@code null}, defaults to an empty list
+ */
 @ConfigurationProperties("loadup.scheduler")
 public record SchedulerProperties(String binderType, List<TaskSchedule> tasks) {
     public SchedulerProperties {

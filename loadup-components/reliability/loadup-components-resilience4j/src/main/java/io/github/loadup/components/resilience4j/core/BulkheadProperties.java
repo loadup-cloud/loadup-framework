@@ -19,4 +19,5 @@ import io.github.resilience4j.spring6.bulkhead.configure.BulkheadConfigurationPr
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "resilience4j.bulkhead")
+/** LoadUp configuration properties for bulkheads. */
 public class BulkheadProperties extends BulkheadConfigurationProperties {}

@@ -23,6 +23,7 @@ import io.github.loadup.components.configcenter.ConfigCenterProvider;
 import java.util.List;
 import java.util.function.Consumer;
 
+/** Config center provider backed by Apollo. */
 public class ApolloConfigCenterProvider implements ConfigCenterProvider, AutoCloseable {
     private final Config apolloConfig;
     private final ApolloConfigPublisher publisher;

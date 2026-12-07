@@ -25,6 +25,7 @@ import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 
+/** Base application context initializer that starts shared test containers. */
 public abstract class BaseContainerInitializer
         implements ApplicationContextInitializer<ConfigurableApplicationContext> {
 

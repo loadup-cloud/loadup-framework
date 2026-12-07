@@ -27,6 +27,7 @@ import tools.jackson.databind.jsontype.TypeSerializer;
 import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.ser.std.StdSerializer;
 
+/** JSON codec for cached values. */
 public final class CacheJsonCodec {
 
     private static final PolymorphicTypeValidator CACHE_TYPE_VALIDATOR =

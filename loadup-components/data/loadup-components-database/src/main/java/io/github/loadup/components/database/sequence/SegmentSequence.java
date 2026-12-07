@@ -34,6 +34,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicLong;
 
+/** Segment-based database sequence that allocates ranges in batches. */
 public final class SegmentSequence implements Sequence, AutoCloseable {
     private final SequenceRangeAllocator allocator;
     private final SequenceProperties properties;

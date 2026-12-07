@@ -27,6 +27,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfiguration
 @ConditionalOnProperty(prefix = "loadup.components.async-result", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(AsyncResultProperties.class)
+/** Auto-configures asynchronous result coordination. */
 public class AsyncResultAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean(AsyncResultTemplate.class)

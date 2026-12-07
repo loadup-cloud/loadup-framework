@@ -22,6 +22,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.core.io.Resource;
 
+/** Creates and validates the task table schema. */
 public final class TaskSchema {
     private TaskSchema() {}
 

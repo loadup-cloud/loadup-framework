@@ -22,6 +22,7 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.cache.binder.jetcache")
+/** Configuration properties for JetCache caching. */
 public class JetCacheCacheProperties {
 
     /** Default layout for caches without a per-name setting: LOCAL, REMOTE or BOTH. */

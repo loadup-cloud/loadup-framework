@@ -24,6 +24,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.web.filter.OncePerRequestFilter;
 
+/** Adds trace identifiers to response headers. */
 public final class TraceResponseHeaderFilter extends OncePerRequestFilter {
     private final Tracer tracer;
 

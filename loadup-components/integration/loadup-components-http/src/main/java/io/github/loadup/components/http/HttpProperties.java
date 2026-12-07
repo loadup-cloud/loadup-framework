@@ -24,6 +24,12 @@ import org.springframework.boot.context.properties.bind.ConstructorBinding;
 import org.springframework.http.HttpMethod;
 
 @ConfigurationProperties("loadup.http")
+/**
+ * Outbound HTTP client configuration.
+ *
+ * @param defaultPort default port applied when a client base URL omits it
+ * @param clients client configurations by name
+ */
 public record HttpProperties(Integer defaultPort, Map<String, Client> clients) {
     public HttpProperties(Map<String, Client> clients) {
         this(null, clients);
@@ -44,6 +50,25 @@ public record HttpProperties(Integer defaultPort, Map<String, Client> clients) {
         }
     }
 
+    /**
+     * Configuration of one named client.
+     *
+     * @param baseUrl target base URL
+     * @param internalService whether the client targets an internal service
+     * @param connectTimeout connection timeout
+     * @param readTimeout read timeout
+     * @param acquireTimeout connection acquisition timeout
+     * @param maxConnections maximum total connections
+     * @param maxConnectionsPerRoute maximum connections per route
+     * @param maxRequestBytes maximum request body size
+     * @param maxResponseBytes maximum response body size
+     * @param sslBundle TLS bundle name
+     * @param proxy proxy URI
+     * @param allowPrivateAddresses whether private network addresses are permitted
+     * @param credentialRef credential reference
+     * @param headers default headers
+     * @param operations named operations
+     */
     public record Client(
             URI baseUrl,
             boolean internalService,
@@ -120,6 +145,13 @@ public record HttpProperties(Integer defaultPort, Map<String, Client> clients) {
         }
     }
 
+    /**
+     * One named operation of a client.
+     *
+     * @param method HTTP method
+     * @param path path template
+     * @param headers headers for the operation
+     */
     public record Operation(HttpMethod method, String path, Map<String, String> headers) {
         public Operation {
             if (method == null

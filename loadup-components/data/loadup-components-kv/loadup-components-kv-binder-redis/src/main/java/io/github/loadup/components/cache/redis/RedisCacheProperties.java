@@ -18,6 +18,7 @@ package io.github.loadup.components.cache.redis;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.cache.binder.redis")
+/** Configuration properties for the Redis cache binder. */
 public class RedisCacheProperties {
 
     /**

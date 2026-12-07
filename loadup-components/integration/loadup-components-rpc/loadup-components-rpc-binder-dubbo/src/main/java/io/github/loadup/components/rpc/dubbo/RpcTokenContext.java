@@ -21,6 +21,7 @@ import java.util.regex.Pattern;
 import org.apache.dubbo.rpc.RpcContext;
 import org.apache.dubbo.rpc.RpcContextAttachment;
 
+/** Carries the authenticated token across RPC calls. */
 public final class RpcTokenContext {
     public static final String AUTHORIZATION = "loadup-authorization";
 

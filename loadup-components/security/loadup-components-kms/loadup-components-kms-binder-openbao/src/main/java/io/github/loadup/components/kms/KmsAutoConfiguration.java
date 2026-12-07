@@ -35,6 +35,7 @@ import tools.jackson.databind.ObjectMapper;
         })
 @EnableConfigurationProperties(KmsProperties.class)
 @ConditionalOnExpression("${loadup.kms.enabled:false} && '${loadup.kms.binder:local}' == 'openbao'")
+/** Auto-configures the OpenBao KMS binder. */
 public class KmsAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean(KmsTemplate.class)

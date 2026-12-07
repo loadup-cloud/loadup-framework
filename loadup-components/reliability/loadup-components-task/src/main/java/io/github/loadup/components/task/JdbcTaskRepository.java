@@ -39,6 +39,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** JDBC-backed task repository. */
 public class JdbcTaskRepository implements TaskTemplate {
     private final DataSource dataSource;
     private final IdGenerator ids;
@@ -277,5 +278,12 @@ public class JdbcTaskRepository implements TaskTemplate {
         outside.executeWithoutResult(_ -> work.run());
     }
 
+    /**
+     * A claimed task execution and its lease token.
+     *
+     * @param event claimed task execution
+     * @param token lease token
+     * @param attempt attempt number
+     */
     public record Claim(TaskExecution event, String token, int attempt) {}
 }

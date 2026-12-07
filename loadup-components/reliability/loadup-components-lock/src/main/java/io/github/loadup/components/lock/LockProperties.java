@@ -20,6 +20,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.core.io.Resource;
 
 @ConfigurationProperties("loadup.lock")
+/**
+ * Configuration properties for distributed locking.
+ *
+ * @param enabled whether locking is enabled
+ * @param namespace lock key namespace
+ * @param waitTimeout default acquisition wait timeout
+ * @param leaseMode default lease mode
+ * @param leaseTime default lease time
+ * @param redissonConfig Redisson configuration resource
+ */
 public record LockProperties(
         boolean enabled,
         String namespace,

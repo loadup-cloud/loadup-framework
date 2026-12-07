@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Boolean flag represented as a stored {@code Y}/{@code N} value. */
 public enum BooleanEnum implements IEnum {
 
     /** true */

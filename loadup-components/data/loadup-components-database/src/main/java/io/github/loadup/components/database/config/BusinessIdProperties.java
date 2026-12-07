@@ -20,6 +20,16 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 @ConfigurationProperties("loadup.database.business-id")
+/**
+ * Configuration values embedded in generated business IDs.
+ *
+ * @param dataVersion data version
+ * @param systemVersion system version
+ * @param eventCode event code
+ * @param extensionCode extension code
+ * @param siteId site id
+ * @param shard shard id
+ */
 public record BusinessIdProperties(
         @DefaultValue("0") int dataVersion,
         @DefaultValue("1") int systemVersion,

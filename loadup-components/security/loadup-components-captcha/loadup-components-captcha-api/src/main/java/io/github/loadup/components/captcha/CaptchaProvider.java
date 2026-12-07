@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.captcha;
 
+/** Provides captcha challenges. */
 public interface CaptchaProvider {
 
     /**

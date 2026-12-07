@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.signature.enums;
 
+/** Digest algorithms with their JCA names and HMAC flag. */
 public enum DigestAlgorithm {
 
     /** MD5 (not recommended for security-sensitive scenarios). */

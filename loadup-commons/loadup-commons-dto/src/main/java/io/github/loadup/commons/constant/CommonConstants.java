@@ -17,6 +17,7 @@ package io.github.loadup.commons.constant;
 
 import io.github.loadup.commons.json.JsonUtil;
 
+/** Shared constant values used across modules. */
 public interface CommonConstants {
     String DEFAULT_DATE_FORMAT = JsonUtil.DEFAULT_DATE_FORMAT;
     String DEFAULT_DATE_TIME_FORMAT = JsonUtil.DEFAULT_DATE_TIME_FORMAT;

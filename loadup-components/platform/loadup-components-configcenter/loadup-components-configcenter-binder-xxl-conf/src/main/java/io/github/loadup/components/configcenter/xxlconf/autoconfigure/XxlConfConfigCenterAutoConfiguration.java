@@ -29,6 +29,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnMissingBean(ConfigCenterProvider.class)
 @ConditionalOnProperty(prefix = "loadup.configcenter", name = "binder-type", havingValue = "xxl-conf")
 @EnableConfigurationProperties(XxlConfConfigCenterProperties.class)
+/** Auto-configures the XXL Conf config center binder. */
 public class XxlConfConfigCenterAutoConfiguration {
     @Bean(destroyMethod = "close")
     XxlConfConfigCenterProvider xxlConfConfigCenterProvider(XxlConfConfigCenterProperties properties) {

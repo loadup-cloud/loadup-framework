@@ -20,6 +20,11 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import jakarta.validation.constraints.NotBlank;
 import java.util.List;
 
+/**
+ * Query by a list of identifiers.
+ *
+ * @param idList identifiers to match
+ */
 public record IdListQuery(@NotBlank List<String> idList) implements DTO {
 
     public static IdListQuery of(List<String> idList) {

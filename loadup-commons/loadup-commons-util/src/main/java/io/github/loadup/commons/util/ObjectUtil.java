@@ -19,6 +19,7 @@ import io.github.loadup.commons.log.LogUtil;
 import java.util.Objects;
 import java.util.function.Supplier;
 
+/** Object conversion, copying and equality helpers. */
 public class ObjectUtil {
 
     public static boolean isNull(Object obj) {

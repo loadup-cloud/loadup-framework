@@ -30,6 +30,7 @@ import org.springframework.context.annotation.Bean;
         name = "binder-type",
         havingValue = "local",
         matchIfMissing = true)
+/** Auto-configures the in-memory asynchronous result binder. */
 public class LocalAsyncResultAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean(AsyncResultProvider.class)

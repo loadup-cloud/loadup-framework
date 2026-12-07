@@ -26,6 +26,7 @@ import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 
+/** Provider-neutral distributed file storage operations. */
 public interface DfsTemplate {
 
     FileMetadata upload(FileUploadRequest request);

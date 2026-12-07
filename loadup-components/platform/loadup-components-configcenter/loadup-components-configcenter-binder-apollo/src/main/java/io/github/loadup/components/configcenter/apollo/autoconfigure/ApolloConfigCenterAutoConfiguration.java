@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass(ConfigService.class)
 @ConditionalOnProperty(prefix = "loadup.configcenter", name = "binder-type", havingValue = "apollo")
 @EnableConfigurationProperties(ApolloConfigCenterProperties.class)
+/** Auto-configures the Apollo config center binder. */
 public class ApolloConfigCenterAutoConfiguration {
 
     @Bean(destroyMethod = "close")

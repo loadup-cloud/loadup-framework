@@ -31,6 +31,7 @@ import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 import java.util.Locale;
 
+/** Default key pair service implementation. */
 public class KeyPairServiceImpl implements KeyPairService {
 
     private final SignatureProperties properties;

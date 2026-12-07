@@ -17,6 +17,17 @@ package io.github.loadup.components.globalunique.model;
 
 import java.time.LocalDateTime;
 
+/**
+ * Stored global uniqueness record.
+ *
+ * @param id record id
+ * @param bizType business type
+ * @param uniqueKey unique key
+ * @param bizId business id
+ * @param requestData request data
+ * @param createdAt creation time
+ * @param updatedAt last update time
+ */
 public record GlobalUniqueRecord(
         String id,
         String bizType,

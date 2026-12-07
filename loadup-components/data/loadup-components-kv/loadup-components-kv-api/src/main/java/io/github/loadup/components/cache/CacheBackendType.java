@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.cache;
 
+/** Supported cache backend types. */
 public final class CacheBackendType {
 
     /** Local in-process cache backed by Caffeine. Default when no explicit type is set. */

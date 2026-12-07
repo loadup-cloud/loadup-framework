@@ -33,6 +33,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestBodyAdviceAd
 
 @ControllerAdvice
 @Order(Ordered.HIGHEST_PRECEDENCE)
+/** Rejects request bodies that exceed the configured size limit. */
 public final class RequestBodyLimitAdvice extends RequestBodyAdviceAdapter {
     private final String pathPrefix;
     private final int maxBytes;

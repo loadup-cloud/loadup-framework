@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Raised when a signed request fails verification. */
 public final class RequestSignatureException extends CommonException {
     private final Code code;
 
@@ -31,6 +32,7 @@ public final class RequestSignatureException extends CommonException {
         return code;
     }
 
+    /** Failure reasons for request signature verification. */
     public enum Code implements ResultCode {
         MALFORMED,
         IDENTITY_MISMATCH,

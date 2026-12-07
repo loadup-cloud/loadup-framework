@@ -17,6 +17,7 @@ package io.github.loadup.components.database.id;
 
 import java.security.SecureRandom;
 
+/** Random identifier generator. */
 public final class RandomIdGenerator implements IdGenerator {
     private static final char[] ALPHABET =
             "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ".toCharArray();

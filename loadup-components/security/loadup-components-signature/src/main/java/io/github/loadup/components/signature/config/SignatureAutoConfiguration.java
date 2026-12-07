@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Bean;
         havingValue = "true",
         matchIfMissing = true)
 @EnableConfigurationProperties(SignatureProperties.class)
+/** Auto-configures the signature, digest and key pair services. */
 public class SignatureAutoConfiguration {
 
     @Bean

@@ -21,6 +21,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 
+/**
+ * Auto-configuration enabling Spring Security method security.
+ *
+ * <p>Active unless {@code loadup.security.method-security.enabled} is set to {@code false};
+ * enabling it applies {@code @EnableMethodSecurity} so {@code @PreAuthorize} style annotations are
+ * enforced.
+ */
 @AutoConfiguration
 @ConditionalOnProperty(
         prefix = "loadup.security.method-security",
@@ -29,4 +36,5 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
         matchIfMissing = true)
 @EnableMethodSecurity
 @EnableConfigurationProperties(AuthorizationProperties.class)
+/** Auto-configures method-level authorization support. */
 public class AuthorizationAutoConfiguration {}

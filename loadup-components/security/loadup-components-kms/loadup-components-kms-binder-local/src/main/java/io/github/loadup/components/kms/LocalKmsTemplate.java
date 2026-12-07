@@ -18,6 +18,7 @@ package io.github.loadup.components.kms;
 import io.github.loadup.components.kms.keystore.KeyStoreKmsTemplate;
 import java.security.KeyStore;
 
+/** KMS template backed by a local key store. */
 public final class LocalKmsTemplate extends KeyStoreKmsTemplate {
     public LocalKmsTemplate(KeyStore store, char[] password) {
         super(store, password);

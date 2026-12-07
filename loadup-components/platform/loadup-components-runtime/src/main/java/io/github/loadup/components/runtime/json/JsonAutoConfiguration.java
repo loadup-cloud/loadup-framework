@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 
 @AutoConfiguration
+/** Auto-configures the shared JSON mapper. */
 public class JsonAutoConfiguration {
     @Bean
     @Order(1)

@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration
 @ConditionalOnSingleCandidate(CaptchaProvider.class)
 @EnableConfigurationProperties(CaptchaProperties.class)
+/** Auto-configures captcha providers. */
 public class CaptchaAutoConfiguration {
 
     @Bean

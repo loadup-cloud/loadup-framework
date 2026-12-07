@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Supported database vendors. */
 public enum DbType {
     MYSQL("mysql", "MySQL"),
     POSTGRESQL("pgsql", "PostgreSQL"),

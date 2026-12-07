@@ -19,6 +19,15 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.kms.aliyun", ignoreUnknownFields = false)
+/**
+ * Configuration properties for the Aliyun KMS binder.
+ *
+ * @param regionId Aliyun region id
+ * @param endpoint KMS endpoint
+ * @param connectTimeout connection timeout
+ * @param readTimeout read timeout
+ * @param credentials credential configuration
+ */
 public record AliyunKmsProperties(
         String regionId, String endpoint, Duration connectTimeout, Duration readTimeout, Credentials credentials) {
     public AliyunKmsProperties {
@@ -36,10 +45,17 @@ public record AliyunKmsProperties(
         return value;
     }
 
+    /** Credential types supported by Aliyun KMS. */
     public enum CredentialType {
         ECS_RAM_ROLE,
         ACCESS_KEY
     }
 
+    /**
+     * Aliyun credential configuration.
+     *
+     * @param type credential type
+     * @param roleName RAM role name
+     */
     public record Credentials(CredentialType type, String roleName) {}
 }

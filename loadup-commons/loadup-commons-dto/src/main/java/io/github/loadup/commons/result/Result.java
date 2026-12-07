@@ -23,6 +23,7 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.io.Serial;
 import java.io.Serializable;
 
+/** Result metadata describing the outcome of a request. */
 public final class Result implements DTO, Serializable {
     @Serial
     private static final long serialVersionUID = -6017673453793484984L;

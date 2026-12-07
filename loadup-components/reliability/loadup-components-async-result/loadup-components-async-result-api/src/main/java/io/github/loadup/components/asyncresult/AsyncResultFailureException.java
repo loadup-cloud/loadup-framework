@@ -17,6 +17,7 @@ package io.github.loadup.components.asyncresult;
 
 import io.github.loadup.commons.error.CommonException;
 
+/** Raised when asynchronous processing or waiting fails. */
 public final class AsyncResultFailureException extends CommonException {
     private final String remoteCode;
 

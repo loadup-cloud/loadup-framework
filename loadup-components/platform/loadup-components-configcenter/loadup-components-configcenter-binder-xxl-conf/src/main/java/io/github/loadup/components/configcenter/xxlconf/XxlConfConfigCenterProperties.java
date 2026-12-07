@@ -21,6 +21,14 @@ import org.springframework.util.Assert;
 import org.springframework.util.StringUtils;
 
 @ConfigurationProperties("loadup.configcenter.binder.xxl-conf")
+/**
+ * Configuration properties for the XXL Conf config center.
+ *
+ * @param address server address
+ * @param accessToken access token
+ * @param appName application name
+ * @param env environment name
+ */
 public record XxlConfConfigCenterProperties(URI address, String accessToken, String appName, String env) {
     public XxlConfConfigCenterProperties {
         Assert.isTrue(

@@ -36,6 +36,7 @@ import java.util.Objects;
 import java.util.Properties;
 import java.util.UUID;
 
+/** Storage template backed by the local file system. */
 public class LocalDfsTemplate implements DfsTemplate {
     private static final String BINDER_TYPE = "local";
     private static final String METADATA_PREFIX = "metadata.";

@@ -30,6 +30,7 @@ import org.springframework.core.env.Environment;
 @AutoConfiguration
 @ConditionalOnSingleCandidate(ConfigCenterProvider.class)
 @EnableConfigurationProperties(ConfigCenterProperties.class)
+/** Auto-configures config center support. */
 public class ConfigCenterAutoConfiguration {
     @Bean
     static DynamicConfigBeanPostProcessor dynamicConfigBeanPostProcessor(

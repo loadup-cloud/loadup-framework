@@ -19,6 +19,7 @@ import io.github.loadup.components.cache.RandomExpiration;
 import java.time.Duration;
 import org.springframework.data.redis.cache.RedisCacheWriter;
 
+/** Redis TTL function that applies a random expiry spread. */
 public final class RandomTtlFunction implements RedisCacheWriter.TtlFunction {
 
     private final Duration base;

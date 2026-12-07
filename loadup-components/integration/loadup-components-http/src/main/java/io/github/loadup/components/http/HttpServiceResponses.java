@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.SuccessResponse;
 
+/** Helpers for interpreting service-to-service HTTP responses. */
 public final class HttpServiceResponses {
     private HttpServiceResponses() {}
 

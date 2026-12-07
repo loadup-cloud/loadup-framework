@@ -22,12 +22,15 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.task")
+/** Configuration properties for task dispatch and retry. */
 public class TaskProperties {
+    /** Task trigger type. */
     public enum Trigger {
         LOCAL,
         SCHEDULER
     }
 
+    /** Retry backoff strategy. */
     public enum Backoff {
         FIXED,
         EXPONENTIAL,

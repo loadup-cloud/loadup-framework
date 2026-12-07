@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.Optional;
 import java.util.function.Consumer;
 
+/** Provides storage for pending asynchronous results. */
 public interface AsyncResultProvider {
     void register(AsyncReplyKey key, String owner, Duration retention);
 

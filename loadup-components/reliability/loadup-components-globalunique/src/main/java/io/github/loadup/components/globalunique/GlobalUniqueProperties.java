@@ -18,6 +18,7 @@ package io.github.loadup.components.globalunique;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.global-unique")
+/** Configuration properties for global uniqueness. */
 public class GlobalUniqueProperties {
     private boolean enabled = true;
     private String tablePrefix = "loadup_";

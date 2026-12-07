@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.util.Base64;
 import java.util.Objects;
 
+/** Signs outgoing service-to-service HTTP requests. */
 public final class RequestSigner {
     private final KmsTemplate kms;
     private final Clock clock;

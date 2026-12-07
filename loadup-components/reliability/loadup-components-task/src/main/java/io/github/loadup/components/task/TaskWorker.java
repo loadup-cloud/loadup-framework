@@ -21,6 +21,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import org.springframework.context.SmartLifecycle;
 
+/** Background worker that claims and executes due tasks. */
 public class TaskWorker implements SmartLifecycle {
 
     private final TaskDispatcher dispatcher;

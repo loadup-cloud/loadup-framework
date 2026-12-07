@@ -50,6 +50,7 @@ import tools.jackson.databind.json.JsonMapper;
 @ConditionalOnClass(TACBuilder.class)
 @ConditionalOnProperty(prefix = "loadup.captcha", name = "binder-type", havingValue = "tianai", matchIfMissing = true)
 @EnableConfigurationProperties(TianaiCaptchaProperties.class)
+/** Auto-configures the Tianai captcha binder. */
 public class TianaiCaptchaAutoConfiguration {
 
     private static Map<String, Long> toExpireMap(TianaiCaptchaProperties properties) {

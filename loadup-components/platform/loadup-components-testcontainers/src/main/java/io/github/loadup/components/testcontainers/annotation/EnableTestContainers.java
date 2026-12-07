@@ -27,6 +27,7 @@ import org.springframework.test.context.ContextConfiguration;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @ContextConfiguration(initializers = TestContainersPropertyInitializer.class)
+/** Enables shared test container support for a test class. */
 public @interface EnableTestContainers {
 
     /**

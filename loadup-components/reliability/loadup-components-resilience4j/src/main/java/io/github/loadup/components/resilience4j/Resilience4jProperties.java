@@ -18,6 +18,7 @@ package io.github.loadup.components.resilience4j;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.resilience4j")
+/** Configuration properties for LoadUp resilience registries. */
 public class Resilience4jProperties {
 
     private boolean enabled = true;

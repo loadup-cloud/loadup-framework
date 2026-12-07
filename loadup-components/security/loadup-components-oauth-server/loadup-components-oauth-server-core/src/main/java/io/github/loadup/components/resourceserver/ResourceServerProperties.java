@@ -20,6 +20,7 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.security.resource-server")
+/** Configuration properties for JWT resource servers. */
 public class ResourceServerProperties {
     private boolean enabled;
     private boolean defaultSecurityFilterChain = true;

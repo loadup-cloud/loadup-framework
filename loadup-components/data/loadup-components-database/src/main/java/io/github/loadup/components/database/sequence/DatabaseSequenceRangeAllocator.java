@@ -31,6 +31,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Allocates sequence ranges from the database. */
 public final class DatabaseSequenceRangeAllocator implements SequenceRangeAllocator {
     // Business IDs need this allocator, so allocation rows use an independent generator.
     private static final IdGenerator ALLOCATION_IDS = new RandomIdGenerator(32);

@@ -62,6 +62,7 @@ import org.springframework.context.annotation.Import;
 })
 @ConditionalOnClass(CircuitBreakerRegistry.class)
 @ConditionalOnProperty(prefix = "loadup.resilience4j", name = "enabled", havingValue = "true", matchIfMissing = true)
+/** Auto-configures Resilience4j registries and metrics. */
 public class Resilience4jCoreAutoConfiguration {
 
     @Bean
@@ -78,6 +79,7 @@ public class Resilience4jCoreAutoConfiguration {
 
     @Configuration
     @ConditionalOnClass(MeterRegistry.class)
+    /** Registers Resilience4j metric binders. */
     static class Resilience4jMetricsConfiguration {
 
         @Bean

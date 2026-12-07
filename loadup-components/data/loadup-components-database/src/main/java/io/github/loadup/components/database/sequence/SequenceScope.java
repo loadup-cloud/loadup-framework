@@ -21,6 +21,7 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
+/** Tracks the active sequence scopes. */
 public final class SequenceScope {
     private static final Pattern NAME = Pattern.compile("[A-Za-z0-9_-]{1,120}");
     private final String name;

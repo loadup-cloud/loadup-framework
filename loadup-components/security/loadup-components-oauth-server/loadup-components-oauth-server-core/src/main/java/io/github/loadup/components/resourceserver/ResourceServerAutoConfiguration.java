@@ -55,6 +55,7 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "loadup.security.resource-server", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ResourceServerProperties.class)
+/** Auto-configures JWT resource server security. */
 public class ResourceServerAutoConfiguration {
     static OAuth2TokenValidator<Jwt> accessTokenValidator(ResourceServerProperties properties) {
         OAuth2TokenValidator<Jwt> issuer = JwtValidators.createDefaultWithIssuer(properties.getIssuerUri());

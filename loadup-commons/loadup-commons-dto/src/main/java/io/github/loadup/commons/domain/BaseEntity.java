@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.domain;
 
+/** Base type for domain entities. */
 public abstract class BaseEntity {
 
     private String id;

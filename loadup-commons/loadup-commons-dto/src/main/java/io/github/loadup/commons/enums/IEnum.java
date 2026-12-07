@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+/** Contract for enums exposing a stored value and a display label. */
 public interface IEnum {
 
     String getCode();

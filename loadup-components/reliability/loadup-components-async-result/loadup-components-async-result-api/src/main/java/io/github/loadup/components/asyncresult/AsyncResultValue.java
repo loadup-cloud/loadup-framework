@@ -18,6 +18,12 @@ package io.github.loadup.components.asyncresult;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Stored asynchronous result.
+ *
+ * @param payload serialized result payload
+ * @param failureCode failure code, or {@code null} on success
+ */
 public record AsyncResultValue(@DiagnosticHidden String payload, String failureCode) {
     public AsyncResultValue {
         if ((payload == null) == (failureCode == null)) {

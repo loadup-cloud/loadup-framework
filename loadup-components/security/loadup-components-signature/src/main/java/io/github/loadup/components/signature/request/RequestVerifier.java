@@ -25,6 +25,7 @@ import java.time.Instant;
 import java.util.Base64;
 import java.util.Objects;
 
+/** Verifies signed service-to-service HTTP requests. */
 public final class RequestVerifier {
     private final KmsTemplate kms;
     private final RequestNonceStore nonces;

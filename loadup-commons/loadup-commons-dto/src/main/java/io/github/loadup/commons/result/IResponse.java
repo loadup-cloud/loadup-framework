@@ -18,6 +18,7 @@ package io.github.loadup.commons.result;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 @Schema(description = "Common response contract")
+/** Sealed response envelope contract. */
 public sealed interface IResponse<T> permits SuccessResponse, FailureResponse, PageResponse {
 
     @Schema(description = "Result metadata")

@@ -19,6 +19,7 @@ import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 
 @EnableTestContainers(ContainerType.MONGODB)
+/** Base test class backed by a shared MongoDB container. */
 public abstract class AbstractMongoDBContainerTest {
 
     protected String getConnectionString() {

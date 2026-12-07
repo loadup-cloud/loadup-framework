@@ -32,6 +32,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 import java.util.function.Consumer;
 
+/** In-memory asynchronous result provider. */
 public final class LocalAsyncResultProvider implements AsyncResultProvider, AutoCloseable {
     private final Cache<AsyncReplyKey, Entry> records;
     private final ConcurrentHashMap<String, Consumer<AsyncReplyKey>> listeners = new ConcurrentHashMap<>();

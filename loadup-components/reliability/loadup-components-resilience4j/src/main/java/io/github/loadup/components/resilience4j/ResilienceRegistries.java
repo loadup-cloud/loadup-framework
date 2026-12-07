@@ -21,6 +21,15 @@ import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
 import io.github.resilience4j.retry.RetryRegistry;
 import io.github.resilience4j.timelimiter.TimeLimiterRegistry;
 
+/**
+ * Resilience4j registries shared by the application.
+ *
+ * @param circuitBreakerRegistry circuit breaker registry
+ * @param retryRegistry retry registry
+ * @param rateLimiterRegistry rate limiter registry
+ * @param bulkheadRegistry bulkhead registry
+ * @param timeLimiterRegistry time limiter registry
+ */
 public record ResilienceRegistries(
         CircuitBreakerRegistry circuitBreakerRegistry,
         RetryRegistry retryRegistry,

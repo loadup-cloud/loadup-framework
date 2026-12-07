@@ -31,7 +31,14 @@ import org.springframework.transaction.TransactionManager;
         afterName = "org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration",
         beforeName = "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration")
 @ConditionalOnSingleCandidate(DataSource.class)
+/** Auto-configures JDBC transaction infrastructure. */
 public class JdbcTransactionAutoConfiguration {
+    /**
+     * Creates the JDBC transaction manager bound to the single candidate data source.
+     *
+     * @param dataSource the data source whose connections participate in transactions
+     * @return the transaction manager used by business writes and reliability records
+     */
     @Bean
     @ConditionalOnMissingBean(TransactionManager.class)
     public JdbcTransactionManager transactionManager(DataSource dataSource) {
@@ -41,6 +48,9 @@ public class JdbcTransactionAutoConfiguration {
     /**
      * Provides the fluent JDBC client for infrastructure queries. Spring Boot normally supplies this
      * bean; the fallback keeps narrow test slices and custom auto-configuration working.
+     *
+     * @param dataSource the data source behind the client
+     * @return a JDBC client bound to {@code dataSource}
      */
     @Bean
     @ConditionalOnMissingBean(JdbcClient.class)

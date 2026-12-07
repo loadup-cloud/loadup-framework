@@ -19,6 +19,7 @@ import java.util.Currency;
 import java.util.Locale;
 import java.util.Objects;
 
+/** ISO 4217 currencies with numeric code and display symbol. */
 public enum CurrencyEnum {
     ADP("ADP", "020", "ADP"),
     AED("AED", "784", "AED"),

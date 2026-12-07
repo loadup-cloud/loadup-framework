@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Raised when an outbound HTTP call fails. */
 public class HttpCallException extends CommonException {
     private final Kind kind;
 
@@ -31,6 +32,7 @@ public class HttpCallException extends CommonException {
         return kind;
     }
 
+    /** Failure kinds for outbound HTTP calls. */
     public enum Kind implements ResultCode {
         CONNECTION,
         TIMEOUT,

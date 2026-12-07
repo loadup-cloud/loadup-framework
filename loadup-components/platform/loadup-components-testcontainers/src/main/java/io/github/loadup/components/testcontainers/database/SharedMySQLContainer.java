@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testcontainers.mysql.MySQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared MySQL container reused across tests. */
 public final class SharedMySQLContainer {
 
     /** Default MySQL version to use */

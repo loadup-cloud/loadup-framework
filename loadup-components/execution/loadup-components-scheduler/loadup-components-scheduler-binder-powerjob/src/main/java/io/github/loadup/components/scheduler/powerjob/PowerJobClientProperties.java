@@ -18,6 +18,7 @@ package io.github.loadup.components.scheduler.powerjob;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("powerjob.client")
+/** Configuration properties for the PowerJob client. */
 public class PowerJobClientProperties {
     private boolean enabled;
     private String serverAddress;

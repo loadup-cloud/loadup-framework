@@ -18,6 +18,7 @@ package io.github.loadup.components.dfs.local;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.dfs.binder.local")
+/** Configuration properties for the local storage binder. */
 public class LocalDfsProperties {
     private String basePath = System.getProperty("java.io.tmpdir") + "/loadup-dfs";
 

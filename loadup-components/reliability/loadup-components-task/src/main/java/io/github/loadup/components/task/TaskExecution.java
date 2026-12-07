@@ -20,6 +20,22 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.Instant;
 import java.time.LocalDateTime;
 
+/**
+ * One task execution record.
+ *
+ * @param id task id
+ * @param taskType task type
+ * @param bizId business id
+ * @param nextExecuteAt next scheduled execution time
+ * @param status execution status
+ * @param attempts attempts already made
+ * @param maxAttempts maximum attempts
+ * @param leaseUntil lease expiry
+ * @param lastError last error message
+ * @param payload task payload
+ * @param occurredAt time the task was created
+ * @param traceId trace identifier of the submitting request
+ */
 public record TaskExecution(
         String id,
         String taskType,

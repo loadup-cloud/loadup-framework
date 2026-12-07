@@ -24,4 +24,5 @@ import java.lang.annotation.Target;
 @Documented
 @Target({ElementType.TYPE, ElementType.METHOD})
 @Retention(RetentionPolicy.RUNTIME)
+/** Marks controller responses that already carry the protocol envelope. */
 public @interface ProtocolResponse {}

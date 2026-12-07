@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared PostgreSQL container reused across tests. */
 public final class SharedPostgreSQLContainer {
 
     /** Default PostgreSQL version to use */

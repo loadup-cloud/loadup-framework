@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Time units used by duration and expiration settings. */
 public enum TimeUnitEnum implements IEnum {
     /** SECOND */
     SECOND("S", "SECOND"),

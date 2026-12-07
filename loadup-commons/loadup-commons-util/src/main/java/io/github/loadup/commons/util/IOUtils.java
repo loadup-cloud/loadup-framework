@@ -22,6 +22,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.Objects;
 
+/** I/O helpers for reading and streaming classpath or file resources. */
 public final class IOUtils {
 
     public static final int DEFAULT_BUFFER_SIZE = 8192;

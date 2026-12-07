@@ -23,6 +23,12 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+/**
+ * Authenticated user principal carrying identity, roles and permissions.
+ *
+ * <p>The user ID is the {@link Principal#getName() principal name} and is the identifier expected
+ * by authentication and audit records; the username is a separate display attribute.
+ */
 public class LoadUpUser implements Serializable, Principal {
 
     @Serial
@@ -43,6 +49,15 @@ public class LoadUpUser implements Serializable, Principal {
     /** Additional attributes */
     private Map<String, Object> attributes;
 
+    /**
+     * Create a fully populated user.
+     *
+     * @param userId unique user ID, also used as the principal name
+     * @param username display username
+     * @param roles roles assigned to the user, with or without the {@code ROLE_} prefix
+     * @param permissions permissions assigned to the user, for example {@code user:read}
+     * @param attributes additional free-form attributes
+     */
     public LoadUpUser(
             String userId,
             String username,

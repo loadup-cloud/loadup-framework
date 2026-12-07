@@ -26,6 +26,7 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+/** Default extension executor. */
 public final class DefaultExtensionExecutor implements ExtensionExecutor {
     private final ExtensionRegistry registry;
 

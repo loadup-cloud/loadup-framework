@@ -22,6 +22,7 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.security.service-auth")
+/** Configuration properties for service authentication. */
 public class ServiceAuthProperties {
     private String tokenUri;
     private String clientSecret;
@@ -78,6 +79,14 @@ public class ServiceAuthProperties {
         registrations = value;
     }
 
+    /**
+     * One service registration.
+     *
+     * @param clientId OAuth client id
+     * @param serviceId service id
+     * @param audience token audience
+     * @param scopes requested scopes
+     */
     public record Registration(String clientId, String serviceId, String audience, List<String> scopes) {
         public Registration {
             if (scopes == null

@@ -26,6 +26,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 @JsonPropertyOrder({"result", "data"})
 @JsonIgnoreProperties({"traceId"})
+/**
+ * Successful response envelope.
+ *
+ * @param result result metadata
+ * @param data business payload
+ * @param <T> payload type
+ */
 public record SuccessResponse<T>(
         @Schema(description = "Result metadata") @JsonProperty("result")
         Result result,

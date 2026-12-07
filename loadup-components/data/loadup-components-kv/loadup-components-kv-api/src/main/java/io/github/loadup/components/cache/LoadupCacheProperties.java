@@ -21,6 +21,7 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.cache")
+/** Configuration properties for caching. */
 public class LoadupCacheProperties {
 
     /** Backend selector, one of {@link CacheBackendType}. */

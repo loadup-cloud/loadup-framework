@@ -18,6 +18,13 @@ package io.github.loadup.components.asyncresult;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.util.UUID;
 
+/**
+ * Key identifying an awaited asynchronous reply.
+ *
+ * @param operation operation name
+ * @param businessId business id
+ * @param correlationId correlation id
+ */
 public record AsyncReplyKey(String operation, String businessId, String correlationId) {
     public AsyncReplyKey {
 

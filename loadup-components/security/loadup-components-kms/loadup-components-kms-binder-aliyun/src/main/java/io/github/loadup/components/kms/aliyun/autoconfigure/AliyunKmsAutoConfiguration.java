@@ -36,6 +36,7 @@ import org.springframework.core.env.Environment;
 @ConditionalOnProperty(prefix = "loadup.kms", name = "enabled", havingValue = "true")
 @ConditionalOnProperty(prefix = "loadup.kms", name = "binder", havingValue = "aliyun")
 @EnableConfigurationProperties(AliyunKmsProperties.class)
+/** Auto-configures the Aliyun KMS binder. */
 public class AliyunKmsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(KmsTemplate.class)

@@ -17,6 +17,7 @@ package io.github.loadup.components.extension.spi;
 
 import io.github.loadup.components.extension.api.IExtensionPoint;
 
+/** Discovers and provides extension implementations. */
 public interface ExtensionProvider {
 
     Class<? extends IExtensionPoint> getExtensionType();

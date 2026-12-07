@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.database.id;
 
+/** Snowflake identifier generator. */
 public final class SnowflakeIdGenerator implements IdGenerator {
     private static final long EPOCH = 1_704_067_200_000L;
     private static final long MAX_WORKER_ID = 31L;

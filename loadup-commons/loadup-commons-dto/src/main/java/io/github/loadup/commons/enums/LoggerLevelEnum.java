@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Logging levels. */
 public enum LoggerLevelEnum implements IEnum {
     /** DEBUG */
     DEBUG("DEBUG", "DEBUG"),

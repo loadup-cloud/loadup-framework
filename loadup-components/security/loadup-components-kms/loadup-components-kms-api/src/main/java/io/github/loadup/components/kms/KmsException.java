@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Raised when a KMS operation fails. */
 public class KmsException extends CommonException {
     private final Code code;
 
@@ -31,6 +32,7 @@ public class KmsException extends CommonException {
         return code;
     }
 
+    /** Failure reasons for KMS operations. */
     public enum Code implements ResultCode {
         AUTHENTICATION,
         ACCESS_DENIED,

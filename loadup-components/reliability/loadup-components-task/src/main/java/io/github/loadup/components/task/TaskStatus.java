@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.task;
 
+/** Lifecycle status of a task execution. */
 public enum TaskStatus {
     PENDING,
     RUNNING,

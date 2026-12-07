@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.function.Function;
 
 @Schema(description = "Application pagination result; use PageResponse for HTTP")
+/** Paged result payload with navigation metadata. */
 public class PageDTO<T> implements DTO {
     @Schema(description = "Entries on the current page")
     private Collection<T> data;

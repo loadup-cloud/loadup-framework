@@ -27,6 +27,7 @@ import org.springframework.validation.annotation.Validated;
 
 @Validated
 @ConfigurationProperties(prefix = "loadup.components.signature")
+/** Configuration properties for the signature component. */
 public class SignatureProperties {
 
     /** Whether the signature component is enabled. */

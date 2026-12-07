@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 
+/** Ambient execution context shared within a request or task. */
 public final class ExecutionContext {
     private static final ExecutionContext EMPTY = new ExecutionContext(Map.of());
     private final Map<ContextKey<?>, Object> values;

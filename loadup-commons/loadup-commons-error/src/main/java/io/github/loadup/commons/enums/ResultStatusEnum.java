@@ -18,6 +18,7 @@ package io.github.loadup.commons.enums;
 import java.util.Arrays;
 import java.util.Objects;
 
+/** Coarse status of a business result. */
 public enum ResultStatusEnum {
     SUCCESS("S"),
     FAIL("F"),

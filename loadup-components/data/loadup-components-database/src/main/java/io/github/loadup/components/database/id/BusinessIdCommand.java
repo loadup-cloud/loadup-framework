@@ -19,6 +19,16 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 import io.github.loadup.components.database.sequence.DatabaseResultCodeEnum;
 
+/**
+ * Business dimension values embedded in a business ID.
+ *
+ * @param dataVersion data version
+ * @param systemVersion system version
+ * @param eventCode event code
+ * @param extensionCode extension code
+ * @param siteId site id
+ * @param shard shard id
+ */
 public record BusinessIdCommand(
         int dataVersion, int systemVersion, String eventCode, String extensionCode, int siteId, int shard) {
     public BusinessIdCommand {

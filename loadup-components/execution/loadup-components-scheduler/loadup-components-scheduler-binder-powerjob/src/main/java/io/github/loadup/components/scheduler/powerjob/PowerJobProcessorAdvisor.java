@@ -30,6 +30,7 @@ import tech.powerjob.worker.core.processor.TaskContext;
 import tech.powerjob.worker.core.processor.sdk.BasicProcessor;
 
 @SuppressWarnings("serial")
+/** Creates scoped proxies for PowerJob processors. */
 public final class PowerJobProcessorAdvisor extends StaticMethodMatcherPointcutAdvisor {
     private final ObservationRegistry observations;
 

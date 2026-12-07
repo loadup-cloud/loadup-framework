@@ -34,6 +34,7 @@ import org.springframework.util.StringUtils;
 @ConditionalOnProperty(prefix = "loadup.kms", name = "enabled", havingValue = "true")
 @ConditionalOnMissingBean(KmsTemplate.class)
 @EnableConfigurationProperties(LocalKmsProperties.class)
+/** Auto-configures the local key store KMS binder. */
 public class LocalKmsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(LocalKmsKeyStore.class)

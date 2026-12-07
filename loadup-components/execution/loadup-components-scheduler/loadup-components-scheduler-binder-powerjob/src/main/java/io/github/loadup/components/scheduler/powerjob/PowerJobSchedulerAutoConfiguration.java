@@ -24,6 +24,7 @@ import tech.powerjob.client.PowerJobClient;
 
 @AutoConfiguration(before = SchedulerAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "loadup.scheduler", name = "binder-type", havingValue = "powerjob")
+/** Auto-configures the PowerJob scheduler binder. */
 public class PowerJobSchedulerAutoConfiguration {
     @Bean(name = PowerJobSchedulerProvider.PROCESSOR_NAME)
     @ConditionalOnMissingBean

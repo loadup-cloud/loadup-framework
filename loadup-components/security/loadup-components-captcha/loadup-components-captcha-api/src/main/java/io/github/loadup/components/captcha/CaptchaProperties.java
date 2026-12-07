@@ -18,6 +18,7 @@ package io.github.loadup.components.captcha;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.captcha")
+/** Configuration properties for captcha providers. */
 public class CaptchaProperties {
 
     /** Binder selector, one of {@code tianai} (default) / {@code nanocaptcha}. */

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.dfs;
 
+/** Raised when a stored object does not exist. */
 public class DfsObjectNotFoundException extends DfsStorageException {
     private static final long serialVersionUID = 1L;
 

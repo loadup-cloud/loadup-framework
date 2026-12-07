@@ -17,6 +17,7 @@ package io.github.loadup.components.database.sequence;
 
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes reported by database components. */
 public enum DatabaseResultCodeEnum implements ResultCode {
     INVALID_INPUT("Invalid sequence or business ID input"),
     EXHAUSTED("Sequence capacity exhausted"),

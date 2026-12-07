@@ -18,6 +18,14 @@ package io.github.loadup.components.signature.request;
 import io.github.loadup.components.kms.KmsKeyRef;
 import io.github.loadup.components.kms.KmsSignatureAlgorithm;
 
+/**
+ * Identity used to sign outgoing requests.
+ *
+ * @param appId application id
+ * @param audience target audience
+ * @param key KMS key reference
+ * @param algorithm signature algorithm
+ */
 public record RequestSigningIdentity(String appId, String audience, KmsKeyRef key, KmsSignatureAlgorithm algorithm) {
     public RequestSigningIdentity {
         RequestSignatureParameters.validateIdentifier(appId);

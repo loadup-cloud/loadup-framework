@@ -19,4 +19,5 @@ import io.github.resilience4j.spring6.retry.configure.RetryConfigurationProperti
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "resilience4j.retry")
+/** LoadUp configuration properties for retries. */
 public class RetryProperties extends RetryConfigurationProperties {}

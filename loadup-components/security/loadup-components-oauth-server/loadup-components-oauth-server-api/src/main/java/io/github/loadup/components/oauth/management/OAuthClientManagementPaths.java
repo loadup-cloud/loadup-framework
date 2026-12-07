@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.oauth.management;
 
+/** Path constants for the OAuth client management API. */
 public final class OAuthClientManagementPaths {
     public static final String BASE = "/api/internal/v1/oauth/clients";
     public static final String ID = "/{registrationId}";

@@ -18,6 +18,7 @@ package io.github.loadup.components.asyncresult;
 import io.github.loadup.commons.result.ResultCode;
 import java.util.concurrent.CompletableFuture;
 
+/** Coordinates dispatch and waiting for asynchronous results. */
 public interface AsyncResultTemplate extends AutoCloseable {
     <T> T execute(AsyncResultOptions options, Class<T> resultType, AsyncDispatch dispatch);
 

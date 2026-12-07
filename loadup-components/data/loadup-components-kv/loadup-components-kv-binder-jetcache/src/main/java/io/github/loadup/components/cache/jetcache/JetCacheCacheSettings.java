@@ -15,4 +15,10 @@
  */
 package io.github.loadup.components.cache.jetcache;
 
+/**
+ * Per-cache JetCache settings.
+ *
+ * @param cacheType JetCache cache type
+ * @param localLimit local cache entry limit
+ */
 public record JetCacheCacheSettings(String cacheType, Integer localLimit) {}

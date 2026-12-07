@@ -26,6 +26,7 @@ import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
 import org.springframework.security.oauth2.server.authorization.token.OAuth2TokenCustomizer;
 
+/** Adds LoadUp service and principal claims to issued tokens. */
 public class LoadUpJwtTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
     private final String audience;
 

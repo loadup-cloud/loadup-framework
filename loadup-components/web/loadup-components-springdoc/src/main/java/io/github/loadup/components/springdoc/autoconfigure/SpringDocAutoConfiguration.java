@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass(OpenAPI.class)
 @ConditionalOnProperty(prefix = "loadup.springdoc", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(SpringDocProperties.class)
+/** Auto-configures OpenAPI documentation. */
 public class SpringDocAutoConfiguration {
 
     /**

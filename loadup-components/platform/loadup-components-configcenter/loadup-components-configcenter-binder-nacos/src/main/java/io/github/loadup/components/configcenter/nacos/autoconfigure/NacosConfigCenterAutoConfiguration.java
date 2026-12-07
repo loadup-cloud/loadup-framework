@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass(NacosFactory.class)
 @ConditionalOnProperty(prefix = "loadup.configcenter", name = "binder-type", havingValue = "nacos")
 @EnableConfigurationProperties(NacosConfigCenterProperties.class)
+/** Auto-configures the Nacos config center binder. */
 public class NacosConfigCenterAutoConfiguration {
 
     @Bean(destroyMethod = "close")

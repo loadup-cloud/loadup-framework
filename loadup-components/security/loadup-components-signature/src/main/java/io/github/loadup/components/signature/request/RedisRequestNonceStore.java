@@ -19,6 +19,7 @@ import java.time.Duration;
 import java.util.Objects;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+/** Redis-backed nonce store that rejects replayed requests. */
 public final class RedisRequestNonceStore implements RequestNonceStore {
     private final StringRedisTemplate redis;
 

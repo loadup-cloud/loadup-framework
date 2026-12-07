@@ -15,13 +15,33 @@
  */
 package io.github.loadup.components.scheduler;
 
+/**
+ * A unit of work that can be woken by the scheduler.
+ *
+ * <p>Implementations are discovered as Spring beans and registered by {@link #name()}. Task
+ * execution is expected to be idempotent because binders deliver at-least-once firings.
+ */
 public interface ScheduledTask {
+    /**
+     * Returns the unique task name used for scheduling and manual triggering.
+     *
+     * @return the task name, matching {@code [A-Za-z][A-Za-z0-9_.-]{0,63}}
+     */
     String name();
 
-    /** Optional fallback schedule. An explicit schedule for this name takes precedence. */
+    /**
+     * Optional fallback schedule. An explicit schedule for this name takes precedence.
+     *
+     * @return the default cron expression, or {@code null} when the task only runs when configured
+     */
     default String defaultCron() {
         return null;
     }
 
+    /**
+     * Executes one run of the task.
+     *
+     * @throws Exception when the task fails; the scheduler records the failure and does not retry
+     */
     void execute() throws Exception;
 }

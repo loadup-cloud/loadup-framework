@@ -34,6 +34,7 @@ import tools.jackson.databind.ObjectMapper;
         })
 @ConditionalOnProperty(prefix = "loadup.http", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(HttpProperties.class)
+/** Auto-configures outbound HTTP clients. */
 public class HttpAutoConfiguration {
     @Bean(destroyMethod = "close")
     @ConditionalOnMissingBean

@@ -32,6 +32,7 @@ import net.logicsquad.nanocaptcha.image.ImageCaptcha;
 import net.logicsquad.nanocaptcha.image.background.GradiatedBackgroundProducer;
 import net.logicsquad.nanocaptcha.image.noise.CurvedLineNoiseProducer;
 
+/** Captcha provider backed by a locally generated nanocaptcha. */
 public class NanocaptchaProvider implements CaptchaProvider {
 
     private static final int MAX_PENDING = 5000;

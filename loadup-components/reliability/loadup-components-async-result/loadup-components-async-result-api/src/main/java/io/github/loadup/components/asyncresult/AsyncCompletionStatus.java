@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.asyncresult;
 
+/** Outcome of an asynchronous dispatch request. */
 public enum AsyncCompletionStatus {
     ACCEPTED,
     DUPLICATE,

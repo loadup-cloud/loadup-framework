@@ -27,6 +27,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.TransactionException;
 import org.springframework.transaction.support.TransactionTemplate;
 
+/** Database-backed key store secret storage. */
 public final class DatabaseKmsSecretStore implements KeyStoreKmsSecretManager.Storage {
     private final JdbcClient jdbc;
     private final TransactionTemplate insertTransaction;

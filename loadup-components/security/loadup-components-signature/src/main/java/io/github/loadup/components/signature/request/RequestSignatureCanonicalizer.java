@@ -20,6 +20,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+/** Builds the canonical byte representation of a signed request. */
 public final class RequestSignatureCanonicalizer {
     public static final String PROTOCOL = "loadup-request-v1";
 

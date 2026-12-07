@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared Kafka container reused across tests. */
 public final class SharedKafkaContainer {
 
     /** Default Kafka version to use */

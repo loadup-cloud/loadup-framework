@@ -30,6 +30,7 @@ import org.springframework.util.StringUtils;
         name = {"enabled", "secrets-enabled"},
         havingValue = "true")
 @ConditionalOnProperty(prefix = "loadup.kms", name = "binder", havingValue = "local", matchIfMissing = true)
+/** Auto-configures local KMS secret management. */
 public class LocalKmsSecretAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(KmsSecretManager.class)

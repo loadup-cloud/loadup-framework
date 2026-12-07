@@ -18,6 +18,7 @@ package io.github.loadup.components.observability;
 import io.github.loadup.commons.context.ContextHolder;
 import org.springframework.core.task.TaskDecorator;
 
+/** Propagates the LoadUp execution context to asynchronous tasks. */
 public final class LoadUpContextTaskDecorator implements TaskDecorator {
     @Override
     public Runnable decorate(Runnable runnable) {

@@ -19,4 +19,5 @@ import io.github.resilience4j.common.bulkhead.configuration.CommonThreadPoolBulk
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "resilience4j.thread-pool-bulkhead")
+/** LoadUp configuration properties for thread pool bulkheads. */
 public class ThreadPoolBulkheadProperties extends CommonThreadPoolBulkheadConfigurationProperties {}

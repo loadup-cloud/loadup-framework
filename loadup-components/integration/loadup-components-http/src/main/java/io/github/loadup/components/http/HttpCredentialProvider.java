@@ -18,6 +18,7 @@ package io.github.loadup.components.http;
 import java.util.Map;
 
 @FunctionalInterface
+/** Provides credentials applied to outgoing HTTP calls. */
 public interface HttpCredentialProvider {
     Map<String, String> headers(String reference);
 }

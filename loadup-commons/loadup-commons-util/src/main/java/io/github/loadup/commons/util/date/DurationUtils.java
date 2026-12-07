@@ -17,6 +17,7 @@ package io.github.loadup.commons.util.date;
 
 import java.time.Duration;
 
+/** Duration parsing and formatting helpers. */
 public class DurationUtils {
     private DurationUtils() {}
 

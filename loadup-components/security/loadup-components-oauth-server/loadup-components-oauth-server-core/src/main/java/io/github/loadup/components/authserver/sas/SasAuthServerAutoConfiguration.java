@@ -54,6 +54,7 @@ import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
         })
 @ConditionalOnProperty(prefix = "loadup.security.auth-server", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(LoadUpAuthServerProperties.class)
+/** Auto-configures the SAS authorization server. */
 public class SasAuthServerAutoConfiguration {
 
     @Bean

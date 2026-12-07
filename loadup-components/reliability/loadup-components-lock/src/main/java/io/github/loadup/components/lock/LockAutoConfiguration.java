@@ -35,6 +35,7 @@ import org.springframework.context.annotation.Configuration;
         })
 @ConditionalOnProperty(prefix = "loadup.lock", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(LockProperties.class)
+/** Auto-configures distributed locking. */
 public class LockAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(LockTemplate.class)
@@ -46,6 +47,7 @@ public class LockAutoConfiguration {
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnMissingBean(RedissonClient.class)
     @ConditionalOnProperty(prefix = "loadup.lock", name = "redisson-config")
+    /** Registers the Redisson client. */
     static class ClientConfiguration {
         @Bean(destroyMethod = "shutdown")
         RedissonClient loadUpLockRedissonClient(LockProperties properties) throws IOException {

@@ -60,6 +60,7 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 @ConditionalOnBean(JdbcOperations.class)
 @ConditionalOnProperty(prefix = "loadup.security.oauth.persistence", name = "enabled", havingValue = "true")
 @Import(OAuthClientManagementConverterImpl.class)
+/** Auto-configures JDBC-backed OAuth2 authorization server storage. */
 public class OAuthJdbcAutoConfiguration {
     @Bean
     @DependsOnDatabaseInitialization

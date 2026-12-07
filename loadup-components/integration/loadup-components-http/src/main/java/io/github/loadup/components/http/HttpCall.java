@@ -19,6 +19,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+/**
+ * One outbound HTTP call.
+ *
+ * @param pathVariables path variables
+ * @param query query parameters
+ * @param headers request headers
+ * @param body request body
+ */
 public record HttpCall(
         Map<String, ?> pathVariables, Map<String, List<String>> query, Map<String, String> headers, Object body) {
     public HttpCall {

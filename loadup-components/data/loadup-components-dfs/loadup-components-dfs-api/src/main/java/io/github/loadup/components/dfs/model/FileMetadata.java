@@ -18,6 +18,18 @@ package io.github.loadup.components.dfs.model;
 import java.time.Instant;
 import java.util.Map;
 
+/**
+ * Metadata of a stored file.
+ *
+ * @param fileId file id
+ * @param filename file name
+ * @param size file size in bytes
+ * @param contentType content type
+ * @param provider storage provider
+ * @param path storage path
+ * @param metadata user metadata
+ * @param uploadedAt upload time
+ */
 public record FileMetadata(
         String fileId,
         String filename,

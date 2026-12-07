@@ -19,4 +19,5 @@ import io.github.resilience4j.spring6.ratelimiter.configure.RateLimiterConfigura
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "resilience4j.ratelimiter")
+/** LoadUp configuration properties for rate limiters. */
 public class RateLimiterProperties extends RateLimiterConfigurationProperties {}

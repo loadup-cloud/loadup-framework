@@ -19,6 +19,13 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.components.signature.request")
+/**
+ * Limits applied during request signature verification.
+ *
+ * @param maxAge maximum accepted request age
+ * @param futureSkew allowed clock skew into the future
+ * @param maxPayloadBytes maximum signed payload size
+ */
 public record RequestSignatureProperties(Duration maxAge, Duration futureSkew, Integer maxPayloadBytes) {
     public RequestSignatureProperties {
         maxAge = maxAge == null ? Duration.ofMinutes(5) : maxAge;

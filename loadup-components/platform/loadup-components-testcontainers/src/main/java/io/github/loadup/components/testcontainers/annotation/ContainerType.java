@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.testcontainers.annotation;
 
+/** Supported container types. */
 public enum ContainerType {
     /** MySQL database container */
     MYSQL,

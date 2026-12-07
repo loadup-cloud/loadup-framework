@@ -26,6 +26,13 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.context.SmartLifecycle;
 
+/**
+ * Application-facing entry point that binds registered tasks to a single {@link SchedulerProvider}.
+ *
+ * <p>Lifecycle is driven by {@link SmartLifecycle}: the provider is started once all schedules are
+ * validated and stopped on context shutdown. Firings for the same task are dropped while a
+ * previous run is still active, so at most one execution per task is in flight per instance.
+ */
 public final class SchedulerTemplate implements SmartLifecycle {
     private final SchedulerProvider provider;
     private final Map<String, ScheduledTask> tasks;
@@ -34,10 +41,27 @@ public final class SchedulerTemplate implements SmartLifecycle {
     private final Map<String, AtomicBoolean> active = new ConcurrentHashMap<>();
     private volatile boolean running;
 
+    /**
+     * Creates a template that only runs schedules supplied by the {@link SchedulerProvider}.
+     *
+     * @param provider scheduler binder to start
+     * @param tasks task beans keyed by {@link ScheduledTask#name()}
+     */
     public SchedulerTemplate(SchedulerProvider provider, List<ScheduledTask> tasks) {
         this(provider, tasks, List.of());
     }
 
+    /**
+     * Creates a template with explicit schedules that take precedence over task defaults.
+     *
+     * @param provider scheduler binder to start
+     * @param tasks task beans keyed by {@link ScheduledTask#name()}
+     * @param schedules configured schedules; defaults from {@link ScheduledTask#defaultCron()} fill
+     *     tasks without an explicit entry
+     * @throws IllegalArgumentException when a schedule names an unknown task or a task is
+     *     configured twice
+     * @throws CommonException when a task name is invalid or duplicated
+     */
     public SchedulerTemplate(SchedulerProvider provider, List<ScheduledTask> tasks, List<TaskSchedule> schedules) {
         this.provider = provider;
         var registry = new LinkedHashMap<String, ScheduledTask>();
@@ -69,10 +93,22 @@ public final class SchedulerTemplate implements SmartLifecycle {
         scheduledNames = Set.copyOf(definitions.keySet());
     }
 
+    /**
+     * Returns the registered task names in registration order.
+     *
+     * @return an unmodifiable view of the registered task names
+     */
     public Set<String> taskNames() {
         return tasks.keySet();
     }
 
+    /**
+     * Runs the named task immediately, skipping the call when a previous run is still active.
+     *
+     * @param name name of the task to run
+     * @throws CommonException when no task is registered under {@code name}
+     * @throws Exception when the task itself fails; the guard is always released afterwards
+     */
     public void trigger(String name) throws Exception {
         var task = tasks.get(name);
         if (task == null) {

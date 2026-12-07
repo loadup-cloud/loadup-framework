@@ -24,6 +24,7 @@ import org.aopalliance.intercept.MethodInvocation;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.util.StringUtils;
 
+/** Binds the business scenario around extension method calls. */
 public class BizScenarioInterceptor implements MethodInterceptor {
 
     @Override

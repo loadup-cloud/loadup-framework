@@ -17,6 +17,20 @@ package io.github.loadup.components.kms;
 
 import java.util.Map;
 
+/**
+ * Metadata describing a KMS key.
+ *
+ * @param name key name
+ * @param type key type
+ * @param latestVersion latest key version
+ * @param minEncryptionVersion minimum version used for encryption
+ * @param minDecryptionVersion minimum version accepted for decryption
+ * @param supportsEncryption whether encryption is supported
+ * @param supportsDecryption whether decryption is supported
+ * @param supportsSigning whether signing is supported
+ * @param publicKeys public key material by version
+ * @param providerVersion provider version metadata
+ */
 public record KmsKeyMetadata(
         String name,
         String type,

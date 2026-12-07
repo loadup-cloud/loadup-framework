@@ -18,6 +18,7 @@ package io.github.loadup.commons.result;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import java.util.Objects;
 
+/** Contract describing a business result code. */
 public interface ResultCode {
     /** Validates the enum-only public error vocabulary at response/exception boundaries. */
     static ResultCode requireFailure(ResultCode value) {

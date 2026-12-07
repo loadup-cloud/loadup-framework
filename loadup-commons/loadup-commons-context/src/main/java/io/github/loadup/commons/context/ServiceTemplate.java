@@ -17,6 +17,7 @@ package io.github.loadup.commons.context;
 
 import java.util.Objects;
 
+/** Template that wraps a service call with lifecycle callbacks. */
 public final class ServiceTemplate {
     private static final Lifecycle NOOP = new Lifecycle() {};
 

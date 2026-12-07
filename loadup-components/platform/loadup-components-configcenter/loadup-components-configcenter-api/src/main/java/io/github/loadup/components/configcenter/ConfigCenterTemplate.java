@@ -18,6 +18,7 @@ package io.github.loadup.components.configcenter;
 import java.util.List;
 import java.util.function.Consumer;
 
+/** Reads configuration from the configured config center. */
 public interface ConfigCenterTemplate {
     String getConfig(String key);
 

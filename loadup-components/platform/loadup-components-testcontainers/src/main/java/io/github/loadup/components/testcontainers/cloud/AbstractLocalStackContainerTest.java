@@ -19,6 +19,7 @@ import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 
 @EnableTestContainers(ContainerType.LOCALSTACK)
+/** Base test class backed by a shared LocalStack container. */
 public abstract class AbstractLocalStackContainerTest {
 
     /**

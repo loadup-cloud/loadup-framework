@@ -15,6 +15,13 @@
  */
 package io.github.loadup.components.kms;
 
+/**
+ * Reference to a specific version of a KMS key.
+ *
+ * @param name key name
+ * @param version key version
+ * @param providerVersion provider version metadata
+ */
 public record KmsKeyRef(String name, int version, KmsProviderVersion providerVersion) {
     public KmsKeyRef(String name) {
         this(name, 0);

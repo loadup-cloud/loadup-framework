@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Client terminal types. */
 public enum TerminalTypeEnum implements IEnum {
     /** APP */
     APP("APP", "APP"),

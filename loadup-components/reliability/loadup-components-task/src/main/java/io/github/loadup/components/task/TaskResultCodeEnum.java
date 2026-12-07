@@ -18,6 +18,7 @@ package io.github.loadup.components.task;
 import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Result codes reported by task operations. */
 public enum TaskResultCodeEnum implements ResultCode {
     INVALID_ARGUMENT("Task argument is invalid"),
     TRANSACTION_REQUIRED("Task registration requires an active transaction"),

@@ -23,6 +23,7 @@ import java.security.NoSuchAlgorithmException;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+/** Digest and hashing helpers. */
 public final class DigestUtils {
 
     private DigestUtils() {}

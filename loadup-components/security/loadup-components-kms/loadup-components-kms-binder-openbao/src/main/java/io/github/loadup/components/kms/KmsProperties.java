@@ -20,6 +20,20 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.kms")
+/**
+ * Configuration properties for the OpenBao KMS binder.
+ *
+ * @param endpoint OpenBao endpoint
+ * @param mount transit engine mount
+ * @param namespace OpenBao namespace
+ * @param tokenEnv environment variable holding the request token
+ * @param managementTokenEnv environment variable holding the management token
+ * @param allowInsecureHttp whether plain HTTP is allowed
+ * @param connectTimeout connection timeout
+ * @param readTimeout read timeout
+ * @param sslBundle TLS bundle name
+ * @param maxInputBytes maximum input size
+ */
 public record KmsProperties(
         URI endpoint,
         String mount,

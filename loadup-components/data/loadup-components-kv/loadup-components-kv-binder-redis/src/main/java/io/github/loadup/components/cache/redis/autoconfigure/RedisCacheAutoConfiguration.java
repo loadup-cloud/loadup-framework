@@ -48,6 +48,7 @@ import tools.jackson.databind.ObjectMapper;
 @ConditionalOnClass({RedisCacheManager.class, RedisConnectionFactory.class})
 @ConditionalOnProperty(prefix = "loadup.cache", name = "type", havingValue = CacheBackendType.REDIS)
 @EnableConfigurationProperties(RedisCacheProperties.class)
+/** Auto-configures the Redis cache binder. */
 public class RedisCacheAutoConfiguration {
 
     private static RedisCacheConfiguration perCacheConfiguration(

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.authserver.jwt;
 
+/** Exposes the LoadUp subject of an authenticated principal. */
 public interface LoadUpSubject {
     String subjectId();
 }

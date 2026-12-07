@@ -17,6 +17,7 @@ package io.github.loadup.commons.log;
 
 import org.slf4j.MDC;
 
+/** MDC keys and helpers for propagating trace context through logs. */
 public final class LogContext {
 
     public static final String TRACE_ID = "traceId";

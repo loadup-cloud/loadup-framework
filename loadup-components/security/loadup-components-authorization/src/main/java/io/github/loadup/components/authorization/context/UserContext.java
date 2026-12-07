@@ -24,12 +24,26 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 
+/**
+ * Static accessors for the authenticated user held in the Spring Security context.
+ *
+ * <p>All state lives in {@link SecurityContextHolder}, so the values are bound to the current
+ * thread (or the context propagated by Spring Security) and no user instance is retained here.
+ */
 public final class UserContext {
 
     private UserContext() {
         // Utility class
     }
 
+    /**
+     * Bind the given user as the current authenticated principal.
+     *
+     * <p>Roles are exposed both as-is and with a {@code ROLE_} prefix when the prefix is missing,
+     * and permissions are used as plain authorities. Passing {@code null} clears the context.
+     *
+     * @param user user to bind, or {@code null} to clear the current authentication
+     */
     public static void set(LoadUpUser user) {
         if (user == null) {
             clear();

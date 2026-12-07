@@ -28,6 +28,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+/** Default global uniqueness template. */
 public class DefaultGlobalUniqueTemplate implements GlobalUniqueTemplate {
 
     private final JdbcTemplate jdbc;

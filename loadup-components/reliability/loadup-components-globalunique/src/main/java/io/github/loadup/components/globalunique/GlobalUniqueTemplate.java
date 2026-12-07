@@ -19,6 +19,7 @@ import io.github.loadup.components.globalunique.model.GlobalUniqueClaim;
 import io.github.loadup.components.globalunique.model.GlobalUniqueRecord;
 import java.util.Optional;
 
+/** Claims globally unique keys for business operations. */
 public interface GlobalUniqueTemplate {
 
     /**

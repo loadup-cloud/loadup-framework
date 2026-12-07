@@ -18,6 +18,13 @@ package io.github.loadup.components.lock;
 import java.time.Duration;
 import java.util.Objects;
 
+/**
+ * Options for acquiring one lock.
+ *
+ * @param waitTimeout acquisition wait timeout
+ * @param leaseMode lease mode
+ * @param leaseTime lease time
+ */
 public record LockOptions(Duration waitTimeout, LeaseMode leaseMode, Duration leaseTime) {
     public LockOptions {
         Objects.requireNonNull(leaseMode, "leaseMode");
@@ -52,6 +59,7 @@ public record LockOptions(Duration waitTimeout, LeaseMode leaseMode, Duration le
         }
     }
 
+    /** Lease handling mode. */
     public enum LeaseMode {
         WATCHDOG,
         FIXED

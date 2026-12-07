@@ -18,6 +18,7 @@ package io.github.loadup.components.configcenter.nacos;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.configcenter.binder.nacos")
+/** Configuration properties for the Nacos config center. */
 public class NacosConfigCenterProperties {
     private String serverAddr = "127.0.0.1:8848";
     private String namespace = "public";

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.kms;
 
+/** Signature algorithms supported by KMS providers. */
 public enum KmsSignatureAlgorithm {
     RSA_SHA256_PKCS1("pkcs1v15"),
     RSA_SHA256_PSS("pss");

@@ -66,6 +66,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Configurable HTTP client supporting per-client policies and metrics. */
 public final class HttpTemplate implements AutoCloseable {
     private final Supplier<RestClient.Builder> builders;
     private final JsonMapper mapper;

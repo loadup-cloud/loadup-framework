@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Raised when a storage operation fails. */
 public class DfsStorageException extends CommonException {
     private static final long serialVersionUID = 1L;
 
@@ -30,6 +31,7 @@ public class DfsStorageException extends CommonException {
         super(code, cause);
     }
 
+    /** Failure reasons for storage operations. */
     public enum Code implements ResultCode {
         OPERATION_FAILED,
         OBJECT_NOT_FOUND,

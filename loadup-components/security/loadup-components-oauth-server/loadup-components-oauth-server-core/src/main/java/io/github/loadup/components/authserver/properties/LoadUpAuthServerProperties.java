@@ -21,6 +21,7 @@ import java.util.List;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.security.auth-server")
+/** Configuration properties for the LoadUp authorization server. */
 public class LoadUpAuthServerProperties {
 
     /** Issuer identifier of this authorization server (e.g. {@code http://localhost:8080}). */
@@ -86,6 +87,7 @@ public class LoadUpAuthServerProperties {
     }
 
     /** An explicit active key and historical keys to publish through JWKS. */
+    /** Signing configuration. */
     public static class Signing {
         private SigningKey activeKey = new SigningKey();
         private List<SigningKey> verificationKeys = new ArrayList<>();
@@ -108,6 +110,7 @@ public class LoadUpAuthServerProperties {
     }
 
     /** A trusted KMS alias with an optional pinned version. */
+    /** One signing key configuration. */
     public static class SigningKey {
         private String name;
         private int version;

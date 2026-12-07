@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** Operating system types. */
 public enum OSTypeEnum implements IEnum {
     /** Android */
     ANDROID("Android", "Android"),

@@ -22,6 +22,13 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
 
+/**
+ * Request to register an OAuth client.
+ *
+ * @param clientId client id
+ * @param authorization client authorization
+ * @param expiresAt client expiry
+ */
 public record OAuthClientCreateRequest(
         @NotBlank @Size(max = 100) String clientId,
         @NotNull @Valid OAuthClientAuthorization authorization,

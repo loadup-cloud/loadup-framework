@@ -28,6 +28,7 @@ import java.util.function.Consumer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+/** Config center provider backed by XXL Conf. */
 public final class XxlConfConfigCenterProvider implements ConfigCenterProvider, AutoCloseable {
     private static final Logger LOGGER = LoggerFactory.getLogger(XxlConfConfigCenterProvider.class);
     private final XxlConfOpenApi api;

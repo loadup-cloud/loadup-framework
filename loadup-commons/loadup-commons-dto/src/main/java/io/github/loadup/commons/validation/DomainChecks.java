@@ -17,6 +17,7 @@ package io.github.loadup.commons.validation;
 
 import io.github.loadup.commons.error.DomainViolation;
 
+/** Reusable domain invariant checks. */
 public final class DomainChecks {
     private DomainChecks() {}
 

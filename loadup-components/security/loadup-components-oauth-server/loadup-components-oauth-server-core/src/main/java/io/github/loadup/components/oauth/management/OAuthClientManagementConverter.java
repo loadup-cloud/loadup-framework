@@ -23,6 +23,7 @@ import org.mapstruct.Mapping;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClient;
 
 @Mapper(config = LoadUpMapStructConfig.class)
+/** Maps OAuth client management models between layers. */
 public interface OAuthClientManagementConverter {
     @Mapping(target = "registrationId", expression = "java(value.registrationId())")
     @Mapping(target = "clientId", expression = "java(value.clientId())")

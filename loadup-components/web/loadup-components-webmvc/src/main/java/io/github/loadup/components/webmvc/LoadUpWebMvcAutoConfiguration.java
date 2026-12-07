@@ -39,6 +39,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @AutoConfiguration(beforeName = "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
+/** Auto-configures LoadUp MVC response handling and request limits. */
 public class LoadUpWebMvcAutoConfiguration {
     @Bean
     public WebMvcConfigurer loadUpProtocolResponseRouting(ApiPathMatcher paths) {

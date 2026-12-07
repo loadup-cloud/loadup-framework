@@ -18,6 +18,7 @@ package io.github.loadup.components.kms;
 import java.util.Base64;
 import java.util.Map;
 
+/** Key manager backed by OpenBao transit. */
 public final class OpenBaoKeyManager implements KmsKeyManager, AutoCloseable {
     private final OpenBaoClient client;
 

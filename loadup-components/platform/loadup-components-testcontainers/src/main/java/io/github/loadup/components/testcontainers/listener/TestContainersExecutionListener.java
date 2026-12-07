@@ -35,6 +35,7 @@ import org.springframework.test.context.TestContext;
 import org.springframework.test.context.support.AbstractTestExecutionListener;
 
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
+/** Starts configured containers before the Spring test context is created. */
 public class TestContainersExecutionListener extends AbstractTestExecutionListener {
 
     /** Thread-local to store container properties before ApplicationContext is created. */

@@ -18,6 +18,7 @@ package io.github.loadup.commons.error;
 import io.github.loadup.commons.result.ResultCode;
 import java.io.Serial;
 
+/** Runtime exception carrying a business result code. */
 public class CommonException extends RuntimeException {
     @Serial
     private static final long serialVersionUID = 2713503013175560520L;

@@ -23,6 +23,7 @@ import java.security.MessageDigest;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+/** Digest and HMAC utility methods. */
 public final class DigestUtils {
 
     private DigestUtils() {}

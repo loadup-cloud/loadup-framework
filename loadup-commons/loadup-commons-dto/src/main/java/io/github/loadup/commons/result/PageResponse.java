@@ -24,6 +24,14 @@ import java.util.Objects;
 
 @Schema(description = "Successful paginated response")
 @JsonPropertyOrder({"result", "data", "pageInfo"})
+/**
+ * Response envelope carrying one page of entries.
+ *
+ * @param result result metadata
+ * @param data entries on the current page
+ * @param pageInfo pagination metadata
+ * @param <T> entry type
+ */
 public record PageResponse<T>(
         @Schema(description = "Result metadata") Result result,
 

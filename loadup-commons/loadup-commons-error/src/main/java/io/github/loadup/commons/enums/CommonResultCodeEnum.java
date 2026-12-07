@@ -18,6 +18,7 @@ package io.github.loadup.commons.enums;
 import io.github.loadup.commons.result.ResultCode;
 import java.util.Arrays;
 
+/** Common result codes shared across services. */
 public enum CommonResultCodeEnum implements ResultCode {
     SUCCESS(ResultStatusEnum.SUCCESS, "Success."),
     UNKNOWN(ResultStatusEnum.UNKNOWN, "Unknown failed."),

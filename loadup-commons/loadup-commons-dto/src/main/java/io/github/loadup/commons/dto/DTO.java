@@ -18,6 +18,7 @@ package io.github.loadup.commons.dto;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.io.Serializable;
 
+/** Marker interface for serializable data transfer objects. */
 public interface DTO extends Serializable {
     default String toJsonString() {
         return ToStringAsJson.reflectionToString(this);

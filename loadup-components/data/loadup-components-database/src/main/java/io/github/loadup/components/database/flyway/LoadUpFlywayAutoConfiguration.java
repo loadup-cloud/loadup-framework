@@ -34,6 +34,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass(Flyway.class)
 @ConditionalOnProperty(prefix = "spring.flyway", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(DatabaseProperties.class)
+/** Auto-configures LoadUp Flyway catalog and schema handling. */
 public class LoadUpFlywayAutoConfiguration {
 
     @Bean

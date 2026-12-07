@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
+/** Transactional contract for registering and claiming tasks. */
 public interface TaskTemplate {
     /**
      * Enqueues work in the caller transaction. Matching queued work returns its existing ID and

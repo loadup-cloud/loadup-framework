@@ -25,6 +25,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalUnit;
 import java.util.Date;
 
+/** Date and time conversion helpers. */
 public class DateUtils {
     private static final ZoneId DEFAULT_ZONE = ZoneId.systemDefault();
 

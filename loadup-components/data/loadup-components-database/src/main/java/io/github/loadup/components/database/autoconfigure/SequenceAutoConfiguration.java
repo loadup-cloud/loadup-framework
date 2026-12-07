@@ -30,6 +30,12 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 
+/**
+ * Auto-configuration for database-backed sequence allocation.
+ *
+ * <p>Active by default when a {@code JdbcTemplate} and a transaction manager are present, and can be
+ * turned off through {@code loadup.database.sequence.enabled}.
+ */
 @AutoConfiguration(
         after = {DatabaseCoreAutoConfiguration.class, JdbcTransactionAutoConfiguration.class},
         afterName = "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration")
@@ -40,13 +46,33 @@ import org.springframework.transaction.PlatformTransactionManager;
         havingValue = "true",
         matchIfMissing = true)
 @EnableConfigurationProperties(SequenceProperties.class)
+/** Auto-configures segment-based database sequences. */
 public class SequenceAutoConfiguration {
+
+    /**
+     * Creates the allocator that reserves sequence ranges through JDBC.
+     *
+     * @param jdbc the template used for range reservation statements
+     * @param manager the transaction manager bounding each reservation
+     * @param clock the clock stamping reserved ranges
+     * @param properties the sequence naming and capacity settings
+     * @return the JDBC-backed range allocator
+     */
     @Bean
     public SequenceRangeAllocator sequenceRangeAllocator(
             JdbcTemplate jdbc, PlatformTransactionManager manager, Clock clock, SequenceProperties properties) {
         return new DatabaseSequenceRangeAllocator(jdbc, manager, clock, properties);
     }
 
+    /**
+     * Creates the segment sequence that serves IDs from in-memory ranges.
+     *
+     * @param allocator the allocator providing new ranges on demand
+     * @param properties the sequence naming and capacity settings
+     * @param clock the clock used for range timestamps
+     * @param registry optional meter registry receiving sequence metrics
+     * @return the sequence, closed with the application context
+     */
     @Bean(destroyMethod = "close")
     public SegmentSequence sequence(
             SequenceRangeAllocator allocator,

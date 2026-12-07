@@ -22,6 +22,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.core.env.Environment;
 
+/** Exposes the application context to framework code. */
 public class ApplicationContextUtils implements ApplicationContextAware {
 
     private static ApplicationContext applicationContext;

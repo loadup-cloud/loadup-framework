@@ -17,6 +17,7 @@ package io.github.loadup.components.extension.core;
 
 import io.github.loadup.components.extension.api.BizScenario;
 
+/** Holds the current business scenario. */
 public final class BizContextHolder {
 
     private static final ThreadLocal<BizScenario> CONTEXT = new InheritableThreadLocal<>();

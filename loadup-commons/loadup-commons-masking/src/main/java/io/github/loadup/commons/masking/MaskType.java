@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.masking;
 
+/** Supported masking strategies. */
 public enum MaskType {
     PHONE,
     EMAIL,

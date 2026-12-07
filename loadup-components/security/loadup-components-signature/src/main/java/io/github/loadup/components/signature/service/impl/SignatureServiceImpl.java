@@ -27,6 +27,7 @@ import java.security.PublicKey;
 import java.security.Signature;
 import java.util.Base64;
 
+/** Default signature service implementation. */
 public class SignatureServiceImpl implements SignatureService {
 
     private final KeyPairService keyPairService;

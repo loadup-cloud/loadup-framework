@@ -36,6 +36,7 @@ import tools.jackson.databind.ObjectMapper;
         })
 @ConditionalOnClass({NamedParameterJdbcTemplate.class, ObjectMapper.class})
 @ConditionalOnProperty(prefix = "loadup.dfs", name = "binder-type", havingValue = "database")
+/** Auto-configures the database storage binder. */
 public class DatabaseDfsAutoConfiguration {
 
     @Bean

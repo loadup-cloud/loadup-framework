@@ -17,6 +17,7 @@ package io.github.loadup.components.signature.service;
 
 import io.github.loadup.components.signature.enums.DigestAlgorithm;
 
+/** Computes message digests and HMACs. */
 public interface DigestService {
 
     /**

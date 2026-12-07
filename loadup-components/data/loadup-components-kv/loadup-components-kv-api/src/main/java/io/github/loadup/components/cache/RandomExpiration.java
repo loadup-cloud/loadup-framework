@@ -18,6 +18,7 @@ package io.github.loadup.components.cache;
 import java.time.Duration;
 import java.util.concurrent.ThreadLocalRandom;
 
+/** Computes random expiration offsets. */
 public final class RandomExpiration {
 
     private RandomExpiration() {}

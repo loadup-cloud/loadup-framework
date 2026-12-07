@@ -20,6 +20,7 @@ import io.github.loadup.components.signature.model.KeyPairInfo;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 
+/** Manages signing key pairs. */
 public interface KeyPairService {
 
     /**

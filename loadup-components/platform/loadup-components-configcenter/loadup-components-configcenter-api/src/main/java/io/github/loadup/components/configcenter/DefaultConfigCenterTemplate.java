@@ -21,6 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 
+/** Default config center template. */
 public class DefaultConfigCenterTemplate implements ConfigCenterTemplate {
     private final ConfigCenterProvider provider;
     private final Map<String, List<Runnable>> listeners = new HashMap<>();

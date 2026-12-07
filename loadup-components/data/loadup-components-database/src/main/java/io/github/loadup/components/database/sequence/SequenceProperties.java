@@ -20,6 +20,7 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.database.sequence")
+/** Configuration properties for segment sequences. */
 public class SequenceProperties {
     private boolean enabled = true;
     private String tablePrefix = "loadup_";

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.captcha;
 
+/** Default captcha template implementation. */
 public class DefaultCaptchaTemplate implements CaptchaTemplate {
 
     private final CaptchaProvider provider;

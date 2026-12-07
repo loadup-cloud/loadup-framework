@@ -24,6 +24,7 @@ import io.github.loadup.components.captcha.CaptchaProvider;
 import io.github.loadup.components.captcha.CaptchaResponse;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Captcha provider backed by Tianai Captcha. */
 public class TianaiCaptchaProvider implements CaptchaProvider {
 
     private final ImageCaptchaApplication application;

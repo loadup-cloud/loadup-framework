@@ -18,6 +18,13 @@ package io.github.loadup.components.database.id;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDate;
 
+/**
+ * Components of a generated business ID.
+ *
+ * @param date business date
+ * @param command business dimension values
+ * @param sequence daily sequence value
+ */
 public record BusinessIdParts(LocalDate date, BusinessIdCommand command, long sequence) {
     @Override
     public String toString() {

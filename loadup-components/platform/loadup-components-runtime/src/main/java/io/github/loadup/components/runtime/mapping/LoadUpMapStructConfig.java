@@ -24,4 +24,5 @@ import org.mapstruct.ReportingPolicy;
         injectionStrategy = InjectionStrategy.CONSTRUCTOR,
         unmappedTargetPolicy = ReportingPolicy.ERROR,
         unmappedSourcePolicy = ReportingPolicy.WARN)
+/** Shared MapStruct mapper configuration. */
 public interface LoadUpMapStructConfig {}

@@ -22,6 +22,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.testcontainers.mongodb.MongoDBContainer;
 import org.testcontainers.utility.DockerImageName;
 
+/** Shared MongoDB container reused across tests. */
 public final class SharedMongoDBContainer {
 
     /** Default MongoDB version to use */

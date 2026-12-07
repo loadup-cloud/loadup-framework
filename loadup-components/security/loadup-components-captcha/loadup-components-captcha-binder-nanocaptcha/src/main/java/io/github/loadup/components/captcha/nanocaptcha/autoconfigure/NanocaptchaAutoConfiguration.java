@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Bean;
 @ConditionalOnClass(ImageCaptcha.class)
 @ConditionalOnProperty(prefix = "loadup.captcha", name = "binder-type", havingValue = "nanocaptcha")
 @EnableConfigurationProperties(NanocaptchaProperties.class)
+/** Auto-configures the nanocaptcha binder. */
 public class NanocaptchaAutoConfiguration {
 
     @Bean

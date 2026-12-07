@@ -22,6 +22,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 
+/** Annotation lookup helpers. */
 public class AnnotationUtils {
 
     public static <T extends Annotation> List<Method> findMethods(Class<?> clazz, Class<T> annotationClass) {

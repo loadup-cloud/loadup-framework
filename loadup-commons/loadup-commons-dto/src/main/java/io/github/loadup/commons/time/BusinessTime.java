@@ -20,6 +20,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Objects;
 
+/** Business clock helpers for current time access. */
 public final class BusinessTime {
     private BusinessTime() {}
 

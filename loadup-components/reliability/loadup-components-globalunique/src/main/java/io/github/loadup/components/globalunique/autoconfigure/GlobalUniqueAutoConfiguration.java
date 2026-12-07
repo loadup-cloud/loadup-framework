@@ -36,6 +36,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @ConditionalOnBean({JdbcTemplate.class, IdGenerator.class})
 @ConditionalOnProperty(prefix = "loadup.global-unique", name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(GlobalUniqueProperties.class)
+/** Auto-configures global uniqueness support. */
 public class GlobalUniqueAutoConfiguration {
 
     @Bean

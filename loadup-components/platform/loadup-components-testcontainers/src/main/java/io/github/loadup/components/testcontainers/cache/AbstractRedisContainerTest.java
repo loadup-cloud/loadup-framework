@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.testcontainers.cache;
 
+/** Base test class backed by a shared Redis container. */
 public abstract class AbstractRedisContainerTest {
 
     /**

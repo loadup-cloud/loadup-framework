@@ -19,11 +19,13 @@ import io.github.loadup.commons.enums.ResultStatusEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 
+/** Raised when a lock cannot be acquired. */
 public final class LockUnavailableException extends CommonException {
     public LockUnavailableException() {
         super(Code.ACQUISITION_TIMEOUT);
     }
 
+    /** Failure reasons for lock acquisition. */
     public enum Code implements ResultCode {
         ACQUISITION_TIMEOUT;
 

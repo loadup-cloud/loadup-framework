@@ -27,6 +27,7 @@ import io.github.loadup.components.kms.KmsSecretManager;
 import io.github.loadup.components.kms.aliyun.config.AliyunKmsProperties;
 import java.util.UUID;
 
+/** Secret manager backed by Aliyun KMS. */
 public final class AliyunKmsSecretManager implements KmsSecretManager {
     private final Client client;
     private final AliyunKmsRequests requests;

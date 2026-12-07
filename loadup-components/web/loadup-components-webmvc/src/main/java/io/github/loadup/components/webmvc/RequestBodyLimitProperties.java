@@ -20,6 +20,12 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.util.unit.DataSize;
 
 @ConfigurationProperties("loadup.webmvc.request-body")
+/**
+ * Request body limit configuration.
+ *
+ * @param pathPrefix request path prefix subject to the limit
+ * @param maxSize maximum request body size
+ */
 public record RequestBodyLimitProperties(
         @DefaultValue("/api/internal/") String pathPrefix, DataSize maxSize) {
     public RequestBodyLimitProperties {

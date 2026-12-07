@@ -18,6 +18,15 @@ package io.github.loadup.components.oauth.management;
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.Instant;
 
+/**
+ * Details of a registered OAuth client.
+ *
+ * @param registrationId registration id
+ * @param clientId client id
+ * @param authorization client authorization
+ * @param enabled whether the client is enabled
+ * @param expiresAt client expiry
+ */
 public record OAuthClientDetails(
         String registrationId,
         String clientId,

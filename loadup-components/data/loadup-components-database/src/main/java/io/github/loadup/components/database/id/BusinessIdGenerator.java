@@ -22,6 +22,7 @@ import io.github.loadup.components.database.sequence.SequenceScope;
 import java.time.Clock;
 import java.time.LocalDate;
 
+/** Generates time-ordered business identifiers. */
 public final class BusinessIdGenerator implements IdGenerator {
     private final BusinessIdCommand defaults;
     private final Sequence sequence;

@@ -27,6 +27,7 @@ import org.springframework.core.Ordered;
 @AutoConfiguration
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnClass(name = "jakarta.servlet.Filter")
+/** Auto-configures observability web integration. */
 public class ObservabilityWebAutoConfiguration {
     @Bean
     public FilterRegistrationBean<TraceResponseHeaderFilter> traceResponseHeaderFilter(Tracer tracer) {

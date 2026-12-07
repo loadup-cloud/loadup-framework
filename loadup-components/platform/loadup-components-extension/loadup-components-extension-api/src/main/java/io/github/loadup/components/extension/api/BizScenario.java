@@ -15,6 +15,13 @@
  */
 package io.github.loadup.components.extension.api;
 
+/**
+ * Business scenario coordinates used for extension lookup.
+ *
+ * @param bizCode business code
+ * @param useCase use case
+ * @param scenario scenario
+ */
 public record BizScenario(String bizCode, String useCase, String scenario) {
 
     public static final String DEFAULT_USE_CASE = "#defaultUseCase#";

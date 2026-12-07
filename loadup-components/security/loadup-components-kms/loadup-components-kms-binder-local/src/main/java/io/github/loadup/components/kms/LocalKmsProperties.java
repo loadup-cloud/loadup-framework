@@ -18,6 +18,7 @@ package io.github.loadup.components.kms;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.kms.local")
+/** Configuration properties for the local KMS binder. */
 public class LocalKmsProperties {
     private String keyStoreLocation;
     private String keyStoreType = "PKCS12";

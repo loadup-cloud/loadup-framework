@@ -17,4 +17,11 @@ package io.github.loadup.components.cache;
 
 import java.time.Duration;
 
+/**
+ * Per-cache settings.
+ *
+ * @param ttl entry time to live
+ * @param randomExpirationRange random expiry spread
+ * @param allowNullValues whether null values are cached
+ */
 public record CacheNameSettings(Duration ttl, Duration randomExpirationRange, Boolean allowNullValues) {}

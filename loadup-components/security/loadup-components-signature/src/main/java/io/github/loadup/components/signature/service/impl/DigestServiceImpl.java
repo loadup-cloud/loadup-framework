@@ -24,6 +24,7 @@ import java.security.MessageDigest;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+/** Default digest service implementation. */
 public class DigestServiceImpl implements DigestService {
 
     @Override

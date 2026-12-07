@@ -19,6 +19,7 @@ import io.github.loadup.components.testcontainers.annotation.ContainerType;
 import io.github.loadup.components.testcontainers.annotation.EnableTestContainers;
 
 @EnableTestContainers(ContainerType.POSTGRESQL)
+/** Base test class backed by a shared PostgreSQL container. */
 public abstract class AbstractPostgreSQLContainerTest {
 
     protected String getJdbcUrl() {

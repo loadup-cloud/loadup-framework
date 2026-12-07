@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.task;
 
+/** Handles one type of task. */
 public interface TaskHandler {
     String taskType();
 

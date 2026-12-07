@@ -49,6 +49,7 @@ import tools.jackson.databind.module.SimpleModule;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
+/** JSON helpers backed by a shared Jackson mapper configured with LoadUp conventions. */
 public class JsonUtil {
 
     public static final String DEFAULT_DATE_FORMAT = "yyyy-MM-dd";

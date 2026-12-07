@@ -20,6 +20,20 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties("loadup.components.async-result")
+/**
+ * Configuration properties for asynchronous result coordination.
+ *
+ * @param enabled whether coordination is enabled
+ * @param binderType result storage binder
+ * @param namespace key namespace
+ * @param waitTimeout default wait timeout
+ * @param maxWaitTimeout maximum wait timeout
+ * @param maxPending maximum number of pending results
+ * @param resultRetention retention of completed results
+ * @param fallbackPollInterval polling interval when notifications are unavailable
+ * @param maxResultBytes maximum retained result size
+ * @param maxRetained maximum number of retained results
+ */
 public record AsyncResultProperties(
         boolean enabled,
         String binderType,

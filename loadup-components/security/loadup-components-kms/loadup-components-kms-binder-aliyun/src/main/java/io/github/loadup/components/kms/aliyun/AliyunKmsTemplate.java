@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+/** KMS template backed by Aliyun KMS. */
 public final class AliyunKmsTemplate implements KmsTemplate {
     private static final int MAX_PLAINTEXT_BYTES = 6 * 1024;
     private static final int MAX_MESSAGE_BYTES = 1024 * 1024;

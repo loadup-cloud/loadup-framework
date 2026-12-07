@@ -18,6 +18,7 @@ package io.github.loadup.components.configcenter;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.configcenter")
+/** Configuration properties for the config center. */
 public class ConfigCenterProperties {
     private String binderType;
 

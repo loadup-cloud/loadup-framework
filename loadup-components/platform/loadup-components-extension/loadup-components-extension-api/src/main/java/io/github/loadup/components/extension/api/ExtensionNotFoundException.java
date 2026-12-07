@@ -18,6 +18,7 @@ package io.github.loadup.components.extension.api;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 
+/** Raised when no extension matches a business scenario. */
 public class ExtensionNotFoundException extends CommonException {
     public ExtensionNotFoundException() {
         super(CommonResultCodeEnum.NOT_FOUND);

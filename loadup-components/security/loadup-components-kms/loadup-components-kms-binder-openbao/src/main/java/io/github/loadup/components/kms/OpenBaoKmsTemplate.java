@@ -19,6 +19,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
+/** KMS template backed by OpenBao transit. */
 public final class OpenBaoKmsTemplate implements KmsTemplate, AutoCloseable {
     private final OpenBaoClient client;
 

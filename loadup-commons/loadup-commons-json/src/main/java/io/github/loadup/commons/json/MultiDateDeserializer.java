@@ -23,6 +23,7 @@ import tools.jackson.core.JsonToken;
 import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.deser.std.StdDeserializer;
 
+/** Deserializes {@link Date} values from epoch milliseconds or supported string formats. */
 public class MultiDateDeserializer extends StdDeserializer<Date> {
     public MultiDateDeserializer() {
         super(Date.class);

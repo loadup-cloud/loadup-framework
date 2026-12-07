@@ -26,10 +26,27 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Conditional;
 
+/**
+ * Auto-configuration that assembles a {@link SchedulerTemplate} from the single available {@link
+ * SchedulerProvider} and the registered {@link ScheduledTask} beans.
+ *
+ * <p>Activated only when a provider bean, {@code loadup.scheduler.binder-type}, or an explicit
+ * schedule is present.
+ */
 @AutoConfiguration
 @EnableConfigurationProperties(SchedulerProperties.class)
 @Conditional(SchedulerAutoConfiguration.SchedulerRequested.class)
 public class SchedulerAutoConfiguration {
+    /**
+     * Creates the scheduler template and fails fast when the number of providers does not match
+     * the requested binder type.
+     *
+     * @param providers scheduler providers discovered in the context
+     * @param tasks scheduled task beans discovered in the context
+     * @param properties scheduler configuration properties
+     * @return the configured template
+     * @throws IllegalStateException when more than one provider is present
+     */
     @Bean
     @ConditionalOnMissingBean
     public SchedulerTemplate schedulerTemplate(

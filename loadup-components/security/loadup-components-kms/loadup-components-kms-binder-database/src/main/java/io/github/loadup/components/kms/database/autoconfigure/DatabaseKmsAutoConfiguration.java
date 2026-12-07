@@ -37,6 +37,7 @@ import org.springframework.core.env.Environment;
 @ConditionalOnProperty(prefix = "loadup.kms", name = "enabled", havingValue = "true")
 @ConditionalOnProperty(prefix = "loadup.kms", name = "binder", havingValue = "database")
 @EnableConfigurationProperties(DatabaseKmsProperties.class)
+/** Auto-configures the database KMS binder. */
 public class DatabaseKmsAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(KmsTemplate.class)

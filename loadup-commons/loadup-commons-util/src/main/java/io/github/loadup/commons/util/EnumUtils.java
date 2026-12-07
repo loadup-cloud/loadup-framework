@@ -15,4 +15,5 @@
  */
 package io.github.loadup.commons.util;
 
+/** Enum lookup helpers. */
 public class EnumUtils {}

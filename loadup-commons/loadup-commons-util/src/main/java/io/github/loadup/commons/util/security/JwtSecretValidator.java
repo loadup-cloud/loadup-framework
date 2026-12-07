@@ -21,6 +21,7 @@ import java.util.Set;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
+/** Validates JWT signing secrets against the configured policy. */
 public final class JwtSecretValidator {
     private static final int MINIMUM_BYTES = 32;
     private static final Set<String> KNOWN_WEAK_VALUES =

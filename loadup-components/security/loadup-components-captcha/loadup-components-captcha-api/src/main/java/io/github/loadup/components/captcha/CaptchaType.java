@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.captcha;
 
+/** Captcha type constants. */
 public final class CaptchaType {
 
     /** Slider (drag) behavior captcha — tianai. */

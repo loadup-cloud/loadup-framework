@@ -17,6 +17,7 @@ package io.github.loadup.components.authorization;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
+/** Configuration properties controlling LoadUp method security. */
 @ConfigurationProperties(prefix = "loadup.security.method-security")
 public class AuthorizationProperties {
 

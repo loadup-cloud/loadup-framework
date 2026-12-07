@@ -32,6 +32,7 @@ import org.springframework.core.Ordered;
         name = "enabled",
         havingValue = "true",
         matchIfMissing = true)
+/** Auto-configures service digest logging. */
 public class ServiceDigestAutoConfiguration {
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)

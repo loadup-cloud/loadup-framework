@@ -22,6 +22,13 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.io.Serializable;
 
 @Schema(description = "Pagination metadata")
+/**
+ * Pagination metadata.
+ *
+ * @param totalCount total record count
+ * @param pageSize page size
+ * @param pageIndex page number starting at 1
+ */
 public record PageInfo(
         @Schema(description = "Total record count") Long totalCount,
         @Schema(description = "Page size") Long pageSize,

@@ -18,6 +18,12 @@ package io.github.loadup.components.kms;
 import java.security.KeyStore;
 import java.util.Objects;
 
+/**
+ * Local key store and its password.
+ *
+ * @param store key store
+ * @param password key store password
+ */
 public record LocalKmsKeyStore(KeyStore store, char[] password) {
     public LocalKmsKeyStore {
         Objects.requireNonNull(store);

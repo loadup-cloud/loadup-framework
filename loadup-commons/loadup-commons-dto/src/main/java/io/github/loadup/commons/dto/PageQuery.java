@@ -24,6 +24,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+/**
+ * Common pagination request parameters.
+ *
+ * @param pageNum page number starting at 1
+ * @param pageSize page size
+ */
 public record PageQuery(
         @Min(1) @JsonProperty("page")
         @Schema(description = "Page number, starting at 1", minimum = "1", defaultValue = "1")

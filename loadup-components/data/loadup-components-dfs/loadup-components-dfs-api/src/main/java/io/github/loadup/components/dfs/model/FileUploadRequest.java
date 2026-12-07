@@ -19,6 +19,16 @@ import java.io.InputStream;
 import java.util.Map;
 import java.util.Objects;
 
+/**
+ * Request to upload a file.
+ *
+ * @param filename file name
+ * @param content content stream
+ * @param contentLength content length
+ * @param contentType content type
+ * @param path storage path
+ * @param metadata user metadata
+ */
 public record FileUploadRequest(
         String filename,
         InputStream content,

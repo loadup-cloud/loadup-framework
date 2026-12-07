@@ -31,6 +31,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import org.slf4j.MDC;
 
+/** Dispatches due tasks to their registered handlers. */
 public final class TaskDispatcher {
     private static final int MAX_CONCURRENT_TASKS = 4;
 

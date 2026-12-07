@@ -19,4 +19,5 @@ import io.github.resilience4j.spring6.timelimiter.configure.TimeLimiterConfigura
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "resilience4j.timelimiter")
+/** LoadUp configuration properties for time limiters. */
 public class TimeLimiterProperties extends TimeLimiterConfigurationProperties {}

@@ -17,17 +17,34 @@ package io.github.loadup.components.scheduler;
 
 import java.util.List;
 
+/**
+ * SPI implemented by scheduler binders to hand schedules to a concrete engine.
+ *
+ * <p>Implementations are selected by {@code loadup.scheduler.binder-type} and receive a
+ * {@link TaskTrigger} callback instead of invoking tasks directly.
+ */
 public interface SchedulerProvider {
     /**
      * Apply the validated schedules and route firings back to the application. Implementations must
      * release local resources if startup fails.
+     *
+     * @param schedules validated schedule definitions to register with the engine
+     * @param trigger callback invoked with a task name when the engine fires it
      */
     void start(List<TaskSchedule> schedules, TaskTrigger trigger);
 
+    /** Stops the engine and releases resources registered by {@link #start}. */
     void stop();
 
+    /** Callback through which a binder reports that a scheduled task should run. */
     @FunctionalInterface
     interface TaskTrigger {
+        /**
+         * Requests one execution of the named task.
+         *
+         * @param name name of the task to run
+         * @throws Exception when the task fails; the binder decides how to report the outcome
+         */
         void trigger(String name) throws Exception;
     }
 }

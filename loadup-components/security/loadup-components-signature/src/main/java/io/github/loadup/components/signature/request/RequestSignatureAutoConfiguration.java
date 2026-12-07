@@ -35,6 +35,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
         matchIfMissing = true)
 @ConditionalOnProperty(prefix = "loadup.components.signature.request", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(RequestSignatureProperties.class)
+/** Auto-configures request signing, verification and nonce storage. */
 public class RequestSignatureAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean

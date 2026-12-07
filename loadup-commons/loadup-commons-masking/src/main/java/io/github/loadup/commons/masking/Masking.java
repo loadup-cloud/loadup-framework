@@ -17,6 +17,7 @@ package io.github.loadup.commons.masking;
 
 import java.util.Objects;
 
+/** Utility methods for masking sensitive values. */
 public final class Masking {
     private static final String HIDDEN = "******";
 

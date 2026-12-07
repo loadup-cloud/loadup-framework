@@ -18,6 +18,12 @@ package io.github.loadup.components.database.sequence;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.ToStringAsJson;
 
+/**
+ * Inclusive range of allocated sequence values.
+ *
+ * @param first first allocated value
+ * @param last last allocated value
+ */
 public record SequenceRange(long first, long last) {
     public SequenceRange {
         if (first < 1 || last < first || last == Long.MAX_VALUE) {

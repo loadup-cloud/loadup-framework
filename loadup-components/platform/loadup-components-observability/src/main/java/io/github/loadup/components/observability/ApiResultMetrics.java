@@ -18,6 +18,7 @@ package io.github.loadup.components.observability;
 import io.micrometer.core.instrument.Counter;
 import io.micrometer.core.instrument.MeterRegistry;
 
+/** Records metrics for API results. */
 public final class ApiResultMetrics {
     private final Counter successes;
     private final Counter failures;

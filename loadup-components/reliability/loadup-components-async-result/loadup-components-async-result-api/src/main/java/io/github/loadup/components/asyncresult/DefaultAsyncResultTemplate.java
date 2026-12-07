@@ -42,6 +42,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import tools.jackson.databind.ObjectMapper;
 
+/** Default asynchronous result coordinator. */
 public final class DefaultAsyncResultTemplate implements AsyncResultTemplate {
     private final AsyncResultProvider provider;
     private final AsyncResultProperties properties;

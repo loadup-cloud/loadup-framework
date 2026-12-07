@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 @AutoConfiguration(before = DfsAutoConfiguration.class)
 @ConditionalOnProperty(prefix = "loadup.dfs", name = "binder-type", havingValue = "local", matchIfMissing = true)
 @EnableConfigurationProperties(LocalDfsProperties.class)
+/** Auto-configures the local storage binder. */
 public class LocalDfsAutoConfiguration {
 
     @Bean

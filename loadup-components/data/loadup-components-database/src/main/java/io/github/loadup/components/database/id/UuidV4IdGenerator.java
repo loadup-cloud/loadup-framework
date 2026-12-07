@@ -17,6 +17,7 @@ package io.github.loadup.components.database.id;
 
 import java.util.UUID;
 
+/** Random UUID v4 identifier generator. */
 public final class UuidV4IdGenerator implements IdGenerator {
     private final boolean withHyphens;
 

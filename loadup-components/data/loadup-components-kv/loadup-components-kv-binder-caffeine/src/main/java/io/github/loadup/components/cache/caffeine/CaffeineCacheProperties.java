@@ -18,6 +18,7 @@ package io.github.loadup.components.cache.caffeine;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.cache.binder.caffeine")
+/** Configuration properties for the Caffeine cache binder. */
 public class CaffeineCacheProperties {
 
     /** Maximum number of entries per cache before eviction. */

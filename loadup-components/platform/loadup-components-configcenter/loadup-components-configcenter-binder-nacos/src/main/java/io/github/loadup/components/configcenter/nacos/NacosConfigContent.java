@@ -24,6 +24,7 @@ import java.util.Properties;
 import org.yaml.snakeyaml.Yaml;
 import tools.jackson.databind.json.JsonMapper;
 
+/** Normalizes Nacos configuration content. */
 public final class NacosConfigContent {
 
     private static final String YAML = "yaml";

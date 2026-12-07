@@ -15,6 +15,14 @@
  */
 package io.github.loadup.components.globalunique.model;
 
+/**
+ * Request to claim a globally unique key.
+ *
+ * @param bizType business type
+ * @param uniqueKey unique key
+ * @param bizId business id
+ * @param requestData request data
+ */
 public record GlobalUniqueClaim(String bizType, String uniqueKey, String bizId, String requestData) {
     private static final int BIZ_TYPE_MAX_LENGTH = 64;
     private static final int UNIQUE_KEY_MAX_LENGTH = 255;

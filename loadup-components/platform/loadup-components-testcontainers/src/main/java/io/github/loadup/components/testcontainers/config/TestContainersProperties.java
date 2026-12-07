@@ -19,6 +19,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "loadup.testcontainers")
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
+/** Configuration properties describing the containers to start. */
 public class TestContainersProperties {
 
     /** Global switch to enable/disable all TestContainers (default: true) */
@@ -125,6 +126,7 @@ public class TestContainersProperties {
      * @author LoadUp Framework
      * @since 1.0.0
      */
+    /** Configuration of one container. */
     public static class ContainerConfig {
         /** Enable this specific container (default: false, must be explicitly enabled) */
         private boolean enabled = false;

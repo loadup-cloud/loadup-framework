@@ -21,6 +21,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 @AutoConfiguration
 @EnableConfigurationProperties(TestContainersProperties.class)
 @SuppressWarnings("PMD.TestClassWithoutTestCases")
+/** Auto-configures shared test containers. */
 public class TestContainersAutoConfiguration {
 
     // This is intentionally empty.

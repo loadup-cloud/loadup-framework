@@ -19,6 +19,11 @@ import io.github.loadup.commons.json.ToStringAsJson;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
 
+/**
+ * Request to change a client expiry.
+ *
+ * @param expiresAt new expiry
+ */
 public record OAuthClientExpiryRequest(@NotNull Instant expiresAt) {
     @Override
     public String toString() {

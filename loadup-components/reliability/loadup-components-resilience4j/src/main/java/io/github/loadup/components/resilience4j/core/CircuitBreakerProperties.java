@@ -19,4 +19,5 @@ import io.github.resilience4j.spring6.circuitbreaker.configure.CircuitBreakerCon
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "resilience4j.circuitbreaker")
+/** LoadUp configuration properties for circuit breakers. */
 public class CircuitBreakerProperties extends CircuitBreakerConfigurationProperties {}

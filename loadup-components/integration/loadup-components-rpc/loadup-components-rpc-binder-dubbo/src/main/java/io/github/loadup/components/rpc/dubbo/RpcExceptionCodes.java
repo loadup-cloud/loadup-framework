@@ -20,6 +20,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.apache.dubbo.rpc.RpcException;
 
+/** Maps RPC exceptions to framework result codes. */
 public final class RpcExceptionCodes {
     private static final String MARKER = "loadup-result-code=";
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");

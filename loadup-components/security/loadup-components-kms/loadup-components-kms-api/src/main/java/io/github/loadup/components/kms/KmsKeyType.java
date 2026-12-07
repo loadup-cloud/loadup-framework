@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.kms;
 
+/** Key types supported by KMS providers. */
 public enum KmsKeyType {
     RSA_2048("rsa-2048"),
     RSA_3072("rsa-3072"),

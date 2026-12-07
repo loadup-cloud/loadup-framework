@@ -15,6 +15,21 @@
  */
 package io.github.loadup.components.captcha;
 
+/**
+ * Captcha challenge presented to the client.
+ *
+ * @param captchaId captcha id
+ * @param type captcha type
+ * @param backgroundImage background image payload
+ * @param templateImage template image payload
+ * @param backgroundImageTag background image tag
+ * @param templateImageTag template image tag
+ * @param backgroundImageWidth background image width
+ * @param backgroundImageHeight background image height
+ * @param templateImageWidth template image width
+ * @param templateImageHeight template image height
+ * @param data provider-specific challenge data
+ */
 public record CaptchaResponse(
         String captchaId,
         String type,

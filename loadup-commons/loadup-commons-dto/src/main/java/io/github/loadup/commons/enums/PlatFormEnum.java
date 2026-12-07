@@ -15,6 +15,7 @@
  */
 package io.github.loadup.commons.enums;
 
+/** CPU platform types. */
 public enum PlatFormEnum implements IEnum {
     /** X86 */
     X86("X86", "X86"),

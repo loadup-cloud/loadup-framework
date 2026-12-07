@@ -18,7 +18,16 @@ package io.github.loadup.components.scheduler;
 import java.util.Locale;
 import org.springframework.scheduling.support.CronExpression;
 
-/** A task name and a portable, six-field cron expression. */
+/**
+ * A task name and a portable, six-field cron expression.
+ *
+ * <p>Accepts Quartz-style six-field expressions that use named weekdays and constrain at most one
+ * of the day-of-month and day-of-week fields. The compact constructor normalizes the day fields
+ * and rejects anything the shared {@link CronExpression} parser cannot read.
+ *
+ * @param name task name matching {@code [A-Za-z][A-Za-z0-9_.-]{0,63}}
+ * @param cron normalized six-field cron expression derived from the supplied value
+ */
 public record TaskSchedule(String name, String cron) {
     public TaskSchedule {
         if (!isValidName(name)) {
