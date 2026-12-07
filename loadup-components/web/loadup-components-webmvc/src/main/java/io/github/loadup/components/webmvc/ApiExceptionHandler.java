@@ -27,6 +27,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @RestControllerAdvice
 public final class ApiExceptionHandler {
@@ -39,6 +40,13 @@ public final class ApiExceptionHandler {
     @ExceptionHandler(RequestBodyLimitException.class)
     public ResponseEntity<FailureResponse<Void>> oversizedBody() {
         return ResponseEntity.status(413).body(FailureResponse.of(CommonResultCodeEnum.PARAM_ILLEGAL));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<FailureResponse<Void>> oversizedMultipart(
+            MaxUploadSizeExceededException failure, HttpServletRequest request) throws Exception {
+        requireApi(request, failure);
+        return oversizedBody();
     }
 
     @ExceptionHandler(CommonException.class)
