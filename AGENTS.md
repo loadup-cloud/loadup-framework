@@ -392,8 +392,9 @@ multipart，下载可以返回流式二进制。`loadup-components-webmvc` 对 A
   Mermaid 流程图、时序图或状态图。
 - 改动接口、配置、依赖、启动方式或关键行为时，对照源码与配置更新受影响的文档和导航。交付前检查示例、相对链接及 Mermaid
   语法，按实际执行情况记录验证结果。
-- 面向读者的 Hugo 文档站独立构建，模块源文档是正文入口。使用 `doc-sync-agent.py --module <reactor-path> --apply`
-  定向同步受影响的页面并用 `--check` 核对。站点首页与导航按 [文档站维护说明](../docs/README.md) 管理。
+- 面向读者的 Hugo 文档站独立构建，模块源文档是正文入口。使用 `doc-sync-agent.py --check` 核对全站，使用
+  `--module <reactor-path>` 或 `--repo <repo>` 定向同步受影响的页面并 `--apply`。站点首页与导航按
+  [文档站维护说明](../docs/README.md) 管理。
 
 ## 日志、观测与任务收尾
 
