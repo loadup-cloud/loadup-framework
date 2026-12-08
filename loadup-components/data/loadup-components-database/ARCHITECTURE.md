@@ -48,7 +48,7 @@ Spring Boot 创建 Flyway、解析 `{vendor}` 并应用 `spring.flyway.*`。Load
 
 `BusinessIdGenerator` 在 Sequence 可用时提供默认应用 ID。Sequence 通过 Spring JDBC 以独立的 `REQUIRES_NEW` 事务预留区间，按 schema 内唯一 `scope_key` 更新分配上界，业务回滚后号码仍然有效。号段表自身的代理主键使用独立的 `RandomIdGenerator`，以便初始化业务 ID 的序列。
 
-分配器启动时从数据源识别方言。PostgreSQL 用 `ON CONFLICT (scope_key) DO NOTHING`，MySQL 用 InnoDB 的 `ON DUPLICATE KEY UPDATE` 锁定已存在的记录并保留原值。两种数据库随后都按作用域执行 `SELECT … FOR UPDATE`、校验原始上限并推进已分配上界。两种方言的模板都放在 `db/sequence/<方言>/schema.sql`，并在建表语句中声明作用域唯一约束。MySQL 的作用域键使用区分大小写的 ASCII 排序规则。
+分配器启动时从数据源识别方言。PostgreSQL 用 `ON CONFLICT (scope_key) DO NOTHING`，MySQL 用 InnoDB 的 `ON DUPLICATE KEY UPDATE` 锁定已存在的记录并保留原值。两种数据库随后都按作用域执行 `SELECT … FOR UPDATE`、校验原始上限并推进已分配上界。版本化迁移位于 `db/migration/framework/<方言>/sequence`，使用 `${sequenceTablePrefix}` 声明表名、索引和约束；`db/sequence/<方言>/schema.sql` 保留为编程建表模板，并与迁移保持一致。MySQL 的作用域键使用区分大小写的 ASCII 排序规则。
 
 分配器从 `SequenceProperties` 取得经过校验的表名，所有写入和行锁查询共用该表名。
 `SequenceSchema` 从迁移连接识别方言，使用相同配置生成表、索引和约束名。模板使用默认表名，部署应用管理各自的 Flyway 版本。

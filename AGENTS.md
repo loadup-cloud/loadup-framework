@@ -238,7 +238,8 @@ deleted    BOOLEAN NOT NULL DEFAULT FALSE
 - 迁移脚本保持 schema 无关，不写死 schema 名；Flyway 使用与连接池同源的唯一 `loadup.database.schema`。后台 worker（Task、
   Task 等）直接使用本应用固定 schema，不跨 schema 扫描。
 - 非关系型资源（Redis 锁/异步结果 key、DFS 对象路径）使用部署固定命名空间；部署之间不共享这些键空间。
-- Flyway 迁移放在 `db/migration/<归属>/<方言>/<模块或应用>`，方言使用 `postgresql`、`mysql` 或 `common`。宿主显式配置扫描路径并纳入组件建表模板。
+- Flyway 迁移放在 `db/migration/<归属>/<方言>/<模块或组件>`，方言使用 `postgresql`、`mysql` 或 `common`。宿主显式配置扫描路径，不再复制组件建表模板。
+- 支持自定义表前缀的组件在版本化迁移中使用 Flyway placeholder（如 `${taskTablePrefix}`、`${sequenceTablePrefix}`），宿主通过 `spring.flyway.placeholders` 绑定组件配置项，默认 `loadup_`。同时保留 `db/task/**/schema.sql` 等编程建表模板，并用测试保证模板与迁移一致；调整前缀后通过新的版本化迁移重命名已有表和索引。
 - Flyway 版本统一使用 14 位时间戳，文件命名为 `V<yyyyMMddHHmmss>__desc.sql`，例如
   `V20261020153000__create_user_table.sql`。
 
