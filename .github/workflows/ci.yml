@@ -51,6 +51,12 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
+        with:
+          cache-read-only: 'false'
+          cache-dependency-path: |
+            **/pom.xml
+            .github/actions/setup-build/action.yml
+            .github/workflows/ci.yml
       - name: Check formatting, licenses, dependency rules without compilation
         run: |
           spotless_version=$(python3 -c 'import xml.etree.ElementTree as E; p=E.parse("pom.xml").find("{*}properties"); print(p.findtext("{*}spotless-plugin.version"))')
@@ -69,6 +75,8 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-build
+        with:
+          cache-read-only: 'false'
       - name: Configure Testcontainers
         run: |
           cp .github/testcontainers.properties "$HOME/.testcontainers.properties"
