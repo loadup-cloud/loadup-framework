@@ -85,6 +85,38 @@ class TaskWorkerTest {
     }
 
     @Test
+    void guardedHandlerLocksTheExactDispatchClaim() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    ((Runnable) call.getArgument(0)).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var claim = claim("trace");
+        when(repository.claim(List.of("payment.completed"))).thenReturn(Optional.of(claim));
+        when(repository.complete(claim)).thenReturn(true);
+        var handler = new GuardedTaskHandler() {
+            public String taskType() {
+                return "payment.completed";
+            }
+
+            public void handle(TaskExecution event, TaskLeaseGuard guard) {
+                assertThat(event).isSameAs(claim.event());
+                guard.lock();
+            }
+        };
+        var metrics = new SimpleMeterRegistry();
+        try {
+            new TaskDispatcher(repository, properties(), List.of(handler), metrics).execute();
+        } finally {
+            metrics.close();
+        }
+        verify(repository).requireOwner(claim);
+        verify(repository).complete(claim);
+    }
+
+    @Test
     void successfulDispatchRestoresTraceContextAndLeavesCallerState() {
         JdbcTaskRepository repository = mock(JdbcTaskRepository.class);
         doAnswer(call -> {

@@ -192,6 +192,19 @@ public class JdbcTaskRepository implements TaskTemplate {
                         == 1));
     }
 
+    void requireOwner(Claim claim) {
+        requireTransaction(dataSource);
+        if (!lockOwner(claim)
+                || jdbc.queryForList(
+                                sql.get(Query.VALID_OWNER),
+                                String.class,
+                                claim.event().id(),
+                                claim.token())
+                        .isEmpty()) {
+            throw new IllegalStateException("Task lease lost");
+        }
+    }
+
     private boolean lockOwner(Claim claim) {
         // MySQL's current timestamp is fixed at statement start. Check the lease after acquiring the
         // lock.

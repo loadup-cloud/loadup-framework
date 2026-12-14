@@ -135,7 +135,11 @@ public final class TaskDispatcher {
             observation.start();
             try (Observation.Scope unusedScope = observation.openScope()) {
                 try {
-                    handler.handle(claim.event());
+                    if (handler instanceof GuardedTaskHandler guarded) {
+                        guarded.handle(claim.event(), () -> repository.requireOwner(claim));
+                    } else {
+                        handler.handle(claim.event());
+                    }
                 } catch (Exception exception) {
                     throw new HandlerFailure(exception);
                 }
