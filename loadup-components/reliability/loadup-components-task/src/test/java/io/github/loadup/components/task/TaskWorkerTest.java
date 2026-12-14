@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -114,6 +115,41 @@ class TaskWorkerTest {
         }
         verify(repository).requireOwner(claim);
         verify(repository).complete(claim);
+    }
+
+    @Test
+    void guardLockFailureFailsTheClaimWithOriginalExceptionInsteadOfCompleting() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    ((Runnable) call.getArgument(0)).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var claim = claim("trace");
+        when(repository.claim(List.of("payment.completed"))).thenReturn(Optional.of(claim));
+        var failure = new IllegalStateException("Task lease lost");
+        doThrow(failure).when(repository).requireOwner(claim);
+        when(repository.fail(claim, failure)).thenReturn(true);
+        var handler = new GuardedTaskHandler() {
+            public String taskType() {
+                return "payment.completed";
+            }
+
+            public void handle(TaskExecution event, TaskLeaseGuard guard) {
+                assertThat(event).isSameAs(claim.event());
+                guard.lock();
+            }
+        };
+        var metrics = new SimpleMeterRegistry();
+        try {
+            new TaskDispatcher(repository, properties(), List.of(handler), metrics).execute();
+        } finally {
+            metrics.close();
+        }
+        verify(repository).requireOwner(claim);
+        verify(repository, never()).complete(any());
+        verify(repository).fail(claim, failure);
     }
 
     @Test

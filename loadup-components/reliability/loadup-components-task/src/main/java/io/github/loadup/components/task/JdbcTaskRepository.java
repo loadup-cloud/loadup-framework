@@ -192,7 +192,14 @@ public class JdbcTaskRepository implements TaskTemplate {
                         == 1));
     }
 
-    void requireOwner(Claim claim) {
+    /**
+     * Verifies that the claim still holds a live token and lease in the caller's writable transaction on the same
+     * {@link DataSource}. Intended only for manual claim callers; regular business handlers should use
+     * {@link GuardedTaskHandler}.
+     *
+     * @throws IllegalStateException if no writable transaction is active or the token or lease is no longer valid
+     */
+    public void requireOwner(Claim claim) {
         requireTransaction(dataSource);
         if (!lockOwner(claim)
                 || jdbc.queryForList(
