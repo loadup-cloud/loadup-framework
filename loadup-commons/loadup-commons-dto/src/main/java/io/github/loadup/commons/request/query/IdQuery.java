@@ -21,12 +21,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 import java.util.Objects;
 
-@Schema(description = "Identifier lookup query")
 /**
  * Query by a single identifier.
  *
  * @param id resource identifier
  */
+@Schema(description = "Identifier lookup query")
 public record IdQuery(
         @Schema(description = "Resource identifier") @NotBlank String id) implements DTO {
 

@@ -17,8 +17,8 @@ package io.github.loadup.components.asyncresult;
 
 import java.util.concurrent.CompletionStage;
 
-@FunctionalInterface
 /** Dispatches a message whose reply is awaited asynchronously. */
+@FunctionalInterface
 public interface AsyncDispatch {
     CompletionStage<Void> send(AsyncReplyKey key) throws Exception;
 }

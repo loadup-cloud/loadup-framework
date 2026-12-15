@@ -15,8 +15,8 @@
  */
 package io.github.loadup.components.database.id;
 
-@FunctionalInterface
 /** Generates unique identifiers. */
+@FunctionalInterface
 public interface IdGenerator {
     /**
      * Generates a new identifier.

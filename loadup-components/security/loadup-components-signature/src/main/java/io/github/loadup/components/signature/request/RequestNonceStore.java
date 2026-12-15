@@ -17,8 +17,8 @@ package io.github.loadup.components.signature.request;
 
 import java.time.Duration;
 
-@FunctionalInterface
 /** Store that tracks request nonces to prevent replay. */
+@FunctionalInterface
 public interface RequestNonceStore {
     boolean claim(String replayKey, Duration ttl);
 }

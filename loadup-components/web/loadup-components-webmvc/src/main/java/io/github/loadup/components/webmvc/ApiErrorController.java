@@ -29,8 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.ServletWebRequest;
 
-@RestController
 /** Renders container-level errors as standard failure responses. */
+@RestController
 public class ApiErrorController implements ErrorController {
 
     private final ApiPathMatcher pathMatcher;

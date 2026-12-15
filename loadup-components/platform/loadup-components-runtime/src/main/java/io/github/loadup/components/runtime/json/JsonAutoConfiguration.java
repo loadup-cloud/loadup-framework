@@ -21,8 +21,8 @@ import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomize
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 
-@AutoConfiguration
 /** Auto-configures the shared JSON mapper. */
+@AutoConfiguration
 public class JsonAutoConfiguration {
     @Bean
     @Order(1)

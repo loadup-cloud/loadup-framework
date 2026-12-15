@@ -28,8 +28,8 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Bean;
 
-@AutoConfiguration
 /** Auto-configures extension discovery and execution. */
+@AutoConfiguration
 public class ExtensionAutoConfiguration {
 
     @Bean

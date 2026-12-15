@@ -19,8 +19,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
-@AutoConfiguration
 /** Auto-configures runtime context access. */
+@AutoConfiguration
 public class RuntimeContextAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(ApplicationContextUtils.class)

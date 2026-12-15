@@ -29,8 +29,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-@RestControllerAdvice
 /** Maps exceptions to standard failure responses. */
+@RestControllerAdvice
 public final class ApiExceptionHandler {
     private final ApiPathMatcher paths;
 

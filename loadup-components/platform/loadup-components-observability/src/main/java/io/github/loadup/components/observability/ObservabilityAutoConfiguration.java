@@ -20,8 +20,8 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 
-@AutoConfiguration
 /** Auto-configures observability support. */
+@AutoConfiguration
 public class ObservabilityAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(LoadUpContextTaskDecorator.class)
