@@ -29,6 +29,7 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.scheduler.SchedulerAutoConfiguration;
 import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.github.loadup.components.scheduler.TaskSchedule;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.sql.Connection;
@@ -371,9 +372,13 @@ class TaskConfigurationTest {
         when(repository.pendingCount()).thenReturn(3L);
         when(repository.failedCount()).thenReturn(2L);
         when(repository.oldestPendingSeconds()).thenReturn(12L);
+        when(repository.pendingCount("order.expire")).thenReturn(4L);
+        when(repository.failedCount("order.expire")).thenReturn(1L);
+        when(repository.oldestPendingSeconds("order.expire")).thenReturn(30L);
         SimpleMeterRegistry metrics = new SimpleMeterRegistry();
         ObservationRegistry observations = ObservationRegistry.create();
         runner.withBean(DataSource.class, () -> source)
+                .withBean(TaskHandler.class, TaskConfigurationTest::handler)
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
                 .withBean(JdbcTaskRepository.class, () -> repository)
                 .withBean(SimpleMeterRegistry.class, () -> metrics)
@@ -387,6 +392,22 @@ class TaskConfigurationTest {
                             .isEqualTo(2);
                     assertThat(metrics.get("loadup.task.oldest.age").gauge().value())
                             .isEqualTo(12);
+                    Tags alpha = Tags.of("task_type", "order.expire");
+                    assertThat(metrics.get("loadup.task.type.pending")
+                                    .tags(alpha)
+                                    .gauge()
+                                    .value())
+                            .isEqualTo(4);
+                    assertThat(metrics.get("loadup.task.type.failed")
+                                    .tags(alpha)
+                                    .gauge()
+                                    .value())
+                            .isEqualTo(1);
+                    assertThat(metrics.get("loadup.task.type.oldest.age")
+                                    .tags(alpha)
+                                    .gauge()
+                                    .value())
+                            .isEqualTo(30);
                     when(repository.pendingCount()).thenReturn(0L);
                     assertThat(metrics.get("loadup.task.pending").gauge().value())
                             .isZero();

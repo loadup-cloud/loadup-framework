@@ -19,6 +19,7 @@ import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.scheduler.ScheduledTask;
 import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.List;
 import javax.sql.DataSource;
@@ -63,6 +64,18 @@ public class TaskAutoConfiguration {
             registry.gauge("loadup.task.pending", repository, JdbcTaskRepository::pendingCount);
             registry.gauge("loadup.task.failed", repository, JdbcTaskRepository::failedCount);
             registry.gauge("loadup.task.oldest.age", repository, JdbcTaskRepository::oldestPendingSeconds);
+            handlers.stream()
+                    .map(TaskHandler::taskType)
+                    .filter(type -> type != null && !type.isBlank())
+                    .distinct()
+                    .sorted()
+                    .forEach(type -> {
+                        Tags tags = Tags.of("task_type", type);
+                        registry.gauge("loadup.task.type.pending", tags, repository, r -> r.pendingCount(type));
+                        registry.gauge("loadup.task.type.failed", tags, repository, r -> r.failedCount(type));
+                        registry.gauge(
+                                "loadup.task.type.oldest.age", tags, repository, r -> r.oldestPendingSeconds(type));
+                    });
         }
         return new TaskDispatcher(
                 repository,

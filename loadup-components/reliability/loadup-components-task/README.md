@@ -31,6 +31,13 @@ public class ExpireHandler implements TaskHandler {
 
 Handler 在领取事务提交后执行；自行调用业务事务并检查业务状态，外部调用设置超时。正常返回表示成功，异常触发技术重试。业务仍未完成时登记下一代任务，不把下一轮业务轮询视为本次技术失败。
 
+## 观测
+
+启用 Micrometer 时暴露全局 `loadup.task.pending`、`loadup.task.failed`、`loadup.task.oldest.age`，并为每个已注册
+`TaskHandler.taskType()` 暴露带 `task_type` 标签的 `loadup.task.type.pending`、`loadup.task.type.failed`、
+`loadup.task.type.oldest.age`。pending 统计 `PENDING` 与 `RUNNING`，oldest.age 以秒返回最早 pending 任务的已等待时间，
+供各投递与投影任务按类型配置积压告警。
+
 ## 配置
 
 ```yaml

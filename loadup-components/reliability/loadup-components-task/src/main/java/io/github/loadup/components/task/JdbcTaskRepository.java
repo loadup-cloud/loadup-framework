@@ -292,6 +292,32 @@ public class JdbcTaskRepository implements TaskTemplate {
         return Math.max(0, jdbc.queryForObject(sql.get(Query.OLDEST_PENDING), Long.class));
     }
 
+    public long pendingCount(String taskType) {
+        return typedCount(Query.COUNT_PENDING_TYPE, taskType);
+    }
+
+    public long failedCount(String taskType) {
+        return typedCount(Query.COUNT_FAILED_TYPE, taskType);
+    }
+
+    public long oldestPendingSeconds(String taskType) {
+        return Math.max(
+                0,
+                namedJdbc.queryForObject(
+                        sql.get(Query.OLDEST_PENDING_TYPE), Map.of("taskType", requiredType(taskType)), Long.class));
+    }
+
+    private long typedCount(Query query, String taskType) {
+        return namedJdbc.queryForObject(sql.get(query), Map.of("taskType", requiredType(taskType)), Long.class);
+    }
+
+    private static String requiredType(String taskType) {
+        if (taskType == null || taskType.isBlank()) {
+            throw new IllegalArgumentException("taskType is required");
+        }
+        return taskType;
+    }
+
     void withoutTransaction(Runnable work) {
         TransactionTemplate outside = new TransactionTemplate(transactions.getTransactionManager());
         outside.setPropagationBehavior(TransactionDefinition.PROPAGATION_NOT_SUPPORTED);

@@ -47,3 +47,8 @@ Scheduler 只负责触发；提交、领取和确认的接口不依赖 Scheduler
 
 GuardedTaskHandler 在执行期间接收 TaskLeaseGuard。每次业务写事务先调用 guard.lock()，使用同一数据源锁定当前队列行并检查令牌和数据库时钟。令牌不公开，校验失败回滚。本机制不提供自动续租。
 手动 claim 调用方可在自己的同数据源可写事务中直接调用 `JdbcTaskRepository.requireOwner(Claim)` 复用同一 lease 校验，令牌或租约失效时抛异常；常规业务仍应使用 GuardedTaskHandler。
+
+## 观测
+
+`TaskAutoConfiguration` 在共享 `MeterRegistry` 上注册全局积压与失败计数、最老 pending 年龄，并为已注册的每个任务类型注册
+`loadup.task.type.*` 且携带 `task_type` 标签的对应指标。指标只读任务表，不改变领取、重试或租约语义。

@@ -141,11 +141,19 @@ final class TaskSql {
                 VALUES (?, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6), ?, ?, ?)
                 """),
         COUNT_PENDING("SELECT COUNT(*) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING')"),
+        COUNT_PENDING_TYPE(
+                "SELECT COUNT(*) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING') AND task_type = :taskType"),
         COUNT_FAILED("SELECT COUNT(*) FROM loadup_task WHERE status = 'FAILED'"),
+        COUNT_FAILED_TYPE("SELECT COUNT(*) FROM loadup_task WHERE status = 'FAILED' AND task_type = :taskType"),
         OLDEST_PENDING("""
             SELECT COALESCE(CAST(EXTRACT(EPOCH FROM (clock_timestamp()::timestamp - MIN(created_at))) AS BIGINT), 0) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING')
             """, """
                 SELECT COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_at), CURRENT_TIMESTAMP(6)), 0) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING')
+                """),
+        OLDEST_PENDING_TYPE("""
+            SELECT COALESCE(CAST(EXTRACT(EPOCH FROM (clock_timestamp()::timestamp - MIN(created_at))) AS BIGINT), 0) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING') AND task_type = :taskType
+            """, """
+                SELECT COALESCE(TIMESTAMPDIFF(SECOND, MIN(created_at), CURRENT_TIMESTAMP(6)), 0) FROM loadup_task WHERE status IN ('PENDING', 'RUNNING') AND task_type = :taskType
                 """);
 
         private final String postgres;
