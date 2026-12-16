@@ -66,6 +66,8 @@ class TaskMySqlIT {
         assertThat(tasks.pendingCount("order.expire")).isEqualTo(1);
         assertThat(tasks.pendingCount("another.type")).isZero();
         assertThat(tasks.failedCount("order.expire")).isZero();
+        assertThatThrownBy(() -> tasks.pendingCount(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> tasks.failedCount(" ")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> transaction.execute(
                         status -> tasks.submit(new TaskSubmission("order.expire", "order", "different", deadline))))
                 .isInstanceOf(CommonException.class);

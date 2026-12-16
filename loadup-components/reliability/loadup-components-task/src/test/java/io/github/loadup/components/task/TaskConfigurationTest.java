@@ -294,11 +294,29 @@ class TaskConfigurationTest {
                 .withPropertyValues("loadup.task.worker-enabled=true", "loadup.task.trigger=scheduler");
     }
 
+    @Test
+    void invalidHandlerTypesAreSkippedBeforeDispatchRejectsThem() {
+        DataSource source = postgresDataSource();
+        runner.withBean(DataSource.class, () -> source)
+                .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
+                .withBean("nullHandler", TaskHandler.class, () -> handlerOf(null))
+                .withBean("blankHandler", TaskHandler.class, () -> handlerOf(" "))
+                .withBean(SimpleMeterRegistry.class, SimpleMeterRegistry::new)
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure()).hasRootCauseMessage("Invalid taskType");
+                });
+    }
+
     private static TaskHandler handler() {
+        return handlerOf("order.expire");
+    }
+
+    private static TaskHandler handlerOf(String taskType) {
         return new TaskHandler() {
             @Override
             public String taskType() {
-                return "order.expire";
+                return taskType;
             }
 
             @Override

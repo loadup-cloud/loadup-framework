@@ -298,6 +298,7 @@ class TaskIT {
         assertThat(repository.pendingCount("test.created")).isZero();
         assertThat(repository.failedCount("test.created")).isZero();
         assertThat(repository.oldestPendingSeconds("test.created")).isZero();
+        assertThatThrownBy(() -> repository.pendingCount(null)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> repository.pendingCount(" ")).isInstanceOf(IllegalArgumentException.class);
         assertThat(repository.find("missing")).isEmpty();
         assertThatThrownBy(() -> repository.failures(0)).isInstanceOf(IllegalArgumentException.class);
