@@ -33,6 +33,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
@@ -201,6 +202,74 @@ class CallDeadlinePropagationTest {
                             .isTrue();
                     assertThat(Duration.ofNanos(System.nanoTime() - afterStarted))
                             .isLessThan(Duration.ofSeconds(1));
+                }
+            } finally {
+                metrics.close();
+            }
+        } finally {
+            close(process);
+        }
+    }
+
+    @Test
+    void peerProcessExitDuringInFlightCallFailsAsTransportAndReleasesPoolSlot() throws Exception {
+        Process process = startChildServer();
+        try {
+            int port = awaitChildPort(process);
+            var metrics = new SimpleMeterRegistry();
+            try {
+                var identity = new DeploymentIdentity("test-deployment");
+                var client = new HttpProperties.Client(
+                        URI.create("http://127.0.0.1:" + port),
+                        true,
+                        Duration.ofSeconds(1),
+                        Duration.ofSeconds(5),
+                        Duration.ofMillis(200),
+                        1,
+                        1,
+                        1024,
+                        1024L,
+                        null,
+                        null,
+                        true,
+                        null,
+                        null,
+                        Map.of(
+                                "slow", new HttpProperties.Operation(HttpMethod.GET, "/api/slow", null),
+                                "deadline", new HttpProperties.Operation(HttpMethod.GET, "/api/deadline", null)));
+                var http = new HttpTemplate(
+                        new HttpProperties(Map.of("internal", client)),
+                        RestClient::builder,
+                        JsonMapper.builder().build(),
+                        null,
+                        null,
+                        metrics,
+                        "peer-exit",
+                        identity);
+                try (http;
+                        var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                    var service = http.serviceClient("internal", DeadlineProbe.class);
+                    var outcome = executor.submit(() -> {
+                        try {
+                            http.withDeadline(Duration.ofSeconds(5), service::slow);
+                            return null;
+                        } catch (Throwable failure) {
+                            return failure;
+                        }
+                    });
+                    Thread.sleep(Duration.ofMillis(250));
+                    assertThat(outcome.isDone()).isFalse();
+                    long killedAt = System.nanoTime();
+                    assertThat(process.destroyForcibly().waitFor(5, TimeUnit.SECONDS))
+                            .isTrue();
+                    assertThat(outcome.get(3, TimeUnit.SECONDS))
+                            .isInstanceOfSatisfying(
+                                    HttpCallException.class,
+                                    failure -> assertThat(failure.getKind())
+                                            .isIn(HttpCallException.Kind.TRANSPORT, HttpCallException.Kind.CONNECTION));
+                    assertThat(Duration.ofNanos(System.nanoTime() - killedAt)).isLessThan(Duration.ofSeconds(2));
+                    assertThat(metrics.get("loadup.http.pool.leased").gauge().value())
+                            .isZero();
                 }
             } finally {
                 metrics.close();
