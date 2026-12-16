@@ -63,6 +63,9 @@ class TaskMySqlIT {
         assertThat(id).matches("[0-9]{32}");
         String duplicate = transaction.execute(status -> tasks.submit(submission));
         assertThat(duplicate).isEqualTo(id);
+        assertThat(tasks.pendingCount("order.expire")).isEqualTo(1);
+        assertThat(tasks.pendingCount("another.type")).isZero();
+        assertThat(tasks.failedCount("order.expire")).isZero();
         assertThatThrownBy(() -> transaction.execute(
                         status -> tasks.submit(new TaskSubmission("order.expire", "order", "different", deadline))))
                 .isInstanceOf(CommonException.class);
@@ -76,6 +79,7 @@ class TaskMySqlIT {
         assertThat(tasks.complete(previous)).isFalse();
         assertThat(tasks.complete(current)).isTrue();
         assertThat(tasks.find(id)).isEmpty();
+        assertThat(tasks.pendingCount("order.expire")).isZero();
         assertThat(tasks.fail(previous, new IllegalStateException("stale"))).isFalse();
         String resubmitted = transaction.execute(status -> tasks.submit(submission));
         assertThat(resubmitted).isNotEqualTo(id);

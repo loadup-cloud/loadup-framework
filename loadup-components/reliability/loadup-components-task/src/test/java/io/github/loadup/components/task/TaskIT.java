@@ -295,10 +295,16 @@ class TaskIT {
     void administrativeQueriesEnforceBoundsAndReplayOnlyFailedEvents() {
         assertThat(repository.failedCount()).isZero();
         assertThat(repository.oldestPendingSeconds()).isZero();
+        assertThat(repository.pendingCount("test.created")).isZero();
+        assertThat(repository.failedCount("test.created")).isZero();
+        assertThat(repository.oldestPendingSeconds("test.created")).isZero();
+        assertThatThrownBy(() -> repository.pendingCount(" ")).isInstanceOf(IllegalArgumentException.class);
         assertThat(repository.find("missing")).isEmpty();
         assertThatThrownBy(() -> repository.failures(0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> repository.failures(1001)).isInstanceOf(IllegalArgumentException.class);
         String pending = publish();
+        assertThat(repository.pendingCount("test.created")).isEqualTo(1);
+        assertThat(repository.pendingCount("other.type")).isZero();
         assertThatThrownBy(() -> repository.retryFailed(pending, "operator", "reviewed"))
                 .isInstanceOf(CommonException.class);
         var claim = repository.claim(List.of("test.created")).orElseThrow();
@@ -311,18 +317,26 @@ class TaskIT {
                 properties.getMaxAttempts(),
                 failed);
         assertThat(repository.failedCount()).isEqualTo(1);
+        assertThat(repository.failedCount("test.created")).isEqualTo(1);
+        assertThat(repository.failedCount("other.type")).isZero();
+        assertThat(repository.pendingCount("test.created")).isZero();
         assertThat(repository.failures(1)).extracting(TaskExecution::id).containsExactly(failed);
         repository.retryFailed(failed, "operator", "approved retry");
         assertThat(repository.find(failed).orElseThrow().attempts()).isZero();
         assertThat(repository.failedCount()).isZero();
+        assertThat(repository.failedCount("test.created")).isZero();
         assertThat(repository.pendingCount()).isEqualTo(1);
+        assertThat(repository.pendingCount("test.created")).isEqualTo(1);
         jdbc.update(
                 "UPDATE loadup_task SET created_at = (clock_timestamp() + INTERVAL '-30 seconds') WHERE id = ?",
                 failed);
         assertThat(repository.oldestPendingSeconds()).isGreaterThanOrEqualTo(30);
+        assertThat(repository.oldestPendingSeconds("test.created")).isGreaterThanOrEqualTo(30);
+        assertThat(repository.oldestPendingSeconds("other.type")).isZero();
         jdbc.update(
                 "UPDATE loadup_task SET created_at = (clock_timestamp() + INTERVAL '30 seconds') WHERE id = ?", failed);
         assertThat(repository.oldestPendingSeconds()).isZero();
+        assertThat(repository.oldestPendingSeconds("test.created")).isZero();
     }
 
     @Test
