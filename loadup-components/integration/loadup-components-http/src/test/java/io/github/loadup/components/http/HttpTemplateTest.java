@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import io.github.loadup.components.runtime.deadline.DeadlineContext;
 import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.io.ByteArrayOutputStream;
@@ -46,6 +47,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.service.annotation.GetExchange;
 import org.springframework.web.service.annotation.PostExchange;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -258,6 +260,55 @@ class HttpTemplateTest {
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    void propagatesRemainingDeadlineOnlyToInternalServiceClients() {
+        server.createContext("/deadline", exchange -> {
+            calls.incrementAndGet();
+            String value = exchange.getRequestHeaders().getFirst(DeadlineContext.HEADER);
+            byte[] body = (value == null ? "none" : value).getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        http.refresh(new HttpProperties(Map.of("internal", deadlineClient(true), "external", deadlineClient(false))));
+        String direct = http.withDeadline(
+                Duration.ofMillis(800),
+                () -> new String(
+                        http.exchange(
+                                        "internal",
+                                        "deadline",
+                                        new HttpCall(null, null, Map.of(DeadlineContext.HEADER, "86400000"), null))
+                                .getBody(),
+                        StandardCharsets.UTF_8));
+        assertThat(Long.parseLong(direct)).isBetween(1L, 800L);
+
+        String nested = http.withDeadline(
+                Duration.ofSeconds(5),
+                () -> http.withDeadline(
+                        Duration.ofMillis(300),
+                        () -> new String(
+                                http.exchange("internal", "deadline", HttpCall.empty())
+                                        .getBody(),
+                                StandardCharsets.UTF_8)));
+        assertThat(Long.parseLong(nested)).isBetween(1L, 300L);
+
+        var service = http.serviceClient("internal", DeadlineService.class);
+        assertThat(Long.parseLong(http.withDeadline(Duration.ofMillis(700), service::deadline)))
+                .isBetween(1L, 700L);
+
+        String external = http.withDeadline(
+                Duration.ofMillis(700),
+                () -> new String(
+                        http.exchange(
+                                        "external",
+                                        "deadline",
+                                        new HttpCall(null, null, Map.of(DeadlineContext.HEADER, "300"), null))
+                                .getBody(),
+                        StandardCharsets.UTF_8));
+        assertThat(external).isEqualTo("none");
+        assertThat(calls).hasValue(4);
     }
 
     @Test
@@ -971,9 +1022,33 @@ class HttpTemplateTest {
         }
     }
 
+    public interface DeadlineService {
+        @GetExchange("/deadline")
+        String deadline();
+    }
+
     public interface DeploymentEchoService {
         @PostExchange(value = "/echo", contentType = "text/plain", accept = "text/plain")
         String echo(@RequestHeader("X-Tenant-Code") String code, @RequestBody String body);
+    }
+
+    private HttpProperties.Client deadlineClient(boolean internalService) {
+        return new HttpProperties.Client(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                internalService,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(1),
+                null,
+                null,
+                null,
+                null,
+                1024L,
+                null,
+                null,
+                true,
+                null,
+                null,
+                Map.of("deadline", new HttpProperties.Operation(HttpMethod.GET, "/deadline", null)));
     }
 
     private HttpProperties config(long limit, boolean allowPrivate, Map<String, String> headers) {

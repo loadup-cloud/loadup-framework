@@ -1,0 +1,143 @@
+/*
+ * Copyright (C) 2026 LoadUp Cloud
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.loadup.components.webmvc;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import io.github.loadup.components.http.HttpCall;
+import io.github.loadup.components.http.HttpProperties;
+import io.github.loadup.components.http.HttpTemplate;
+import io.github.loadup.components.runtime.deadline.DeadlineContext;
+import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.Map;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.WebApplicationType;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.json.JsonMapper;
+
+class CallDeadlinePropagationTest {
+
+    @Test
+    void callerBudgetCrossesARealServletRequestOnInternalClientsOnly() throws Exception {
+        try (var context = new SpringApplicationBuilder(Fixture.class)
+                .web(WebApplicationType.SERVLET)
+                .run(
+                        "--server.address=127.0.0.1",
+                        "--server.port=0",
+                        "--loadup.deployment.code=test-deployment",
+                        "--spring.main.keep-alive=true",
+                        "--spring.main.banner-mode=off",
+                        "--logging.level.root=WARN",
+                        "--management.tracing.enabled=false",
+                        "--management.otlp.metrics.export.enabled=false")) {
+            var metrics = new SimpleMeterRegistry();
+            try {
+                int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+                var identity = new DeploymentIdentity("test-deployment");
+                var internal = template(port, true, identity, metrics);
+                try (internal) {
+                    String body = internal.withDeadline(
+                            Duration.ofMillis(700),
+                            () -> new String(
+                                    internal.exchange("internal", "deadline", HttpCall.empty())
+                                            .getBody(),
+                                    StandardCharsets.UTF_8));
+                    var state = JsonMapper.builder().build().readValue(body, State.class);
+                    assertThat(state.bound()).isTrue();
+                    assertThat(state.remainingMillis()).isBetween(1L, 700L);
+                }
+                var external = template(port, false, identity, metrics);
+                try (external) {
+                    String body = external.withDeadline(
+                            Duration.ofMillis(700),
+                            () -> new String(
+                                    external.exchange(
+                                                    "external",
+                                                    "deadline",
+                                                    new HttpCall(
+                                                            null, null, Map.of(DeadlineContext.HEADER, "300"), null))
+                                            .getBody(),
+                                    StandardCharsets.UTF_8));
+                    assertThat(JsonMapper.builder()
+                                    .build()
+                                    .readValue(body, State.class)
+                                    .bound())
+                            .isFalse();
+                }
+            } finally {
+                metrics.close();
+            }
+        }
+    }
+
+    private static HttpTemplate template(
+            int port, boolean internalService, DeploymentIdentity identity, SimpleMeterRegistry metrics) {
+        var client = new HttpProperties.Client(
+                URI.create("http://127.0.0.1:" + port),
+                internalService,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(2),
+                Duration.ofMillis(200),
+                4,
+                4,
+                1024,
+                1024L,
+                null,
+                null,
+                true,
+                null,
+                null,
+                Map.of("deadline", new HttpProperties.Operation(HttpMethod.GET, "/api/deadline", null)));
+        var properties = new HttpProperties(Map.of(internalService ? "internal" : "external", client));
+        return new HttpTemplate(
+                properties,
+                RestClient::builder,
+                JsonMapper.builder().build(),
+                null,
+                null,
+                metrics,
+                "propagation",
+                identity);
+    }
+
+    record State(boolean bound, long remainingMillis) {}
+
+    @RestController
+    @ProtocolResponse
+    static class Probe {
+        @GetMapping("/api/deadline")
+        State deadline() {
+            var deadline = DeadlineContext.currentDeadlineNanos();
+            return new State(
+                    deadline.isPresent(),
+                    deadline.isPresent() ? DeadlineContext.remainingMillis(deadline.getAsLong()) : 0);
+        }
+    }
+
+    @EnableAutoConfiguration
+    @Import(Probe.class)
+    static class Fixture {}
+}

@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.http;
 
+import io.github.loadup.components.runtime.deadline.DeadlineContext;
 import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.ByteArrayOutputStream;
@@ -78,7 +79,6 @@ public final class HttpTemplate implements AutoCloseable {
     private final DeploymentIdentity deploymentIdentity;
     private static final String DEPLOYMENT_HEADER = "X-Tenant-Code";
     private static final Pattern BEARER_TOKEN = Pattern.compile("[A-Za-z0-9._~+/-]+=*");
-    private static final ScopedValue<Long> CALL_DEADLINE = ScopedValue.newInstance();
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private Map<String, RuntimeClient> clients = Map.of();
     private Map<String, RuntimeClient> conventionalClients = Map.of();
@@ -317,27 +317,12 @@ public final class HttpTemplate implements AutoCloseable {
      * budget based on {@link System#nanoTime()}. Nested calls keep the earliest deadline.
      */
     public <T> T withDeadline(Duration budget, Supplier<T> call) {
-        if (budget == null || budget.isZero() || budget.isNegative()) {
-            throw new IllegalArgumentException("HTTP deadline budget must be positive");
-        }
         if (call == null) {
             throw new IllegalArgumentException("call is required");
         }
-        long nanos;
+        long deadline = DeadlineContext.limitFromBudget(budget);
         try {
-            nanos = budget.toNanos();
-        } catch (ArithmeticException overflow) {
-            throw new IllegalArgumentException("HTTP deadline budget is out of range");
-        }
-        long limit;
-        try {
-            limit = Math.addExact(System.nanoTime(), nanos);
-        } catch (ArithmeticException overflow) {
-            limit = Long.MAX_VALUE;
-        }
-        long deadline = CALL_DEADLINE.isBound() ? Math.min(CALL_DEADLINE.get(), limit) : limit;
-        try {
-            return ScopedValue.where(CALL_DEADLINE, deadline).call(call::get);
+            return DeadlineContext.callWithin(deadline, call::get);
         } catch (RuntimeException | Error failure) {
             throw failure;
         } catch (Exception impossible) {
@@ -349,8 +334,9 @@ public final class HttpTemplate implements AutoCloseable {
         RuntimeClient runtime = acquireClient(name);
         try {
             Supplier<T> invocation = () -> action.apply(binding.target(version, runtime::createServiceProxy));
-            if (CALL_DEADLINE.isBound()) {
-                return new HttpExchangeDeadline(CALL_DEADLINE.get())
+            var deadline = DeadlineContext.currentDeadlineNanos();
+            if (deadline.isPresent()) {
+                return new HttpExchangeDeadline(deadline.getAsLong())
                         .run(
                                 runtime.deadlineSlots(),
                                 runtime.config().acquireTimeout(),
@@ -561,7 +547,8 @@ public final class HttpTemplate implements AutoCloseable {
         if (deadline != null) {
             deadline.check();
         }
-        applyDeploymentHeader(runtime.config(), requestHeaders);
+        Long deadlineNanos = deadline != null ? Long.valueOf(deadline.deadlineNanos()) : currentDeadline();
+        applyBoundaryHeaders(runtime.config(), requestHeaders, deadlineNanos);
         RestClient.RequestBodySpec request =
                 runtime.client.method(definition.method()).uri(uri).headers(h -> h.addAll(requestHeaders));
         if (body != null) {
@@ -661,7 +648,9 @@ public final class HttpTemplate implements AutoCloseable {
                         if (config.credentialRef() != null) {
                             request.getHeaders().setAll(headers(credentials.headers(config.credentialRef())));
                         }
-                        applyDeploymentHeader(config, request.getHeaders());
+                        var active = HttpExchangeDeadline.activeDeadlineNanos();
+                        Long deadlineNanos = active.isPresent() ? Long.valueOf(active.getAsLong()) : currentDeadline();
+                        applyBoundaryHeaders(config, request.getHeaders(), deadlineNanos);
                         try (ClientHttpResponse response = execution.execute(request, body)) {
                             if (response.getHeaders().getContentLength() > config.maxResponseBytes()) {
                                 throw new HttpCallException(HttpCallException.Kind.SIZE_LIMIT);
@@ -735,12 +724,28 @@ public final class HttpTemplate implements AutoCloseable {
         T read(InputStream body, long limit) throws IOException;
     }
 
-    private void applyDeploymentHeader(HttpProperties.Client config, HttpHeaders headers) {
-        // Apply last: caller headers, credentials and signers cannot change the deployment boundary.
+    private void applyBoundaryHeaders(HttpProperties.Client config, HttpHeaders headers, Long deadlineNanos) {
+        // Apply last: caller headers, credentials and signers cannot change deployment or deadline.
         headers.remove(DEPLOYMENT_HEADER);
-        if (deploymentIdentity != null && config.internalService()) {
+        headers.remove(DeadlineContext.HEADER);
+        if (!config.internalService()) {
+            return;
+        }
+        if (deploymentIdentity != null) {
             headers.set(DEPLOYMENT_HEADER, deploymentIdentity.code());
         }
+        if (deadlineNanos != null) {
+            long remaining = DeadlineContext.remainingMillis(deadlineNanos);
+            if (remaining <= 0) {
+                throw new HttpCallException(HttpCallException.Kind.TIMEOUT);
+            }
+            headers.set(DeadlineContext.HEADER, Long.toString(remaining));
+        }
+    }
+
+    private static Long currentDeadline() {
+        var deadline = DeadlineContext.currentDeadlineNanos();
+        return deadline.isPresent() ? deadline.getAsLong() : null;
     }
 
     private record RuntimeClient(

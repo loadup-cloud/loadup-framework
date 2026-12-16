@@ -16,6 +16,7 @@
 package io.github.loadup.components.http;
 
 import java.time.Duration;
+import java.util.OptionalLong;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
@@ -36,6 +37,14 @@ final class HttpExchangeDeadline {
 
     HttpExchangeDeadline(long deadlineNanos) {
         this.deadlineNanos = deadlineNanos;
+    }
+
+    long deadlineNanos() {
+        return deadlineNanos;
+    }
+
+    static OptionalLong activeDeadlineNanos() {
+        return ACTIVE.isBound() ? OptionalLong.of(ACTIVE.get().deadlineNanos) : OptionalLong.empty();
     }
 
     void lock(Lock lock) {

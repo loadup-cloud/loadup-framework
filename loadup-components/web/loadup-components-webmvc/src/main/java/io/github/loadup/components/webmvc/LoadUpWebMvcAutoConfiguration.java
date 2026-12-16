@@ -17,6 +17,7 @@ package io.github.loadup.components.webmvc;
 
 import io.github.loadup.components.observability.ApiResultMetrics;
 import jakarta.servlet.DispatcherType;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -36,6 +37,7 @@ import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @AutoConfiguration(beforeName = "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
@@ -76,6 +78,20 @@ public class LoadUpWebMvcAutoConfiguration {
     public FilterRegistrationBean<ExecutionContextFilter> loadUpExecutionContextFilter() {
         var registration = new FilterRegistrationBean<>(new ExecutionContextFilter());
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registration.setAsyncSupported(true);
+        registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<CallDeadlineFilter> loadUpCallDeadlineFilter(
+            ObjectProvider<ObjectMapper> objectMapper) {
+        var filter = new CallDeadlineFilter(
+                objectMapper.getIfAvailable(() -> JsonMapper.builder().build()));
+        var registration = new FilterRegistrationBean<>(filter);
+        registration.addUrlPatterns("/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 6);
+        registration.setName("loadUpCallDeadlineFilter");
         registration.setAsyncSupported(true);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
         return registration;
