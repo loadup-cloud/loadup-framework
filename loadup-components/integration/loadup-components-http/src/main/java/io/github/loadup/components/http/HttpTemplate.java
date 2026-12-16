@@ -350,7 +350,12 @@ public final class HttpTemplate implements AutoCloseable {
         try {
             Supplier<T> invocation = () -> action.apply(binding.target(version, runtime::createServiceProxy));
             if (CALL_DEADLINE.isBound()) {
-                return new HttpExchangeDeadline(CALL_DEADLINE.get()).run(runtime.deadlineSlots(), invocation);
+                return new HttpExchangeDeadline(CALL_DEADLINE.get())
+                        .run(
+                                runtime.deadlineSlots(),
+                                runtime.config().acquireTimeout(),
+                                runtime.poolMetrics(),
+                                invocation);
             }
             return invocation.get();
         } catch (ResourceAccessException failure) {
@@ -499,6 +504,8 @@ public final class HttpTemplate implements AutoCloseable {
                     ? exchangeLocked(runtime, definition, call, signer, reader, null)
                     : deadline.run(
                             runtime.deadlineSlots(),
+                            runtime.config().acquireTimeout(),
+                            runtime.poolMetrics(),
                             () -> exchangeLocked(runtime, definition, call, signer, reader, deadline));
             outcome = result.getStatusCode().is2xxSuccessful() ? "success" : "failure";
             return result;

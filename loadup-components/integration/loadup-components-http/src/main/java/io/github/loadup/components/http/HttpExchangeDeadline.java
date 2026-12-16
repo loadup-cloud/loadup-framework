@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.http;
 
+import java.time.Duration;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.Semaphore;
@@ -48,12 +49,21 @@ final class HttpExchangeDeadline {
         }
     }
 
-    <T> T run(Semaphore slots, Supplier<T> exchange) {
+    <T> T run(Semaphore slots, Duration acquireTimeout, HttpPoolMetrics.State metrics, Supplier<T> exchange) {
+        long start = metrics.start();
+        long waitNanos;
         try {
-            if (!slots.tryAcquire(remaining(), TimeUnit.NANOSECONDS)) {
+            waitNanos = Math.min(remaining(), acquireTimeout.toNanos());
+        } catch (ArithmeticException overflow) {
+            waitNanos = remaining();
+        }
+        try {
+            if (!slots.tryAcquire(waitNanos, TimeUnit.NANOSECONDS)) {
+                metrics.record(start, "timeout");
                 throw timeout();
             }
         } catch (InterruptedException interrupted) {
+            metrics.record(start, "interrupted");
             Thread.currentThread().interrupt();
             throw timeout();
         }

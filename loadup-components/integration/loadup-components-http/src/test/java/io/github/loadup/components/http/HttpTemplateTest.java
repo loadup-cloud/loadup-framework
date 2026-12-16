@@ -253,6 +253,63 @@ class HttpTemplateTest {
     }
 
     @Test
+    void deadlineBoundCallsHonorConfiguredAcquireTimeoutAndRecordPoolMetric() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        server.removeContext("/echo");
+        server.createContext("/echo", exchange -> {
+            calls.incrementAndGet();
+            exchange.getRequestBody().readAllBytes();
+            entered.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+                exchange.sendResponseHeaders(204, -1);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        var client = new HttpProperties.Client(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                false,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(5),
+                Duration.ofMillis(100),
+                1,
+                1,
+                null,
+                null,
+                null,
+                null,
+                true,
+                null,
+                null,
+                Map.of("echo", new HttpProperties.Operation(HttpMethod.POST, "/echo", null)));
+        http.refresh(new HttpProperties(Map.of("test", client)));
+        var service = http.serviceClient("test", DeploymentEchoService.class);
+        var first = Thread.ofVirtual()
+                .start(() -> http.withDeadline(Duration.ofSeconds(5), () -> service.echo("local", "first")));
+        try {
+            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+            long started = System.nanoTime();
+            assertThatThrownBy(() -> http.withDeadline(Duration.ofSeconds(5), () -> service.echo("local", "second")))
+                    .isInstanceOfSatisfying(
+                            HttpCallException.class,
+                            failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+            assertThat(metrics.get("loadup.http.pool.acquire")
+                            .tags("scope", "application", "client", "test", "outcome", "timeout")
+                            .timer()
+                            .count())
+                    .isEqualTo(1);
+        } finally {
+            release.countDown();
+            first.join(Duration.ofSeconds(2));
+        }
+    }
+
+    @Test
     void cancelsAnActiveRequestAtTheOverallDeadline() throws Exception {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
