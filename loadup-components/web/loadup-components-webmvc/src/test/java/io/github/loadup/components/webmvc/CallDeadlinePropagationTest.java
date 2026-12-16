@@ -23,10 +23,15 @@ import io.github.loadup.components.http.HttpTemplate;
 import io.github.loadup.components.runtime.deadline.DeadlineContext;
 import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
@@ -93,6 +98,77 @@ class CallDeadlinePropagationTest {
         }
     }
 
+    @Test
+    void callerBudgetCrossesSeparateJvmProcessOnInternalClientsOnly() throws Exception {
+        Process process = startChildServer();
+        try {
+            int port = awaitChildPort(process);
+            var metrics = new SimpleMeterRegistry();
+            try {
+                var identity = new DeploymentIdentity("test-deployment");
+                var internal = template(port, true, identity, metrics);
+                try (internal) {
+                    String body = internal.withDeadline(
+                            Duration.ofMillis(700),
+                            () -> new String(
+                                    internal.exchange("internal", "deadline", HttpCall.empty())
+                                            .getBody(),
+                                    StandardCharsets.UTF_8));
+                    var state = JsonMapper.builder().build().readValue(body, State.class);
+                    assertThat(state.bound()).isTrue();
+                    assertThat(state.remainingMillis()).isBetween(1L, 700L);
+                }
+                var external = template(port, false, identity, metrics);
+                try (external) {
+                    String body = external.withDeadline(
+                            Duration.ofMillis(700),
+                            () -> new String(
+                                    external.exchange(
+                                                    "external",
+                                                    "deadline",
+                                                    new HttpCall(
+                                                            null, null, Map.of(DeadlineContext.HEADER, "300"), null))
+                                            .getBody(),
+                                    StandardCharsets.UTF_8));
+                    assertThat(JsonMapper.builder()
+                                    .build()
+                                    .readValue(body, State.class)
+                                    .bound())
+                            .isFalse();
+                }
+            } finally {
+                metrics.close();
+            }
+        } finally {
+            process.getOutputStream().close();
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                process.waitFor(10, TimeUnit.SECONDS);
+            }
+        }
+    }
+
+    private static Process startChildServer() throws IOException {
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        String classpath = System.getProperty("surefire.test.class.path", System.getProperty("java.class.path"));
+        return new ProcessBuilder(java, "-Djava.awt.headless=true", "-cp", classpath, ChildServer.class.getName())
+                .redirectErrorStream(true)
+                .start();
+    }
+
+    private static int awaitChildPort(Process process) throws IOException {
+        var reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8));
+        var transcript = new StringBuilder();
+        String line;
+        while ((line = reader.readLine()) != null) {
+            transcript.append(line).append('\n');
+            if (line.startsWith("PORT=")) {
+                return Integer.parseInt(line.substring("PORT=".length()));
+            }
+        }
+        throw new IllegalStateException("Child server exited before reporting a port: " + transcript);
+    }
+
     private static HttpTemplate template(
             int port, boolean internalService, DeploymentIdentity identity, SimpleMeterRegistry metrics) {
         var client = new HttpProperties.Client(
@@ -124,6 +200,27 @@ class CallDeadlinePropagationTest {
     }
 
     record State(boolean bound, long remainingMillis) {}
+
+    static class ChildServer {
+        public static void main(String[] args) throws Exception {
+            try (var context = new SpringApplicationBuilder(Fixture.class)
+                    .web(WebApplicationType.SERVLET)
+                    .run(
+                            "--server.address=127.0.0.1",
+                            "--server.port=0",
+                            "--loadup.deployment.code=test-deployment",
+                            "--spring.main.keep-alive=true",
+                            "--spring.main.banner-mode=off",
+                            "--logging.level.root=OFF",
+                            "--management.tracing.enabled=false",
+                            "--management.otlp.metrics.export.enabled=false")) {
+                int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
+                System.out.println("PORT=" + port);
+                System.out.flush();
+                System.in.read();
+            }
+        }
+    }
 
     @RestController
     @ProtocolResponse
