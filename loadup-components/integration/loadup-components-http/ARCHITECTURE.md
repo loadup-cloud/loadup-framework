@@ -88,7 +88,8 @@ HttpTemplate.serviceClient 提供标准接口代理；内部仍由 HttpServicePr
 调用方可用 `HttpTemplate.withDeadline` 为当前线程发起的同步 Service Client 调用绑定基于 `System.nanoTime()` 的总预算，
 嵌套预算取最早截止时间。每次代理调用通过现有交换截止机制执行，预算覆盖代理调用、凭证解析、连接池等待和完整响应读取，
 等待连接时取剩余预算与客户端 `acquire-timeout` 的较小值，池饱和仍按配置等待时间失败并记录 `loadup.http.pool.acquire`
-的 timeout/interrupted 结果；超时取消在途请求且不自动重试；外层业务处理与调用后的本地提交不在预算内。
+的 timeout/interrupted 结果；超时取消在途请求且不自动重试；取消结束连接读取并释放执行线程占用的调用名额，
+后续调用可继续获取名额，即使远端处理器尚未完成响应；外层业务处理与调用后的本地提交不在预算内。
 
 ## 应用名约定与隐式客户端
 

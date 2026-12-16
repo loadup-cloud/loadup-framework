@@ -33,6 +33,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -53,6 +55,7 @@ class HttpTemplateTest {
     private HttpServer server;
     private HttpTemplate http;
     private SimpleMeterRegistry metrics;
+    private ExecutorService serverExecutor;
 
     private static HttpProperties.Client copyClient(
             HttpProperties.Client source,
@@ -80,7 +83,9 @@ class HttpTemplateTest {
 
     @BeforeEach
     void start() throws Exception {
+        serverExecutor = Executors.newVirtualThreadPerTaskExecutor();
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.setExecutor(serverExecutor);
         server.createContext("/echo", exchange -> {
             calls.incrementAndGet();
             tenantHeader.set(exchange.getRequestHeaders().getFirst("X-Tenant-Code"));
@@ -120,6 +125,9 @@ class HttpTemplateTest {
         }
         if (server != null) {
             server.stop(0);
+        }
+        if (serverExecutor != null) {
+            serverExecutor.close();
         }
         if (metrics != null) {
             metrics.close();
@@ -246,6 +254,72 @@ class HttpTemplateTest {
                             HttpCallException.class,
                             failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
             assertThat(entered.getCount()).isZero();
+            assertThat(calls).hasValue(2);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void deadlineCancellationReleasesPoolSlotBeforeBlockedServerHandlerCompletes() throws Exception {
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        server.removeContext("/echo");
+        server.createContext("/echo", exchange -> {
+            calls.incrementAndGet();
+            exchange.getRequestBody().readAllBytes();
+            if (calls.get() == 1) {
+                entered.countDown();
+                try {
+                    release.await(5, TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                } finally {
+                    exchange.close();
+                }
+                return;
+            }
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+        });
+        var client = new HttpProperties.Client(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+                false,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(5),
+                Duration.ofMillis(100),
+                1,
+                1,
+                null,
+                null,
+                null,
+                null,
+                true,
+                null,
+                null,
+                Map.of("echo", new HttpProperties.Operation(HttpMethod.POST, "/echo", null)));
+        http.refresh(new HttpProperties(Map.of("test", client)));
+        var service = http.serviceClient("test", DeploymentEchoService.class);
+        var failure = new AtomicReference<Throwable>();
+        var first = Thread.ofVirtual().start(() -> {
+            try {
+                http.withDeadline(Duration.ofMillis(500), () -> service.echo("local", "blocked"));
+            } catch (Throwable error) {
+                failure.set(error);
+            }
+        });
+        try {
+            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+            first.join(Duration.ofSeconds(2));
+            assertThat(first.isAlive()).isFalse();
+            assertThat(failure.get())
+                    .isInstanceOfSatisfying(
+                            HttpCallException.class,
+                            expired -> assertThat(expired.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
+
+            long started = System.nanoTime();
+            http.withDeadline(Duration.ofSeconds(2), () -> service.echo("local", "after"));
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(1));
             assertThat(calls).hasValue(2);
         } finally {
             release.countDown();
