@@ -34,7 +34,7 @@ final class HttpServiceClients {
             throw new IllegalArgumentException("HTTP service type must be a public interface");
         }
         var binding = new Binding<>(serviceType, accessToken);
-        template.withServiceClient(name, binding, client -> Boolean.TRUE);
+        template.withServiceClient(name, binding, null, client -> Boolean.TRUE);
         Object proxy = Proxy.newProxyInstance(
                 serviceType.getClassLoader(), new Class<?>[] {serviceType}, (self, method, arguments) -> {
                     if (method.getDeclaringClass() == Object.class) {
@@ -45,7 +45,7 @@ final class HttpServiceClients {
                             default -> throw new IllegalStateException("Unexpected object method");
                         };
                     }
-                    return template.withServiceClient(name, binding, target -> {
+                    return template.withServiceClient(name, binding, method.getName(), target -> {
                         try {
                             return method.invoke(target, arguments);
                         } catch (InvocationTargetException failure) {

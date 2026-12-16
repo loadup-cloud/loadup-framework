@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
@@ -42,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 class HttpServiceClientsTest {
     private HttpServer server;
     private HttpTemplate http;
+    private SimpleMeterRegistry metrics;
     private final AtomicInteger calls = new AtomicInteger();
     private final AtomicReference<String> authorization = new AtomicReference<>();
 
@@ -139,6 +141,7 @@ class HttpServiceClientsTest {
             }
         });
         server.start();
+        metrics = new SimpleMeterRegistry();
         http = new HttpTemplate(
                 config(1024, 1024, true, Duration.ofSeconds(1)),
                 RestClient::builder,
@@ -147,7 +150,24 @@ class HttpServiceClientsTest {
                         .build(),
                 null,
                 null,
-                null);
+                metrics);
+    }
+
+    @Test
+    void declarativeCallsRecordOperationTimerForSuccessAndFailure() {
+        var client = http.serviceClient("target", Service.class);
+        client.echo("Bearer token", new Value("one"));
+        assertThatThrownBy(client::fail).isInstanceOf(HttpCallException.class);
+        assertThat(metrics.get("loadup.http.calls")
+                        .tags("client", "target", "operation", "echo", "outcome", "success")
+                        .timer()
+                        .count())
+                .isEqualTo(1L);
+        assertThat(metrics.get("loadup.http.calls")
+                        .tags("client", "target", "operation", "fail", "outcome", "failure")
+                        .timer()
+                        .count())
+                .isEqualTo(1L);
     }
 
     @Test
@@ -187,6 +207,9 @@ class HttpServiceClientsTest {
     void stop() {
         if (http != null) {
             http.close();
+        }
+        if (metrics != null) {
+            metrics.close();
         }
         if (server != null) {
             server.stop(0);

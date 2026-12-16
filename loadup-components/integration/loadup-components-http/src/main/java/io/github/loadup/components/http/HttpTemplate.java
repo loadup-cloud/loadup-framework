@@ -330,20 +330,27 @@ public final class HttpTemplate implements AutoCloseable {
         }
     }
 
-    <S, T> T withServiceClient(String name, HttpServiceClients.Binding<S> binding, Function<S, T> action) {
+    <S, T> T withServiceClient(
+            String name, HttpServiceClients.Binding<S> binding, String operation, Function<S, T> action) {
         RuntimeClient runtime = acquireClient(name);
+        long started = System.nanoTime();
+        String outcome = "failure";
         try {
             Supplier<T> invocation = () -> action.apply(binding.target(version, runtime::createServiceProxy));
             var deadline = DeadlineContext.currentDeadlineNanos();
+            T result;
             if (deadline.isPresent()) {
-                return new HttpExchangeDeadline(deadline.getAsLong())
+                result = new HttpExchangeDeadline(deadline.getAsLong())
                         .run(
                                 runtime.deadlineSlots(),
                                 runtime.config().acquireTimeout(),
                                 runtime.poolMetrics(),
                                 invocation);
+            } else {
+                result = invocation.get();
             }
-            return invocation.get();
+            outcome = "success";
+            return result;
         } catch (ResourceAccessException failure) {
             throw classify(failure);
         } catch (HttpMessageNotWritableException failure) {
@@ -353,7 +360,14 @@ public final class HttpTemplate implements AutoCloseable {
         } catch (RestClientException failure) {
             throw new HttpCallException(HttpCallException.Kind.RESPONSE_DECODING);
         } finally {
-            lock.readLock().unlock();
+            try {
+                if (operation != null && metrics != null) {
+                    metrics.timer("loadup.http.calls", "client", name, "operation", operation, "outcome", outcome)
+                            .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+                }
+            } finally {
+                lock.readLock().unlock();
+            }
         }
     }
 
