@@ -85,6 +85,10 @@ HttpTemplate.serviceClient 提供标准接口代理；内部仍由 HttpServicePr
 整个标准调用在读锁内完成，写锁等待调用结束后才关闭旧池；业务身份由方法参数或 HttpCredentialProvider 当次解析，
 没有额外 ThreadLocal/token 缓存。内部入口鉴权和业务错误白名单属于应用，不属于传输组件。
 
+调用方可用 `HttpTemplate.withDeadline` 为当前线程发起的同步 Service Client 调用绑定基于 `System.nanoTime()` 的总预算，
+嵌套预算取最早截止时间。每次代理调用通过现有交换截止机制执行，预算覆盖代理调用、凭证解析、连接池等待和完整响应读取，
+超时取消在途请求且不自动重试；外层业务处理与调用后的本地提交不在预算内。
+
 ## 应用名约定与隐式客户端
 
 `HttpProperties.default-port`（默认 8080）和客户端名共同定义内部目标约定：省略 `base-url` 的客户端按

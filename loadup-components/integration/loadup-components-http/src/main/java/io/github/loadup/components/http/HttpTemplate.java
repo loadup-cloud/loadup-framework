@@ -27,6 +27,7 @@ import java.net.URI;
 import java.net.UnknownHostException;
 import java.net.http.HttpTimeoutException;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -77,6 +78,7 @@ public final class HttpTemplate implements AutoCloseable {
     private final DeploymentIdentity deploymentIdentity;
     private static final String DEPLOYMENT_HEADER = "X-Tenant-Code";
     private static final Pattern BEARER_TOKEN = Pattern.compile("[A-Za-z0-9._~+/-]+=*");
+    private static final ScopedValue<Long> CALL_DEADLINE = ScopedValue.newInstance();
     private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private Map<String, RuntimeClient> clients = Map.of();
     private Map<String, RuntimeClient> conventionalClients = Map.of();
@@ -310,10 +312,47 @@ public final class HttpTemplate implements AutoCloseable {
         return HttpServiceClients.create(this, client, serviceType, Objects.requireNonNull(accessToken));
     }
 
+    /**
+     * Runs service-client calls made synchronously by {@code call} within one caller-owned total
+     * budget based on {@link System#nanoTime()}. Nested calls keep the earliest deadline.
+     */
+    public <T> T withDeadline(Duration budget, Supplier<T> call) {
+        if (budget == null || budget.isZero() || budget.isNegative()) {
+            throw new IllegalArgumentException("HTTP deadline budget must be positive");
+        }
+        if (call == null) {
+            throw new IllegalArgumentException("call is required");
+        }
+        long nanos;
+        try {
+            nanos = budget.toNanos();
+        } catch (ArithmeticException overflow) {
+            throw new IllegalArgumentException("HTTP deadline budget is out of range");
+        }
+        long limit;
+        try {
+            limit = Math.addExact(System.nanoTime(), nanos);
+        } catch (ArithmeticException overflow) {
+            limit = Long.MAX_VALUE;
+        }
+        long deadline = CALL_DEADLINE.isBound() ? Math.min(CALL_DEADLINE.get(), limit) : limit;
+        try {
+            return ScopedValue.where(CALL_DEADLINE, deadline).call(call::get);
+        } catch (RuntimeException | Error failure) {
+            throw failure;
+        } catch (Exception impossible) {
+            throw new IllegalStateException("HTTP deadline call failed");
+        }
+    }
+
     <S, T> T withServiceClient(String name, HttpServiceClients.Binding<S> binding, Function<S, T> action) {
         RuntimeClient runtime = acquireClient(name);
         try {
-            return action.apply(binding.target(version, runtime::createServiceProxy));
+            Supplier<T> invocation = () -> action.apply(binding.target(version, runtime::createServiceProxy));
+            if (CALL_DEADLINE.isBound()) {
+                return new HttpExchangeDeadline(CALL_DEADLINE.get()).run(runtime.deadlineSlots(), invocation);
+            }
+            return invocation.get();
         } catch (ResourceAccessException failure) {
             throw classify(failure);
         } catch (HttpMessageNotWritableException failure) {

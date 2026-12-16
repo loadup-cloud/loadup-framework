@@ -214,6 +214,45 @@ class HttpTemplateTest {
     }
 
     @Test
+    void serviceClientCallsHonorCallerDeadlineBudgetAndCancelInFlightRequest() throws Exception {
+        var service = http.serviceClient("test", DeploymentEchoService.class);
+        assertThat(http.withDeadline(Duration.ofSeconds(2), () -> service.echo("local", "first")))
+                .isEqualTo("first");
+        assertThatThrownBy(() -> http.withDeadline(Duration.ZERO, () -> service.echo("local", "never")))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> http.withDeadline(Duration.ofSeconds(1), null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(calls).hasValue(1);
+
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        server.removeContext("/echo");
+        server.createContext("/echo", exchange -> {
+            calls.incrementAndGet();
+            exchange.getRequestBody().readAllBytes();
+            entered.countDown();
+            try {
+                release.await(5, TimeUnit.SECONDS);
+                exchange.sendResponseHeaders(204, -1);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        try {
+            assertThatThrownBy(() -> http.withDeadline(Duration.ofMillis(200), () -> service.echo("local", "blocked")))
+                    .isInstanceOfSatisfying(
+                            HttpCallException.class,
+                            failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
+            assertThat(entered.getCount()).isZero();
+            assertThat(calls).hasValue(2);
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
     void cancelsAnActiveRequestAtTheOverallDeadline() throws Exception {
         var entered = new CountDownLatch(1);
         var release = new CountDownLatch(1);
