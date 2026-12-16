@@ -279,6 +279,80 @@ class CallDeadlinePropagationTest {
         }
     }
 
+    @Test
+    void frozenDownstreamJvmStillTimesOutAndReleasesPoolSlot() throws Exception {
+        Process process = startChildServer();
+        try {
+            int port = awaitChildPort(process);
+            var metrics = new SimpleMeterRegistry();
+            try {
+                var identity = new DeploymentIdentity("test-deployment");
+                var client = new HttpProperties.Client(
+                        URI.create("http://127.0.0.1:" + port),
+                        true,
+                        Duration.ofSeconds(1),
+                        Duration.ofSeconds(5),
+                        Duration.ofMillis(200),
+                        1,
+                        1,
+                        1024,
+                        1024L,
+                        null,
+                        null,
+                        true,
+                        null,
+                        null,
+                        Map.of(
+                                "slow", new HttpProperties.Operation(HttpMethod.GET, "/api/slow", null),
+                                "deadline", new HttpProperties.Operation(HttpMethod.GET, "/api/deadline", null)));
+                var http = new HttpTemplate(
+                        new HttpProperties(Map.of("internal", client)),
+                        RestClient::builder,
+                        JsonMapper.builder().build(),
+                        null,
+                        null,
+                        metrics,
+                        "frozen-peer",
+                        identity);
+                try (http;
+                        var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+                    var service = http.serviceClient("internal", DeadlineProbe.class);
+                    long started = System.nanoTime();
+                    var outcome = executor.submit(() -> {
+                        try {
+                            http.withDeadline(Duration.ofMillis(700), service::slow);
+                            return null;
+                        } catch (Throwable failure) {
+                            return failure;
+                        }
+                    });
+                    Thread.sleep(Duration.ofMillis(250));
+                    assertThat(outcome.isDone()).isFalse();
+                    signal(process, "STOP");
+                    assertThat(outcome.get(3, TimeUnit.SECONDS))
+                            .isInstanceOfSatisfying(
+                                    HttpCallException.class,
+                                    failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.TIMEOUT));
+                    assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(2));
+                    assertThat(metrics.get("loadup.http.pool.leased").gauge().value())
+                            .isZero();
+                }
+            } finally {
+                metrics.close();
+            }
+        } finally {
+            signal(process, "CONT");
+            close(process);
+        }
+    }
+
+    private static void signal(Process process, String signal) throws IOException, InterruptedException {
+        new ProcessBuilder("kill", "-" + signal, Long.toString(process.pid()))
+                .inheritIO()
+                .start()
+                .waitFor();
+    }
+
     private static void close(Process process) throws IOException, InterruptedException {
         process.getOutputStream().close();
         if (!process.waitFor(10, TimeUnit.SECONDS)) {
