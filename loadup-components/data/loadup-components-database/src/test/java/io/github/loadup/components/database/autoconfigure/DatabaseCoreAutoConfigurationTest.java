@@ -33,7 +33,8 @@ import org.springframework.data.jdbc.core.mapping.JdbcMappingContext;
 
 class DatabaseCoreAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
-            .withConfiguration(AutoConfigurations.of(DatabaseCoreAutoConfiguration.class));
+            .withConfiguration(AutoConfigurations.of(
+                    DatabaseCoreAutoConfiguration.class, DatabaseAuditingAutoConfiguration.class));
 
     @Test
     void readsTheSchemaFromTheSingleConfiguredProperty() {
