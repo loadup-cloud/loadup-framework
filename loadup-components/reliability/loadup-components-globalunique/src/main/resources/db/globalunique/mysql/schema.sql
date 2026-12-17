@@ -8,9 +8,8 @@ CREATE TABLE IF NOT EXISTS loadup_global_unique
     request_data MEDIUMTEXT,
     created_at   DATETIME(6)  NOT NULL,
     updated_at   DATETIME(6)  NOT NULL,
-    deleted      BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     UNIQUE KEY uk_loadup_global_unique_scope (biz_type, unique_key),
-    KEY idx_loadup_global_unique_biz (deleted, biz_type, biz_id),
+    KEY idx_loadup_global_unique_biz (biz_type, biz_id),
     KEY idx_loadup_global_unique_created_at (created_at)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_bin;

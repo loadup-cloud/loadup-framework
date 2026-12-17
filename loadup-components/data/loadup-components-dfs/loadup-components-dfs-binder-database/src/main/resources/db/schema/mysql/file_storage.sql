@@ -7,6 +7,5 @@ CREATE TABLE IF NOT EXISTS dfs_file
     content       MEDIUMBLOB        NOT NULL,
     metadata_json TEXT,
     created_at    DATETIME(6) NOT NULL,
-    updated_at    DATETIME(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at    DATETIME(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;

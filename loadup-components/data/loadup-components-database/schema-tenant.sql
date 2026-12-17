@@ -10,9 +10,8 @@ CREATE TABLE IF NOT EXISTS loadup_tenant_registry
     status      SMALLINT                       NOT NULL DEFAULT 1,
     created_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at  TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted     BOOLEAN                        NOT NULL DEFAULT FALSE,
     CONSTRAINT chk_loadup_tenant_schema_name CHECK (schema_name ~ '^[a-z_][a-z0-9_]{0,62}$')
 );
 
-CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_tenant_code ON loadup_tenant_registry (tenant_code) WHERE deleted = FALSE;
-CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_tenant_schema ON loadup_tenant_registry (schema_name) WHERE deleted = FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_tenant_code ON loadup_tenant_registry (tenant_code);
+CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_tenant_schema ON loadup_tenant_registry (schema_name);

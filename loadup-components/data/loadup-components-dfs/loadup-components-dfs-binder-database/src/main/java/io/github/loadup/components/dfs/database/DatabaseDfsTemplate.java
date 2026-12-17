@@ -73,9 +73,9 @@ public class DatabaseDfsTemplate implements DfsTemplate {
                     uploadedAt);
             jdbc.update("""
                     INSERT INTO dfs_file
-                        (id, filename, file_size, content_type, content, metadata_json, created_at, updated_at, deleted)
+                        (id, filename, file_size, content_type, content, metadata_json, created_at, updated_at)
                     VALUES
-                        (:id, :filename, :fileSize, :contentType, :content, :metadataJson, :createdAt, :updatedAt, FALSE)
+                        (:id, :filename, :fileSize, :contentType, :content, :metadataJson, :createdAt, :updatedAt)
                     """, new BeanPropertySqlParameterSource(file));
             return toMetadata(file);
         } catch (IOException | JacksonException e) {
@@ -92,16 +92,13 @@ public class DatabaseDfsTemplate implements DfsTemplate {
 
     @Override
     public boolean delete(String fileId) {
-        return jdbc.update(
-                        "UPDATE dfs_file SET deleted = TRUE, updated_at = :now WHERE id = :id AND deleted = FALSE",
-                        new MapSqlParameterSource("id", fileId).addValue("now", LocalDateTime.now(clock)))
-                > 0;
+        return jdbc.update("DELETE FROM dfs_file WHERE id = :id", new MapSqlParameterSource("id", fileId)) > 0;
     }
 
     @Override
     public boolean exists(String fileId) {
         return jdbc.queryForObject(
-                        "SELECT COUNT(*) FROM dfs_file WHERE id = :id AND deleted = FALSE",
+                        "SELECT COUNT(*) FROM dfs_file WHERE id = :id",
                         new MapSqlParameterSource("id", fileId),
                         Long.class)
                 > 0;
@@ -116,8 +113,8 @@ public class DatabaseDfsTemplate implements DfsTemplate {
         return jdbc
                 .query(
                         """
-                        SELECT id, filename, file_size, content_type, content, metadata_json, created_at, updated_at, deleted
-                        FROM dfs_file WHERE id = :id AND deleted = FALSE
+                        SELECT id, filename, file_size, content_type, content, metadata_json, created_at, updated_at
+                        FROM dfs_file WHERE id = :id
                         """,
                         new MapSqlParameterSource("id", fileId),
                         BeanPropertyRowMapper.newInstance(DfsFileInsert.class))

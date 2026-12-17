@@ -4,26 +4,24 @@
 -- Does not create or update Flyway history.
 
 -- BEGIN loadup-components/data/loadup-components-database/src/main/resources/db/sequence/mysql/schema.sql
--- SHA-256: 4ee5dad2b661c86c52be49050dd938c4bb04edaf12757613bdba6923e7f9cd80
+-- SHA-256: f94c16c03c865007756dd5c681082a78ae6ab7883bb9a7945490a0eea7b0e40f
 -- MySQL 8 sequence allocation schema.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64)  NOT NULL,
     created_at    DATETIME(6)  NOT NULL,
     updated_at    DATETIME(6)  NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) NOT NULL,
     max_allocated BIGINT       NOT NULL,
     max_value     BIGINT       NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET ascii COLLATE ascii_bin;
 -- END loadup-components/data/loadup-components-database/src/main/resources/db/sequence/mysql/schema.sql
 
 -- BEGIN loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/mysql/file_storage.sql
--- SHA-256: 0b886f85dd7a52917984ef0d1300b317b861ef5151f164bdc6dfcf0e6ec6e166
+-- SHA-256: 83793792edf117fea5beec43e11e6dbfd880f526039a21dd92db84ca342d5373
 CREATE TABLE IF NOT EXISTS dfs_file
 (
     id            VARCHAR(64) PRIMARY KEY,
@@ -33,13 +31,12 @@ CREATE TABLE IF NOT EXISTS dfs_file
     content       MEDIUMBLOB        NOT NULL,
     metadata_json TEXT,
     created_at    DATETIME(6) NOT NULL,
-    updated_at    DATETIME(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at    DATETIME(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 -- END loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/mysql/file_storage.sql
 
 -- BEGIN loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/globalunique/mysql/schema.sql
--- SHA-256: d888579bc84b77e52470ab6780a25e10c39eef791c468178b1eb6e54a0817959
+-- SHA-256: 4cbc5f0ec5a174e8cc5a70094d99b2027326538de5f877cc5a85565459626a5f
 -- MySQL 8 initial schema.
 CREATE TABLE IF NOT EXISTS loadup_global_unique
 (
@@ -50,10 +47,9 @@ CREATE TABLE IF NOT EXISTS loadup_global_unique
     request_data MEDIUMTEXT,
     created_at   DATETIME(6)  NOT NULL,
     updated_at   DATETIME(6)  NOT NULL,
-    deleted      BOOLEAN      NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     UNIQUE KEY uk_loadup_global_unique_scope (biz_type, unique_key),
-    KEY idx_loadup_global_unique_biz (deleted, biz_type, biz_id),
+    KEY idx_loadup_global_unique_biz (biz_type, biz_id),
     KEY idx_loadup_global_unique_created_at (created_at)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_0900_bin;
 -- END loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/globalunique/mysql/schema.sql
@@ -92,25 +88,24 @@ CREATE INDEX loadup_task_operation ON loadup_task_operation(task_id);
 -- END loadup-components/reliability/loadup-components-task/src/main/resources/db/task/mysql/schema.sql
 
 -- BEGIN loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/mysql/kms_key_file.sql
--- SHA-256: 50184fd0185e904fd4a1d2086ac3e9e0edadf574b230a5c24f9f2026a564a7f8
+-- SHA-256: 2a3272eedf1ddc189b8fe9c29e4c960e3b5bec4752a27a965f7696f388950bd1
 CREATE TABLE IF NOT EXISTS kms_key_file
 (
     id         VARCHAR(64) PRIMARY KEY,
     content    MEDIUMBLOB        NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 4194304),
     created_at DATETIME(6) NOT NULL,
     updated_at DATETIME(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE
+    retired_at DATETIME(6)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 -- END loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/mysql/kms_key_file.sql
 
 -- BEGIN loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/mysql/kms_secret.sql
--- SHA-256: d94a0ce15569a5f48f169dea983badb9b4210caeac0d6ed1ceaea2cb7b1a6d52
+-- SHA-256: 209c5c7b2375022dea0e3f5c59e6a4dc6b89718d43913a07d122344c48141af3
 CREATE TABLE IF NOT EXISTS kms_secret
 (
     id         VARCHAR(64) NOT NULL PRIMARY KEY,
     ciphertext MEDIUMTEXT        NOT NULL CHECK (char_length(ciphertext) BETWEEN 1 AND 42000),
     created_at DATETIME(6) NOT NULL,
-    updated_at DATETIME(6) NOT NULL,
-    deleted    BOOLEAN     NOT NULL DEFAULT FALSE
+    updated_at DATETIME(6) NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
 -- END loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/mysql/kms_secret.sql

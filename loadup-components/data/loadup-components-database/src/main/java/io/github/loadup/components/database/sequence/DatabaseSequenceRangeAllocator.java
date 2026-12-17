@@ -38,8 +38,8 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
 
     private static final String INSERT_ALLOCATION = """
             INSERT INTO %s
-                (id, created_at, updated_at, deleted, scope_key, max_allocated, max_value)
-            VALUES (?, ?, ?, FALSE, ?, 0, ?)
+                (id, created_at, updated_at, scope_key, max_allocated, max_value)
+            VALUES (?, ?, ?, ?, 0, ?)
             """;
 
     private final JdbcTemplate jdbc;
@@ -56,12 +56,12 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
         this.clock = clock;
         insertAllocation = insertAllocationSql(JdbcDialect.detect(jdbc), tableName);
         selectAllocation = """
-                SELECT max_allocated, max_value, deleted FROM %s
+                SELECT max_allocated, max_value FROM %s
                 WHERE scope_key = ? FOR UPDATE
                 """.formatted(tableName);
         updateAllocation = """
                 UPDATE %s SET max_allocated = ?, updated_at = ?
-                WHERE scope_key = ? AND max_allocated = ? AND deleted = FALSE
+                WHERE scope_key = ? AND max_allocated = ?
                 """.formatted(tableName);
         transaction = new TransactionTemplate(manager);
         transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -106,10 +106,9 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
         jdbc.update(insertAllocation, ALLOCATION_IDS.generate(), now, now, scope.key(), scope.maximum());
         Allocation row = jdbc.queryForObject(
                 selectAllocation,
-                (rs, index) ->
-                        new Allocation(rs.getLong("max_allocated"), rs.getLong("max_value"), rs.getBoolean("deleted")),
+                (rs, index) -> new Allocation(rs.getLong("max_allocated"), rs.getLong("max_value")),
                 scope.key());
-        if (row == null || row.deleted() || row.allocated() < 0 || row.allocated() > row.maximum()) {
+        if (row == null || row.allocated() < 0 || row.allocated() > row.maximum()) {
             throw new CommonException(DatabaseResultCodeEnum.CORRUPT_STATE);
         }
         if (row.maximum() != scope.maximum()) {
@@ -126,5 +125,5 @@ public final class DatabaseSequenceRangeAllocator implements SequenceRangeAlloca
         return new SequenceRange(first, last);
     }
 
-    private record Allocation(long allocated, long maximum, boolean deleted) {}
+    private record Allocation(long allocated, long maximum) {}
 }

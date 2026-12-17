@@ -4,26 +4,24 @@
 -- Does not create or update Flyway history.
 
 -- BEGIN loadup-components/data/loadup-components-database/src/main/resources/db/sequence/pg/schema.sql
--- SHA-256: 16196a13fa142ceaddbc2e08cc9ba360ab18fc3f7de99720065ab432e4f82dff
+-- SHA-256: fc8b9e3cbb23699c46426512b042ce1dddf9572405b457b64376b6fa03287ea0
 -- PostgreSQL sequence allocation schema.
 CREATE TABLE IF NOT EXISTS loadup_sequence_allocation
 (
     id            VARCHAR(64) COLLATE "C"        NOT NULL,
     created_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at    TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted       BOOLEAN                        NOT NULL DEFAULT FALSE,
     scope_key     VARCHAR(160) COLLATE "C"        NOT NULL,
     max_allocated BIGINT                         NOT NULL,
     max_value     BIGINT                         NOT NULL,
     PRIMARY KEY (id),
     CONSTRAINT uk_loadup_sequence_scope UNIQUE (scope_key),
-    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0),
-    CONSTRAINT chk_loadup_sequence_deleted CHECK (NOT deleted)
+    CONSTRAINT chk_loadup_sequence_bounds CHECK (max_allocated >= 0 AND max_allocated <= max_value AND max_value > 0)
 );
 -- END loadup-components/data/loadup-components-database/src/main/resources/db/sequence/pg/schema.sql
 
 -- BEGIN loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/file_storage.sql
--- SHA-256: 54ba8c88d4428fdf1b1e1a3b044bd1e171e5e51c146b3980404ef35ec21f0d02
+-- SHA-256: 32e2d8ea63993dcb84ea9b944773bc0a51952f1371ab0dde84b2a437cc246106
 CREATE TABLE IF NOT EXISTS dfs_file
 (
     id            VARCHAR(64) PRIMARY KEY,
@@ -33,13 +31,12 @@ CREATE TABLE IF NOT EXISTS dfs_file
     content       BYTEA        NOT NULL,
     metadata_json TEXT,
     created_at    TIMESTAMP(6) NOT NULL,
-    updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at    TIMESTAMP(6) NOT NULL
 );
 -- END loadup-components/data/loadup-components-dfs/loadup-components-dfs-binder-database/src/main/resources/db/schema/file_storage.sql
 
 -- BEGIN loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/schema/global_unique.sql
--- SHA-256: 9e98ff22ededccbc188217dad71c59c7d0dc40b4ae71c8a3ea25a2c7abb3aaf5
+-- SHA-256: 3adaeec0e2c7bef46d85c4fa9ba5cdd4e1933058d4febc3c6e216ca435aba752
 -- PostgreSQL initial schema.
 
 CREATE TABLE IF NOT EXISTS loadup_global_unique
@@ -52,13 +49,12 @@ CREATE TABLE IF NOT EXISTS loadup_global_unique
     request_data TEXT                                    DEFAULT NULL,
     created_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
     updated_at   TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted      BOOLEAN                        NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id)
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_loadup_global_unique_scope ON loadup_global_unique (biz_type, unique_key);
 
-CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_biz ON loadup_global_unique (deleted, biz_type, biz_id);
+CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_biz ON loadup_global_unique (biz_type, biz_id);
 
 CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_created_at ON loadup_global_unique (created_at);
 -- END loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/schema/global_unique.sql
@@ -97,25 +93,24 @@ CREATE INDEX idx_loadup_task_operation_task_id ON loadup_task_operation(task_id)
 -- END loadup-components/reliability/loadup-components-task/src/main/resources/db/task/pg/schema.sql
 
 -- BEGIN loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/kms_key_file.sql
--- SHA-256: 4b96b56aace48c5a5169b30b840d093e9c018b210bfe7bbb04293c5770837477
+-- SHA-256: f49aef302d8e08725a59bd06d67f44d01362307279a52ffbfdbadbb259b13a9a
 CREATE TABLE IF NOT EXISTS kms_key_file
 (
     id         VARCHAR(64) PRIMARY KEY,
     content    BYTEA        NOT NULL CHECK (octet_length(content) BETWEEN 1 AND 4194304),
     created_at TIMESTAMP(6) NOT NULL,
     updated_at TIMESTAMP(6) NOT NULL,
-    deleted    BOOLEAN      NOT NULL DEFAULT FALSE
+    retired_at TIMESTAMP(6)
 );
 -- END loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/kms_key_file.sql
 
 -- BEGIN loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/kms_secret.sql
--- SHA-256: 9a279c2033fca733a1a27ed11bcc5ee456e8982ed278958fdfba859e57232dfd
+-- SHA-256: b679c78bcaf0124174307e0a653cc39ff8a8136ec371d604c6fd7713fc39aafa
 CREATE TABLE IF NOT EXISTS kms_secret
 (
     id         VARCHAR(64) NOT NULL PRIMARY KEY,
     ciphertext TEXT        NOT NULL CHECK (char_length(ciphertext) BETWEEN 1 AND 42000),
     created_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL,
-    deleted    BOOLEAN     NOT NULL DEFAULT FALSE
+    updated_at TIMESTAMP(6) WITHOUT TIME ZONE NOT NULL
 );
 -- END loadup-components/security/loadup-components-kms/loadup-components-kms-binder-database/src/main/resources/db/schema/kms_secret.sql

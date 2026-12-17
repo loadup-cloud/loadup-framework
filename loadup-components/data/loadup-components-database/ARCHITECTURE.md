@@ -2,7 +2,7 @@
 
 ## 持久化边界
 
-组件为 Spring Data JDBC 和 Spring JDBC 提供持久化约定、共享事务、固定 schema、Flyway 装配以及 ID 和序列能力。宿主选择数据源、驱动和部署迁移。简单单表查询和写入可使用 Repository 与 `JdbcAggregateTemplate`，复杂筛选、加锁、条件更新与批处理使用参数化 JDBC。
+组件为 Spring Data JDBC 和 Spring JDBC 提供持久化约定、共享事务、固定 schema、Flyway 装配以及 ID 和序列能力。宿主选择数据源、驱动和部署迁移。简单单表查询和写入可使用 Repository 与 `JdbcAggregateTemplate`，由自动审计维护创建和更新时间；复杂筛选、加锁、条件更新、批处理及手写 SQL 使用参数化 JDBC，显式维护审计和业务时间。
 
 ```mermaid
 flowchart TD
@@ -19,17 +19,19 @@ flowchart TD
     Flyway --> Schema
 ```
 
-`BaseDO` 维护公共字段。应用显式分配主键。审计时间使用共享业务 Clock 及其时区。
+`BaseDO` 维护公共字段并实现 `Persistable<String>`。应用显式分配主键。自动审计在存在 `JdbcMappingContext` 时通过 `@EnableJdbcAuditing` 启用，由 `ClockDateTimeProvider`（Bean 名 `loadupJdbcDateTimeProvider`）使用共享业务 Clock 及其时区。
 
 | 字段 | 列 | 类型 | 行为 |
 | --- | --- | --- | --- |
 | `id` | `id` | `VARCHAR(64)` | 显式赋值，Spring Data `@Id` 映射 |
-| `createdAt` | `created_at` | `TIMESTAMP(6)` | 插入时写入 |
-| `updatedAt` | `updated_at` | `TIMESTAMP(6)` | 插入与更新时写入 |
+| `createdAt` | `created_at` | `TIMESTAMP(6)` | `@CreatedDate`，聚合插入时自动写入，更新保持原值 |
+| `updatedAt` | `updated_at` | `TIMESTAMP(6)` | `@LastModifiedDate`，聚合插入和更新时自动写入 |
+
+`BaseDO.isNew()` 以 `id == null || createdAt == null` 判断新记录，使预分配 ID 的聚合走插入并写入创建时间；加载或已写入的记录走更新并保留创建时间。手写 SQL 不经过审计回调，必须显式设置 `created_at`/`updated_at`，业务时间字段始终显式赋值。
 
 ## 事务
 
-宿主按模块配置 Repository 扫描。两种访问路径共用 DataSource 和 Spring JDBC 事务管理器。业务 Gateway 显式设置 ID 和审计时间。需要逻辑删除的表声明自己的业务状态和 SQL 条件。
+宿主按模块配置 Repository 扫描。两种访问路径共用 DataSource 和 Spring JDBC 事务管理器。Spring Data JDBC 聚合写入由自动审计维护创建和更新时间，业务 Gateway 显式设置 ID 和业务时间；手写 SQL 显式维护审计时间和业务时间。条件更新保持原子 SQL 和影响行数检查，不以自动审计替代。需要逻辑删除的表声明自己的业务状态和 SQL 条件。
 
 ## 固定 schema 与迁移归属
 

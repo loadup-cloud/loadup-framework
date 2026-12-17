@@ -44,8 +44,8 @@ public final class DatabaseKmsSecretStore implements KeyStoreKmsSecretManager.St
         try {
             int inserted = insertTransaction.execute(
                     status -> jdbc.sql("""
-                        INSERT INTO kms_secret (id, ciphertext, created_at, updated_at, deleted)
-                        VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)
+                        INSERT INTO kms_secret (id, ciphertext, created_at, updated_at)
+                        VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                         """).param(id).param(ciphertext).update());
             return inserted == 1;
         } catch (DuplicateKeyException duplicate) {
@@ -60,7 +60,7 @@ public final class DatabaseKmsSecretStore implements KeyStoreKmsSecretManager.St
         try {
             return jdbc.sql("""
                 UPDATE kms_secret SET ciphertext = ?, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND deleted = FALSE
+                WHERE id = ?
                 """).param(ciphertext).param(id).update() == 1;
         } catch (DataAccessException failure) {
             throw new KmsException(KmsException.Code.UNAVAILABLE);
@@ -70,7 +70,7 @@ public final class DatabaseKmsSecretStore implements KeyStoreKmsSecretManager.St
     @Override
     public Optional<String> get(String id) {
         try {
-            return jdbc.sql("SELECT ciphertext FROM kms_secret WHERE id = ? AND deleted = FALSE")
+            return jdbc.sql("SELECT ciphertext FROM kms_secret WHERE id = ?")
                     .param(id)
                     .query(String.class)
                     .optional();

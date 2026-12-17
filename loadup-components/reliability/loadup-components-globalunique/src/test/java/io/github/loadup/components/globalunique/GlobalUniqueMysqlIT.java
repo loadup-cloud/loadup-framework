@@ -75,16 +75,15 @@ class GlobalUniqueMysqlIT {
     }
 
     @Test
-    void idCollisionsAndDeletedClaimsRemainErrors(
+    void idCollisionsRaiseErrorsAndDuplicateClaimsReturnFalse(
             @Autowired JdbcTemplate jdbc, @Autowired Clock clock, @Autowired GlobalUniqueProperties properties) {
         var template = new DefaultGlobalUniqueTemplate(jdbc, () -> "fixed-id", clock, properties);
         var otherId = new DefaultGlobalUniqueTemplate(jdbc, () -> "other-id", clock, properties);
 
         assertThat(template.claim("ORDER", "reserved")).isTrue();
         assertThatThrownBy(() -> template.claim("ORDER", "other")).isInstanceOf(DuplicateKeyException.class);
-        jdbc.update("UPDATE ops_global_unique SET deleted = TRUE WHERE id = ?", "fixed-id");
-        assertThat(otherId.find("ORDER", "reserved")).isEmpty();
-        assertThatThrownBy(() -> otherId.claim("ORDER", "reserved")).isInstanceOf(DuplicateKeyException.class);
+        assertThat(otherId.find("ORDER", "reserved")).isPresent();
+        assertThat(otherId.claim("ORDER", "reserved")).isFalse();
     }
 
     @TestConfiguration(proxyBeanMethods = false)

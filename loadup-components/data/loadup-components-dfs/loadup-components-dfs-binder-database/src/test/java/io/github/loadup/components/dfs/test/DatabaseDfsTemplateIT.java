@@ -102,8 +102,8 @@ class DatabaseDfsTemplateIT {
         var now = LocalDateTime.now();
         jdbc.update(
                 "INSERT INTO dfs_file (id, filename, file_size, content_type, content, metadata_json, created_at,"
-                        + " updated_at, deleted) VALUES (:id, :filename, :fileSize, :contentType, :content, :metadataJson,"
-                        + " :createdAt, :updatedAt, FALSE)",
+                        + " updated_at) VALUES (:id, :filename, :fileSize, :contentType, :content, :metadataJson,"
+                        + " :createdAt, :updatedAt)",
                 new MapSqlParameterSource()
                         .addValue("id", fileId)
                         .addValue("filename", "legacy.txt")

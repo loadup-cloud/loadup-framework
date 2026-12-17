@@ -20,13 +20,13 @@ import io.github.loadup.components.database.jdbc.JdbcDialect;
 record GlobalUniqueSql(JdbcDialect dbType, String insert, String find, String findConflict) {
     private static final String INSERT = """
             INSERT INTO loadup_global_unique
-                (id, biz_type, unique_key, biz_id, request_data, created_at, updated_at, deleted)
-            VALUES (?, ?, ?, ?, ?, ?, ?, FALSE)
+                (id, biz_type, unique_key, biz_id, request_data, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             """;
     private static final String FIND = """
             SELECT id, biz_type, unique_key, biz_id, request_data, created_at, updated_at
             FROM loadup_global_unique
-            WHERE biz_type = ? AND unique_key = ? AND deleted = FALSE
+            WHERE biz_type = ? AND unique_key = ?
             """;
 
     static GlobalUniqueSql from(GlobalUniqueProperties properties, JdbcDialect dbType) {

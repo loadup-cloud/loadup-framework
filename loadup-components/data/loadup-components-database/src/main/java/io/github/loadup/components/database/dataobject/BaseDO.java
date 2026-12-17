@@ -17,16 +17,21 @@ package io.github.loadup.components.database.dataobject;
 
 import io.github.loadup.commons.json.ToStringAsJson;
 import java.time.LocalDateTime;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.domain.Persistable;
 
 /** Base class for persistence data objects. */
-public abstract class BaseDO {
+public abstract class BaseDO implements Persistable<String> {
 
     @Id
     private String id;
 
+    @CreatedDate
     private LocalDateTime createdAt;
 
+    @LastModifiedDate
     private LocalDateTime updatedAt;
 
     @Override
@@ -34,12 +39,18 @@ public abstract class BaseDO {
         return ToStringAsJson.reflectionToString(this);
     }
 
+    @Override
     public String getId() {
         return this.id;
     }
 
     public void setId(String id) {
         this.id = id;
+    }
+
+    @Override
+    public boolean isNew() {
+        return this.id == null || this.createdAt == null;
     }
 
     public LocalDateTime getCreatedAt() {

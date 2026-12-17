@@ -6,8 +6,7 @@ REVOKE ALL ON SCHEMA task_isolation_a, task_isolation_b FROM PUBLIC;
 CREATE TABLE task_isolation_a.business_probe (
     id VARCHAR(64) PRIMARY KEY,
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted BOOLEAN NOT NULL DEFAULT FALSE
+    updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE TABLE task_isolation_b.business_probe (LIKE task_isolation_a.business_probe INCLUDING ALL);
 GRANT USAGE ON SCHEMA task_isolation_a TO task_isolation_a;

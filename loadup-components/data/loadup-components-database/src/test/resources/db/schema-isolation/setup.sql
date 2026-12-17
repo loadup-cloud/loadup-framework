@@ -7,7 +7,6 @@ CREATE TABLE schema_isolation_a.business_probe (
     id VARCHAR(64) PRIMARY KEY,
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    deleted BOOLEAN NOT NULL DEFAULT FALSE,
     marker VARCHAR(64) NOT NULL
 );
 CREATE TABLE schema_isolation_b.business_probe (LIKE schema_isolation_a.business_probe INCLUDING ALL);

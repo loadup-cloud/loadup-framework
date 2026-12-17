@@ -51,7 +51,7 @@ public class SequenceProperties {
     }
 
     private void validateTablePrefix() {
-        // Leave room for chk_<prefix>sequence_deleted within PostgreSQL's 63-byte identifier limit.
+        // Keep table and constraint identifiers within PostgreSQL's 63-byte identifier limit.
         if (tablePrefix == null || !tablePrefix.matches("(?:[a-z][a-z0-9_]{0,42})?")) {
             throw new IllegalArgumentException("Invalid sequence table prefix");
         }

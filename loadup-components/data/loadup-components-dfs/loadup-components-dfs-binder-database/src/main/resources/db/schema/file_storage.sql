@@ -7,6 +7,5 @@ CREATE TABLE IF NOT EXISTS dfs_file
     content       BYTEA        NOT NULL,
     metadata_json TEXT,
     created_at    TIMESTAMP(6) NOT NULL,
-    updated_at    TIMESTAMP(6) NOT NULL,
-    deleted       BOOLEAN      NOT NULL DEFAULT FALSE
+    updated_at    TIMESTAMP(6) NOT NULL
 );

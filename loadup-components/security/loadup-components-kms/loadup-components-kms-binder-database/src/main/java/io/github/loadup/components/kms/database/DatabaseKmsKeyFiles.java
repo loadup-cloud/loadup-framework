@@ -51,8 +51,8 @@ public final class DatabaseKmsKeyFiles {
         try {
             open(content, storePassword, keyPassword);
             jdbc.sql("""
-                            INSERT INTO kms_key_file (id, content, created_at, updated_at, deleted)
-                            VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, FALSE)
+                            INSERT INTO kms_key_file (id, content, created_at, updated_at)
+                            VALUES (?, ?, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
                             """).param(id).param(content).update();
         } catch (DuplicateKeyException duplicate) {
             throw new IllegalStateException("KMS file ID already exists");
@@ -68,8 +68,8 @@ public final class DatabaseKmsKeyFiles {
         validateId(id);
         try {
             return jdbc.sql("""
-                            UPDATE kms_key_file SET deleted = TRUE, updated_at = CURRENT_TIMESTAMP
-                            WHERE id = ? AND deleted = FALSE
+                            UPDATE kms_key_file SET retired_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                            WHERE id = ? AND retired_at IS NULL
                             """).param(id).update() == 1;
         } catch (DataAccessException failure) {
             throw new KmsException(KmsException.Code.UNAVAILABLE);
@@ -80,7 +80,7 @@ public final class DatabaseKmsKeyFiles {
         validateId(id);
         byte[] content;
         try {
-            content = jdbc.sql("SELECT content FROM kms_key_file WHERE id = ? AND deleted = FALSE")
+            content = jdbc.sql("SELECT content FROM kms_key_file WHERE id = ? AND retired_at IS NULL")
                     .param(id)
                     .query((rs, row) -> rs.getBytes(1))
                     .optional()
