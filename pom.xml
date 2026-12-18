@@ -92,7 +92,7 @@
         <loadup.framework.version>${project.version}</loadup.framework.version>
 
         <!-- Flyway plugin support -->
-        <flyway.version>13.13.0</flyway.version>
+        <flyway.version>13.14.0</flyway.version>
 
         <!-- Skip flags -->
         <maven.deploy.skip>false</maven.deploy.skip>
