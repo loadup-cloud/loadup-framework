@@ -113,7 +113,7 @@
         <testcontainers.version>2.0.5</testcontainers.version>
         <datafaker.version>3.0.0</datafaker.version>
         <mockito.version>5.25.0</mockito.version>
-        <javers.version>7.13.0</javers.version>
+        <javers.version>7.14.0</javers.version>
         <jsonassert.version>1.5.3</jsonassert.version>
         <archunit.version>1.5.1</archunit.version>
         <spotbugs.version>4.10.5</spotbugs.version>
