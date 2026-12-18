@@ -42,7 +42,7 @@ Task、Scheduler 和 Transfer 使用同一数据源。部署身份通过 `Deploy
 ## 持久化接入
 
 1. 在 infrastructure 定义持久化对象。使用 Spring Data JDBC 映射时标注 `@Table`，继承映射 ID、创建时间和更新时间的 `BaseDO`。`BaseDO` 实现 `Persistable`，以 `id == null || createdAt == null` 判断新记录，使预先分配的字符串 ID 仍走插入路径并写入创建时间。
-2. 简单单表聚合写入使用窄 Repository 的 `save`/`saveAll` 或 `JdbcAggregateTemplate` 的 `insert`/`update`。组件在存在 `JdbcMappingContext` 时启用 Spring Data JDBC Auditing，自动审计使用共享 `Clock` 的时区写入 `created_at` 和 `updated_at`；更新只刷新 `updated_at`，创建时间保持不变。聚合写入的业务代码不再手动赋值审计时间。需要定制时间来源时可提供同名 `loadupJdbcDateTimeProvider` Bean。
+2. 简单单表聚合写入使用窄 Repository 的 `save`/`saveAll` 或 `JdbcAggregateTemplate` 的 `insert`/`update`。组件在存在 `JdbcMappingContext` 时启用 Spring Data JDBC Auditing，自动审计使用共享 `Clock` 的时区写入 `created_at` 和 `updated_at`；更新只刷新 `updated_at`，创建时间由 `@InsertOnlyProperty` 保护。多时钟应用以 `@Primary` 指定共享审计时钟，独立租约时钟按名称注入。聚合写入的业务代码不再手动赋值审计时间。需要定制时间来源时可提供同名 `loadupJdbcDateTimeProvider` Bean。
 3. 复杂筛选、显式投影、分页、行锁、条件更新及批处理使用 `JdbcClient` 或 `NamedParameterJdbcTemplate`。自动审计不处理手写 SQL：插入显式写入 `created_at`、`updated_at`，更新显式写入 `updated_at` 并保留原 `created_at`；支付、关闭、发布或过期等业务时间字段由业务显式赋值。绑定参数，固定或白名单化排序列，状态/版本条件更新必须检查影响行数；不得为自动填时间放弃原子条件更新。
 4. 由业务 SQL 决定删除。需要保留历史时显式定义状态与读写条件，删除记录使用 `DELETE`。显式写入复用 `IdGenerator` 和共享 `Clock`。
 

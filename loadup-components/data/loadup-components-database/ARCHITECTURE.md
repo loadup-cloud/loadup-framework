@@ -24,10 +24,12 @@ flowchart TD
 | 字段 | 列 | 类型 | 行为 |
 | --- | --- | --- | --- |
 | `id` | `id` | `VARCHAR(64)` | 显式赋值，Spring Data `@Id` 映射 |
-| `createdAt` | `created_at` | `TIMESTAMP(6)` | `@CreatedDate`，聚合插入时自动写入，更新保持原值 |
+| `createdAt` | `created_at` | `TIMESTAMP(6)` | `@CreatedDate` 与 `@InsertOnlyProperty`，聚合插入时写入，更新 SQL 排除该列 |
 | `updatedAt` | `updated_at` | `TIMESTAMP(6)` | `@LastModifiedDate`，聚合插入和更新时自动写入 |
 
 `BaseDO.isNew()` 以 `id == null || createdAt == null` 判断新记录，使预分配 ID 的聚合走插入并写入创建时间；加载或已写入的记录走更新并保留创建时间。手写 SQL 不经过审计回调，必须显式设置 `created_at`/`updated_at`，业务时间字段始终显式赋值。
+
+预分配 ID 且预填 createdAt 的历史记录会被 isNew 判为已有记录。确需导入时使用 JdbcAggregateTemplate.insert 并保留原创建时间。更新已有记录应先加载聚合，避免丢失创建时间。仅插入列约束保护数据库中的值，调用方修改过的对象需重新读取才能取得库中原值。多时钟宿主为共享 Clock 指定 @Primary，租约时钟独立注入。JdbcAuditingIT 覆盖单笔、批量、显式导入、多时钟及手写 SQL。
 
 ## 事务
 

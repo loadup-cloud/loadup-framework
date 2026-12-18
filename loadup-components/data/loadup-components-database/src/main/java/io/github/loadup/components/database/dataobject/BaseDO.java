@@ -21,6 +21,7 @@ import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.domain.Persistable;
+import org.springframework.data.relational.core.mapping.InsertOnlyProperty;
 
 /** Base class for persistence data objects. */
 public abstract class BaseDO implements Persistable<String> {
@@ -29,6 +30,7 @@ public abstract class BaseDO implements Persistable<String> {
     private String id;
 
     @CreatedDate
+    @InsertOnlyProperty
     private LocalDateTime createdAt;
 
     @LastModifiedDate

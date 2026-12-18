@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,7 @@ import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -109,6 +111,52 @@ class JdbcAuditingIT {
     }
 
     @Test
+    void bulkSaveUsesPrimaryClockAndReloadedUpdatesCannotRewriteCreationTime() {
+        var first = new AuditingProbeDO();
+        first.setId("batch-first");
+        first.setLabel("first");
+        var second = new AuditingProbeDO();
+        second.setId("batch-second");
+        second.setLabel("second");
+        clock.set(Instant.parse("2026-12-18T00:00:00Z"));
+        var created = LocalDateTime.now(clock);
+        assertThat(first.isNew()).isTrue();
+        repository.saveAll(List.of(first, second));
+
+        var loaded = repository.findById(first.getId()).orElseThrow();
+        assertThat(loaded.isNew()).isFalse();
+        assertThat(loaded.getCreatedAt()).isEqualTo(created);
+        assertThat(loaded.getUpdatedAt()).isEqualTo(created);
+        loaded.setCreatedAt(created.minusDays(1));
+        loaded.setLabel("changed");
+        clock.set(Instant.parse("2026-12-18T01:00:00Z"));
+        repository.saveAll(List.of(loaded, second));
+
+        for (var id : List.of(first.getId(), second.getId())) {
+            var stored = repository.findById(id).orElseThrow();
+            assertThat(stored.getCreatedAt()).isEqualTo(created);
+            assertThat(stored.getUpdatedAt()).isEqualTo(LocalDateTime.now(clock));
+        }
+        assertThat(repository.findById(first.getId()).orElseThrow().getLabel()).isEqualTo("changed");
+    }
+
+    @Test
+    void explicitInsertPreservesSuppliedCreationTimeAndRefreshesModificationTime() {
+        clock.set(Instant.parse("2026-12-18T02:00:00Z"));
+        var probe = new AuditingProbeDO();
+        probe.setId("probe-import");
+        probe.setLabel("imported");
+        var original = LocalDateTime.now(clock).minusDays(2);
+        probe.setCreatedAt(original);
+        assertThat(probe.isNew()).isFalse();
+        aggregates.insert(probe);
+
+        var stored = repository.findById(probe.getId()).orElseThrow();
+        assertThat(stored.getCreatedAt()).isEqualTo(original);
+        assertThat(stored.getUpdatedAt()).isEqualTo(LocalDateTime.now(clock));
+    }
+
+    @Test
     void handwrittenSqlKeepsExplicitAuditTimestamps() {
         var explicitCreated = LocalDateTime.of(2026, 12, 17, 5, 0);
         jdbc.update(
@@ -133,6 +181,12 @@ class JdbcAuditingIT {
     @TestConfiguration(proxyBeanMethods = false)
     static class ClockConfiguration {
         @Bean
+        Clock leaseClock() {
+            return Clock.fixed(Instant.EPOCH, ZoneId.of("UTC"));
+        }
+
+        @Bean
+        @Primary
         MutableClock auditingTestClock() {
             return new MutableClock(Instant.parse("2026-12-17T00:00:00Z"), ZONE);
         }
