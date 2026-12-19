@@ -48,6 +48,7 @@ public class JdbcTaskRepository implements TaskTemplate {
     private final TransactionTemplate transactions;
     private final TaskProperties properties;
     private final TaskSql sql;
+    private final JdbcDialect dialect;
 
     public JdbcTaskRepository(
             DataSource dataSource, PlatformTransactionManager manager, TaskProperties properties, IdGenerator ids) {
@@ -58,7 +59,8 @@ public class JdbcTaskRepository implements TaskTemplate {
         this.properties = properties;
         properties.validate();
         requireManager(dataSource, manager);
-        sql = new TaskSql(properties, JdbcDialect.detect(jdbc));
+        dialect = JdbcDialect.detect(jdbc);
+        sql = new TaskSql(properties, dialect);
         transactions = new TransactionTemplate(manager);
         transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         transactions.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
@@ -144,26 +146,55 @@ public class JdbcTaskRepository implements TaskTemplate {
         return existing.id();
     }
 
+    /** Retire at most one batch of exhausted leases. Retryable leases remain eligible for claim. */
+    public int recoverExpired(List<String> taskTypes) {
+        if (taskTypes.isEmpty()) {
+            return 0;
+        }
+        return transactions.execute(status -> {
+            var ids = namedJdbc.queryForList(
+                    sql.get(Query.EXHAUSTED_IDS),
+                    Map.of("taskTypes", taskTypes, "limit", properties.getBatchSize()),
+                    String.class);
+            if (ids.isEmpty()) {
+                return 0;
+            }
+            // The candidate locks are held until this short transaction commits.
+            int updated = namedJdbc.update(sql.get(Query.RECOVER_EXPIRED), Map.of("ids", ids));
+            if (updated != ids.size()) {
+                throw new IllegalStateException("Locked task changed during lease recovery");
+            }
+            return updated;
+        });
+    }
+
+    /** Claim one eligible row. Manual polling loops should call recoverExpired once per scan. */
     public Optional<Claim> claim(List<String> taskTypes) {
         if (taskTypes.isEmpty()) {
             return Optional.empty();
         }
-        var parameters = Map.of("taskTypes", taskTypes);
+        record Candidate(String id, String type) {}
         return transactions.execute(status -> {
-            namedJdbc.update(sql.get(Query.RECOVER_EXPIRED), parameters);
-            var candidates = namedJdbc.query(sql.get(Query.CLAIM_CANDIDATE), parameters, JdbcTaskRepository::record);
+            var candidates = namedJdbc.query(
+                    sql.get(Query.CLAIM_CANDIDATE),
+                    Map.of("taskTypes", taskTypes),
+                    (row, index) -> new Candidate(row.getString("id"), row.getString("task_type")));
             if (candidates.isEmpty()) {
                 return Optional.empty();
             }
             var candidate = candidates.getFirst();
             String id = candidate.id();
             String token = UUID.randomUUID().toString();
-            long leaseMillis =
-                    properties.policy(candidate.taskType()).getLease().toMillis();
-            if (jdbc.update(sql.get(Query.CLAIM), token, leaseMillis, id) != 1) {
-                throw new IllegalStateException("Locked task changed during claim");
+            long leaseMillis = properties.policy(candidate.type()).getLease().toMillis();
+            TaskExecution claimed;
+            if (dialect == JdbcDialect.POSTGRESQL) {
+                claimed = jdbc.queryForObject(sql.get(Query.CLAIM), JdbcTaskRepository::record, token, leaseMillis, id);
+            } else {
+                if (jdbc.update(sql.get(Query.CLAIM), token, leaseMillis, id) != 1) {
+                    throw new IllegalStateException("Locked task changed during claim");
+                }
+                claimed = find(id).orElseThrow();
             }
-            var claimed = find(id).orElseThrow();
             return Optional.of(new Claim(claimed, token, claimed.attempts()));
         });
     }

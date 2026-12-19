@@ -35,25 +35,34 @@ final class TaskSql {
                 ON DUPLICATE KEY UPDATE id = id
                 """),
         LOCK_BY_BUSINESS("SELECT * FROM loadup_task WHERE task_type = ? AND biz_id = ? FOR UPDATE"),
+        EXHAUSTED_IDS("""
+            SELECT id FROM loadup_task
+            WHERE status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp AND attempts >= max_attempts
+              AND task_type IN (:taskTypes)
+            ORDER BY lease_until, id LIMIT :limit FOR UPDATE SKIP LOCKED
+            """, """
+                SELECT id FROM loadup_task
+                WHERE status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6) AND attempts >= max_attempts
+                  AND CAST(task_type AS BINARY) IN (:taskTypes)
+                ORDER BY lease_until, id LIMIT :limit FOR UPDATE SKIP LOCKED
+                """),
         RECOVER_EXPIRED("""
             UPDATE loadup_task
             SET status = 'FAILED', claim_token = NULL, lease_until = NULL, last_error = 'LeaseExpired', updated_at = clock_timestamp()::timestamp
-            WHERE status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp AND attempts >= max_attempts
-              AND task_type IN (:taskTypes)
+            WHERE id IN (:ids) AND status = 'RUNNING' AND attempts >= max_attempts
             """, """
                 UPDATE loadup_task
                 SET status = 'FAILED', claim_token = NULL, lease_until = NULL, last_error = 'LeaseExpired', updated_at = CURRENT_TIMESTAMP(6)
-                WHERE status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6) AND attempts >= max_attempts
-                  AND CAST(task_type AS BINARY) IN (:taskTypes)
+                WHERE id IN (:ids) AND status = 'RUNNING' AND attempts >= max_attempts
                 """),
         CLAIM_CANDIDATE("""
-            SELECT * FROM loadup_task
+            SELECT id, task_type FROM loadup_task
             WHERE task_type IN (:taskTypes) AND attempts < max_attempts
               AND ((status = 'PENDING' AND next_execute_at <= clock_timestamp()::timestamp)
                 OR (status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp))
             ORDER BY next_execute_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, """
-                SELECT * FROM loadup_task
+                SELECT id, task_type FROM loadup_task
                 WHERE CAST(task_type AS BINARY) IN (:taskTypes) AND attempts < max_attempts
                   AND ((status = 'PENDING' AND next_execute_at <= CURRENT_TIMESTAMP(6))
                     OR (status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6)))
@@ -63,7 +72,7 @@ final class TaskSql {
             UPDATE loadup_task
             SET status = 'RUNNING', attempts = attempts + 1, claim_token = ?,
                 lease_until = clock_timestamp()::timestamp + CAST(? AS BIGINT) * INTERVAL '1 millisecond', updated_at = clock_timestamp()::timestamp
-            WHERE id = ?
+            WHERE id = ? RETURNING *
             """, """
                 UPDATE loadup_task
                 SET status = 'RUNNING', attempts = attempts + 1, claim_token = ?,

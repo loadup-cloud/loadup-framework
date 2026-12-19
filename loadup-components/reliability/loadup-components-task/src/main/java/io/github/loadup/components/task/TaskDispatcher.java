@@ -25,15 +25,24 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Semaphore;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.MDC;
 
 /** Dispatches due tasks to their registered handlers. */
-public final class TaskDispatcher {
+public final class TaskDispatcher implements AutoCloseable {
     private static final int MAX_CONCURRENT_TASKS = 4;
+    private static final int MAX_SHARED_TYPE_WORKERS = MAX_CONCURRENT_TASKS / 2;
+
+    private final Map<String, CompletableFuture<Void>> active = new HashMap<>();
+    private volatile ExecutorService executor;
+    private boolean closed;
 
     private final JdbcTaskRepository repository;
     private final TaskProperties properties;
@@ -73,53 +82,169 @@ public final class TaskDispatcher {
                 .filter(type -> configuredType == null || configuredType.equals(type))
                 .sorted()
                 .toList();
+        executor = newExecutor();
     }
 
     boolean hasHandlers() {
         return !taskTypes.isEmpty();
     }
 
-    private void dispatchBatch() {
-        var activeTypes = new ArrayList<>(taskTypes);
-        var slots = new Semaphore(MAX_CONCURRENT_TASKS);
-        var threadFactory =
-                Thread.ofVirtual().inheritInheritableThreadLocals(false).factory();
-        try (var executor = Executors.newThreadPerTaskExecutor(threadFactory)) {
-            for (int round = 0; round < properties.getBatchSize() && !activeTypes.isEmpty(); round++) {
-                var types = activeTypes.iterator();
-                while (types.hasNext()) {
-                    try {
-                        slots.acquire();
-                    } catch (InterruptedException failure) {
-                        Thread.currentThread().interrupt();
-                        return;
-                    }
-                    var next = repository.claim(List.of(types.next()));
-                    if (next.isEmpty()) {
-                        types.remove();
-                        slots.release();
-                        continue;
-                    }
-                    dispatchClaim(next.orElseThrow(), executor, slots);
-                }
-            }
+    private ExecutorService newExecutor() {
+        var pool = new ThreadPoolExecutor(
+                MAX_CONCURRENT_TASKS,
+                MAX_CONCURRENT_TASKS,
+                30,
+                TimeUnit.SECONDS,
+                new ArrayBlockingQueue<>(Math.max(MAX_CONCURRENT_TASKS, taskTypes.size() * MAX_SHARED_TYPE_WORKERS)),
+                Thread.ofPlatform()
+                        .daemon()
+                        .name("loadup-task-delivery-", 0)
+                        .inheritInheritableThreadLocals(false)
+                        .factory());
+        pool.allowCoreThreadTimeOut(true);
+        return pool;
+    }
+
+    /** Automatic triggers only wake idle types. A busy type cannot delay the next poll. */
+    void poll() {
+        if (hasHandlers()) {
+            repository.withoutTransaction(() -> scan(new AtomicBoolean()));
         }
     }
 
-    private void dispatchClaim(JdbcTaskRepository.Claim claim, ExecutorService executor, Semaphore slots) {
-        var handler = handlers.get(claim.event().taskType());
-        Runnable delivery = () -> {
-            try {
-                dispatch(claim, handler);
-            } finally {
-                slots.release();
-            }
-        };
-        if (handler.supportsConcurrentExecution()) {
-            executor.execute(delivery);
-        } else {
-            delivery.run();
+    /** Manual callers wait for the batches they started, outside the caller transaction. */
+    public void execute() {
+        if (!hasHandlers() || Thread.currentThread().isInterrupted()) {
+            return;
         }
+        repository.withoutTransaction(() -> {
+            var interrupted = new AtomicBoolean();
+            scan(interrupted).join();
+            if (interrupted.get()) {
+                Thread.currentThread().interrupt();
+            }
+        });
+    }
+
+    private CompletableFuture<Void> scan(AtomicBoolean interrupted) {
+        var pool = executor;
+        if (pool.isShutdown() || Thread.currentThread().isInterrupted()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        repository.recoverExpired(taskTypes);
+        return startBatches(pool, interrupted);
+    }
+
+    private synchronized CompletableFuture<Void> startBatches(ExecutorService pool, AtomicBoolean interrupted) {
+        if (pool.isShutdown() || Thread.currentThread().isInterrupted()) {
+            return CompletableFuture.completedFuture(null);
+        }
+        var started = new ArrayList<CompletableFuture<Void>>();
+        for (String type : taskTypes) {
+            var previous = active.get(type);
+            if (previous != null && !previous.isDone()) {
+                continue;
+            }
+            var handler = handlers.get(type);
+            var budget = new AtomicInteger(properties.getBatchSize());
+            // Reserve capacity for other types even when one handler opts into parallel delivery.
+            int parallelism = taskTypes.size() == 1 ? MAX_CONCURRENT_TASKS : MAX_SHARED_TYPE_WORKERS;
+            int workers = handler.supportsConcurrentExecution() ? Math.min(parallelism, budget.get()) : 1;
+            var deliveries = new ArrayList<CompletableFuture<Void>>(workers);
+            for (int i = 0; i < workers; i++) {
+                var delivery = new Delivery(pool, type, budget, interrupted);
+                deliveries.add(delivery.done);
+                pool.execute(delivery);
+            }
+            var batch = CompletableFuture.allOf(deliveries.toArray(CompletableFuture[]::new));
+            batch.whenComplete((unused, failure) -> {
+                if (failure != null) {
+                    var cause = failure.getCause() == null ? failure : failure.getCause();
+                    LogUtil.error(
+                            TaskDispatcher.class,
+                            "Task batch failed type={} errorType={}",
+                            type,
+                            cause.getClass().getSimpleName());
+                }
+            });
+            active.put(type, batch);
+            started.add(batch);
+        }
+        return CompletableFuture.allOf(started.toArray(CompletableFuture[]::new));
+    }
+
+    // At most one queued runnable per delivery slot. Yield to other types after every claim.
+    private final class Delivery implements Runnable {
+        private final ExecutorService pool;
+        private final String type;
+        private final AtomicInteger budget;
+        private final AtomicBoolean interrupted;
+        private final CompletableFuture<Void> done = new CompletableFuture<>();
+
+        private Delivery(ExecutorService pool, String type, AtomicInteger budget, AtomicBoolean interrupted) {
+            this.pool = pool;
+            this.type = type;
+            this.budget = budget;
+            this.interrupted = interrupted;
+        }
+
+        @Override
+        public void run() {
+            try {
+                if (deliverOne() && budget.get() > 0 && !pool.isShutdown()) {
+                    pool.execute(this);
+                } else {
+                    done.complete(null);
+                }
+            } catch (RejectedExecutionException failure) {
+                if (pool.isShutdown()) {
+                    done.complete(null);
+                } else {
+                    done.completeExceptionally(failure);
+                }
+            } catch (RuntimeException failure) {
+                done.completeExceptionally(failure);
+            } catch (Error failure) {
+                done.completeExceptionally(failure);
+                throw failure;
+            }
+        }
+
+        private boolean deliverOne() {
+            if (pool.isShutdown() || budget.getAndDecrement() <= 0) {
+                return false;
+            }
+            var next = repository.claim(List.of(type));
+            if (next.isEmpty()) {
+                budget.set(0);
+                return false;
+            }
+            dispatch(next.orElseThrow(), handlers.get(type));
+            if (Thread.currentThread().isInterrupted()) {
+                interrupted.set(true);
+                return false;
+            }
+            return true;
+        }
+    }
+
+    synchronized void resume() {
+        if (!closed && executor.isShutdown()) {
+            executor = newExecutor();
+        }
+    }
+
+    synchronized void stop() {
+        // Queued deliveries have not claimed a row. Release waiters without executing them.
+        for (var pending : executor.shutdownNow()) {
+            ((Delivery) pending).done.complete(null);
+        }
+    }
+
+    @Override
+    public synchronized void close() {
+        closed = true;
+        stop();
     }
 
     private void dispatch(JdbcTaskRepository.Claim claim, TaskHandler handler) {
@@ -173,12 +298,6 @@ public final class TaskDispatcher {
                     MDC.setContextMap(previous);
                 }
             }
-        }
-    }
-
-    public void execute() {
-        if (hasHandlers()) {
-            repository.withoutTransaction(this::dispatchBatch);
         }
     }
 

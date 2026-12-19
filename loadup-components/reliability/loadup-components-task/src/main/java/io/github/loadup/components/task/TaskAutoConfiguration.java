@@ -114,7 +114,7 @@ public class TaskAutoConfiguration {
 
             @Override
             public void execute() {
-                dispatcher.execute();
+                dispatcher.poll();
             }
         };
     }

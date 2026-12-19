@@ -31,9 +31,9 @@ import io.github.loadup.commons.context.ContextHolder;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -292,10 +292,11 @@ class TaskWorkerTest {
         when(other.taskType()).thenReturn("refund.completed");
         new TaskDispatcher(repository, settings, List.of(handler(event -> {}), other), null).execute();
         verify(repository).claim(List.of("payment.completed"));
+        verify(repository).recoverExpired(List.of("payment.completed"));
     }
 
     @Test
-    void scansReadyTypesInRoundsWithinEachTypeBudget() {
+    void scansReadyTypesWithinEachTypeBudgetAndRecoversOnlyOnce() {
         var repository = mock(JdbcTaskRepository.class);
         doAnswer(call -> {
                     call.<Runnable>getArgument(0).run();
@@ -312,7 +313,7 @@ class TaskWorkerTest {
         when(repository.claim(List.of("refund.completed")))
                 .thenReturn(Optional.of(claim("refund.completed", "refund-1", null)), Optional.empty());
         when(repository.complete(any())).thenReturn(true);
-        var delivered = new ArrayList<String>();
+        var delivered = new CopyOnWriteArrayList<String>();
         HandlerAction delivery = event -> delivered.add(event.id());
         var settings = properties();
         settings.setBatchSize(2);
@@ -321,10 +322,129 @@ class TaskWorkerTest {
 
         new TaskDispatcher(repository, settings, handlers, null).execute();
 
-        assertThat(delivered).containsExactly("payment-1", "refund-1", "payment-2");
+        assertThat(delivered).containsExactlyInAnyOrder("payment-1", "refund-1", "payment-2");
+        assertThat(delivered.indexOf("payment-1")).isLessThan(delivered.indexOf("payment-2"));
+        verify(repository).recoverExpired(List.of("payment.completed", "payment.expired", "refund.completed"));
         verify(repository, times(2)).claim(List.of("payment.completed"));
         verify(repository).claim(List.of("payment.expired"));
         verify(repository, times(2)).claim(List.of("refund.completed"));
+    }
+
+    @Test
+    void blockedTypeDoesNotDelayAnotherPollOrAllowOverlappingSerialClaims() throws Exception {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var entered = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var fast = new CountDownLatch(2);
+        var slowHandler = handler("merchant.notify", event -> {
+            entered.countDown();
+            release.await(10, TimeUnit.SECONDS);
+        });
+        var fastHandler = handler(event -> fast.countDown());
+        when(repository.claim(List.of("merchant.notify")))
+                .thenReturn(Optional.of(claim("merchant.notify", "notify", null)));
+        when(repository.claim(List.of("payment.completed")))
+                .thenReturn(
+                        Optional.of(claim("payment.completed", "one", null)),
+                        Optional.of(claim("payment.completed", "two", null)),
+                        Optional.empty());
+        when(repository.complete(any())).thenReturn(true);
+        var settings = properties();
+        settings.setPollInterval(Duration.ofMillis(20));
+        try (var dispatcher = new TaskDispatcher(repository, settings, List.of(slowHandler, fastHandler), null)) {
+            var worker = new TaskWorker(dispatcher, settings);
+            try {
+                worker.start();
+                assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
+                assertThat(fast.await(3, TimeUnit.SECONDS)).isTrue();
+                verify(repository).claim(List.of("merchant.notify"));
+            } finally {
+                release.countDown();
+                worker.stop();
+            }
+        }
+    }
+
+    @Test
+    void stoppingInterruptsRunningHandlersAndDiscardsUnclaimedWork() throws Exception {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var entered = new CountDownLatch(4);
+        var interrupted = new CountDownLatch(4);
+        var release = new CountDownLatch(1);
+        HandlerAction blocking = event -> {
+            entered.countDown();
+            try {
+                release.await(10, TimeUnit.SECONDS);
+            } catch (InterruptedException failure) {
+                interrupted.countDown();
+                throw failure;
+            }
+        };
+        var handlers = List.of(
+                handler("a", blocking),
+                handler("b", blocking),
+                handler("c", blocking),
+                handler("d", blocking),
+                handler("e", blocking));
+        for (var handler : handlers) {
+            String type = handler.taskType();
+            when(repository.claim(List.of(type))).thenReturn(Optional.of(claim(type, type, null)));
+        }
+        try (var dispatcher = new TaskDispatcher(repository, properties(), handlers, null)) {
+            dispatcher.poll();
+            assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
+            dispatcher.stop();
+            assertThat(interrupted.await(3, TimeUnit.SECONDS)).isTrue();
+            verify(repository, never()).claim(List.of("e"));
+            verify(repository, times(4)).claim(any());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void parallelHandlerSharesItsBatchLimitAcrossWorkers() throws Exception {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var handler = mock(TaskHandler.class);
+        when(handler.taskType()).thenReturn("payment.completed");
+        when(handler.supportsConcurrentExecution()).thenReturn(true);
+        var entered = new CountDownLatch(2);
+        doAnswer(call -> {
+                    entered.countDown();
+                    assertThat(entered.await(3, TimeUnit.SECONDS)).isTrue();
+                    return null;
+                })
+                .when(handler)
+                .handle(any());
+        when(repository.claim(List.of("payment.completed")))
+                .thenReturn(
+                        Optional.of(claim("payment.completed", "one", null)),
+                        Optional.of(claim("payment.completed", "two", null)));
+        var settings = properties();
+        settings.setBatchSize(2);
+        try (var dispatcher = new TaskDispatcher(repository, settings, List.of(handler), null)) {
+            dispatcher.execute();
+        }
+        verify(repository, times(2)).claim(List.of("payment.completed"));
+        verify(repository, times(2)).complete(any());
     }
 
     @Test
@@ -379,7 +499,7 @@ class TaskWorkerTest {
                     return null;
                 })
                 .when(dispatcher)
-                .execute();
+                .poll();
         TaskProperties properties = properties();
         properties.setPollInterval(Duration.ofMillis(10));
         TaskWorker worker = new TaskWorker(dispatcher, properties);

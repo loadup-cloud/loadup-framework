@@ -111,9 +111,9 @@ ScriptUtils.executeSqlScript(connection, TaskSchema.initialScript(taskProperties
 该入口读取对应方言的 `db/task/pg/schema.sql` 或 `db/task/mysql/schema.sql`，为表和索引应用同一前缀。例如 `ops_` 会生成
 `ops_task` 和 `ops_task_operation`。占位符值必须与 `loadup.task.table-prefix` 指向同一配置项。已有库更换前缀时，应通过新的版本化迁移重命名已有表及索引。
 
-`trigger` 选择扫描入口。默认 `local`，上一批结束后按 `poll-interval` 等待，默认 1 分钟。`scheduler` 关闭本地轮询，由
-Scheduler 唤醒同一个 Dispatcher。每次扫描按任务类型轮流领取，每轮从每个类型最多领取一条，每个类型在一次扫描中累计最多领取
-`batch-size` 条（默认 10）。某个类型当前没有可领取的任务时，本次扫描跳过该类型并继续处理其他类型。逐条领取后立即执行。
+`trigger` 默认使用 `local`，每次扫描返回后按 `poll-interval` 等待，默认 1 分钟。选择 `scheduler` 后由 Scheduler 唤醒同一个 Dispatcher。
+自动扫描完成过期恢复并提交各类型的执行请求后即返回。正在执行的类型跳过本轮，其他类型可继续接收任务。
+每个类型每批最多领取 `batch-size` 条（默认 10），没有就绪任务时提前结束。领取发生在执行线程空闲后，排队等待期间不占用租约。
 
 使用 Scheduler 时，应用需引入一个 Scheduler binder（Local 或 PowerJob）。例如：
 
@@ -132,8 +132,12 @@ Task 自动注册 `loadup-task-scan`，每分钟触发一次，可通过 `loadup
 `worker-enabled: false` 关闭自动扫描，仍可登记和管理任务，也可手工调用 `TaskDispatcher.execute()`。所有后台访问使用应用固定
 schema，不恢复请求身份。
 
-Handler 可通过 `supportsConcurrentExecution()` 启用并发处理独立任务。Dispatcher 单批最多执行四个任务；未启用的 Handler
-在扫描线程中依次运行。
+同一 Dispatcher 最多使用 4 个平台线程。不同类型可并行，同类型默认串行。仅当 Handler 返回 `supportsConcurrentExecution() == true`
+时，同类型可并行执行，多类型共用时每种最多 2 个线程，单类型部署最多 4 个。手工调用 `execute()` 等待本次新启动的批次完成。
+不同实例仍可能同时处理同类任务。需要独立容量的关键任务可使用 `task-type` 部署专用执行实例。
+
+每轮扫描对可处理类型执行一次 `recoverExpired`，合计最多将 `batch-size` 条已耗尽次数且租约过期的记录转为 FAILED。
+直接使用 `JdbcTaskRepository.claim(types)` 的手工轮询器需在每轮开始时调用 `recoverExpired(types)`。尚有剩余次数的过期任务可直接重领。
 
 ## 管理
 

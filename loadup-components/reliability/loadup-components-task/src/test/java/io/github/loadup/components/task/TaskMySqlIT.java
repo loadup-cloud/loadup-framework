@@ -90,5 +90,18 @@ class TaskMySqlIT {
         var pending = tasks.find(resubmitted).orElseThrow();
         assertThat(pending.status()).isEqualTo(TaskStatus.PENDING);
         assertThat(pending.nextExecuteAt()).isAfter(retry.event().nextExecuteAt());
+
+        tasks.reschedule(resubmitted, deadline);
+        var exhausted = tasks.claim(List.of("order.expire")).orElseThrow();
+        jdbc.update("""
+                UPDATE ops_task SET attempts = max_attempts, lease_until = CURRENT_TIMESTAMP(6) - INTERVAL 1 SECOND
+                WHERE id = ?
+                """, resubmitted);
+        assertThat(tasks.recoverExpired(List.of("ORDER.EXPIRE"))).isZero();
+        assertThat(tasks.claim(List.of("order.expire"))).isEmpty();
+        assertThat(tasks.find(resubmitted).orElseThrow().status()).isEqualTo(TaskStatus.RUNNING);
+        assertThat(tasks.recoverExpired(List.of("order.expire"))).isOne();
+        assertThat(tasks.find(resubmitted).orElseThrow().status()).isEqualTo(TaskStatus.FAILED);
+        assertThat(tasks.complete(exhausted)).isFalse();
     }
 }

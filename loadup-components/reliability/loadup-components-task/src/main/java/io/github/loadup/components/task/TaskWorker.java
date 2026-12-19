@@ -41,6 +41,7 @@ public class TaskWorker implements SmartLifecycle {
         if (isRunning() || !isAutoStartup()) {
             return;
         }
+        dispatcher.resume();
         executor = Executors.newSingleThreadScheduledExecutor(runnable -> {
             Thread thread = new Thread(runnable, "loadup-task");
             thread.setDaemon(true);
@@ -49,7 +50,7 @@ public class TaskWorker implements SmartLifecycle {
         executor.scheduleWithFixedDelay(
                 () -> {
                     try {
-                        dispatcher.execute();
+                        dispatcher.poll();
                     } catch (RuntimeException failure) {
                         LogUtil.error(
                                 TaskWorker.class,
@@ -66,6 +67,7 @@ public class TaskWorker implements SmartLifecycle {
     public synchronized void stop() {
         if (executor != null) {
             executor.shutdownNow();
+            dispatcher.stop();
         }
         executor = null;
     }

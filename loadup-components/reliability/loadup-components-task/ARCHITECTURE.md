@@ -11,7 +11,8 @@ sequenceDiagram
     participant Worker as Task Worker
     participant Handler as Task Handler
     App->>DB: 同事务写入业务记录与待执行任务
-    Worker->>DB: 短事务领取并设置 token 与租约
+    Worker->>DB: 每轮扫描独立限量恢复耗尽的过期租约
+    Worker->>DB: 执行线程空闲后短事务领取并设置 token 与租约
     DB-->>Worker: 返回已提交的任务快照
     Worker->>Handler: 在领取事务之外执行
     alt 执行成功
@@ -22,7 +23,8 @@ sequenceDiagram
 ```
 
 业务事务：业务写入 + submit，同步提交或回滚。
-领取事务：仅在本实例可处理的类型中恢复已耗尽尝试次数的过期租约，再用 SKIP LOCKED 领取一条记录，生成新 token、递增 attempts、设置租约，提交。
+扫描时在独立事务内按租约到期时间和 ID 用 SKIP LOCKED 锁定可处理类型中已耗尽次数的过期任务，合计最多 batch-size 条。按锁定 ID 更新为 FAILED 并检查行数，空批次不写库。
+领取事务用 SKIP LOCKED 选择一条到期任务或仍可重试的过期任务，生成新 token、递增 attempts、设置租约。PostgreSQL 通过 UPDATE RETURNING 获取快照，MySQL 在同一事务内更新并回读。
 事务外：调用 Handler。
 确认事务：按 id、RUNNING、token 和有效租约条件删除或延后。
 
@@ -39,9 +41,10 @@ PENDING → RUNNING → 成功确认后删除；异常返回 PENDING 或耗尽�
 
 本地 TaskWorker 是默认触发入口，按固定延迟扫描。选择 Scheduler 后，本地 Worker 停止，由已有 binder 按 Cron 唤醒同一个 Dispatcher。
 两个入口默认每分钟扫描。Dispatcher 根据本地 Handler 生成类型白名单，task-type 只能缩小范围；白名单为空不扫描。
-每次扫描按白名单轮转，每轮每个类型最多领取一条，直到该类型领取不到就绪任务或达到每类型的批次上限（默认 10 条）。
-领取顺序在每个类型内仍按数据库查询排序。Handler 默认串行处理；显式启用并发的 Handler 通过虚拟线程执行，所有类型共享每次扫描的四个执行槽。
-每条任务独立领取、确认或重试。慢任务和关键投递可分别部署执行节点。
+自动触发不等待业务执行，手动 execute 等待本次启动的批次。每个类型最多一个活动批次，各自共享该类型的领取上限（默认 10 条）。
+Dispatcher 使用 4 个平台线程和有界队列。同类型默认串行，显式允许并发时，单类型部署最多使用 4 个线程，多类型部署每种最多 2 个。
+每完成一条投递后，剩余工作重新排到队尾。队列只保存领取请求，工作线程获得执行机会后才领取数据库记录。停止时中断执行线程，丢弃未领取的请求。
+同一实例的多个慢类型仍可能占满全部线程。需要硬隔离时按 task-type 拆分执行实例，外部调用仍需设置超时并保证幂等。
 
 Scheduler 只负责触发；提交、领取和确认的接口不依赖 Scheduler binder、PowerJob、ORM 或消息中间件。同一 JDBC 实现根据配置加载 PostgreSQL 或 MySQL 语句。表前缀通过白名单校验，其余数据均通过 JDBC 参数绑定。测试源码与静态审阅不代表实际数据库故障恢复验收。
 

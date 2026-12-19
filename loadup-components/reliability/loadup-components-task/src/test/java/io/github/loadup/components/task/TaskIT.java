@@ -129,6 +129,9 @@ class TaskIT {
                 properties.getMaxAttempts(),
                 id);
         assertThat(repository.claim(List.of("test.created"))).isEmpty();
+        assertThat(repository.find(id).orElseThrow().status()).isEqualTo(TaskStatus.RUNNING);
+        assertThat(repository.recoverExpired(List.of("test.created"))).isOne();
+        assertThat(repository.recoverExpired(List.of("test.created"))).isZero();
         assertThat(repository.failures(10)).hasSize(1);
         repository.retryFailed(id, "operator", "reviewed");
         assertThat(repository
@@ -154,12 +157,32 @@ class TaskIT {
         String supported = transactions.execute(
                 tx -> repository.submit(TaskSubmission.immediate("other.created", "supported", "{}")));
 
+        assertThat(repository.recoverExpired(List.of())).isZero();
+        assertThat(repository.recoverExpired(List.of("other.created", "another.created")))
+                .isZero();
         assertThat(repository.claim(List.of())).isEmpty();
         var claim =
                 repository.claim(List.of("other.created", "another.created")).orElseThrow();
         assertThat(claim.event().id()).isEqualTo(supported);
         assertThat(repository.find(expired).orElseThrow().status()).isEqualTo(TaskStatus.RUNNING);
         assertThat(repository.find(unsupported).orElseThrow().attempts()).isZero();
+    }
+
+    @Test
+    void expiredRecoveryDrainsOnlyOneBoundedBatchAtATime() {
+        int limit = properties.getBatchSize();
+        for (int i = 0; i <= limit; i++) {
+            publish();
+        }
+        jdbc.update("""
+                UPDATE loadup_task SET status = 'RUNNING', claim_token = 'expired', attempts = max_attempts,
+                    lease_until = clock_timestamp() - INTERVAL '1 second'
+                """);
+        var types = List.of("test.created");
+        assertThat(repository.recoverExpired(types)).isEqualTo(limit);
+        assertThat(repository.failedCount()).isEqualTo(limit);
+        assertThat(repository.recoverExpired(types)).isOne();
+        assertThat(repository.recoverExpired(types)).isZero();
     }
 
     @Test
