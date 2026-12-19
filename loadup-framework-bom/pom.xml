@@ -98,7 +98,7 @@
         <aws.sdk.version>2.60.1</aws.sdk.version>
         <aliyun-kms.version>2.3.2</aliyun-kms.version>
         <aliyun-credentials.version>1.0.8</aliyun-credentials.version>
-        <aliyun-tea-util.version>0.2.28</aliyun-tea-util.version>
+        <aliyun-tea-util.version>0.2.29</aliyun-tea-util.version>
         <aliyun-tea.version>1.4.3</aliyun-tea.version>
         <aliyun-tea-openapi.version>0.3.20</aliyun-tea-openapi.version>
         <resilience4j.version>2.4.0</resilience4j.version>
