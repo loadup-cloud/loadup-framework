@@ -169,6 +169,27 @@ class TaskIT {
     }
 
     @Test
+    void claimsInScheduleOrderAcrossReadyAndExpiredRowsOfTheRequestedType() {
+        var old = publish();
+        var previous = repository.claim(List.of("test.created")).orElseThrow();
+        var ready = publish();
+        jdbc.update("""
+                UPDATE loadup_task SET next_execute_at = statement_timestamp() - INTERVAL '2 hours',
+                    lease_until = statement_timestamp() - INTERVAL '1 minute' WHERE id = ?
+                """, old);
+        jdbc.update("""
+                UPDATE loadup_task SET next_execute_at = statement_timestamp() - INTERVAL '1 hour' WHERE id = ?
+                """, ready);
+        transactions.execute(tx -> repository.submit(
+                TaskSubmission.scheduled("other.created", "earlier", LocalDateTime.of(2000, 1, 1, 0, 0))));
+        var types = List.of("test.created");
+        assertThat(repository.claim(types).orElseThrow().event().id()).isEqualTo(old);
+        assertThat(repository.complete(previous)).isFalse();
+        assertThat(repository.claim(types).orElseThrow().event().id()).isEqualTo(ready);
+        assertThat(repository.claim(types)).isEmpty();
+    }
+
+    @Test
     void expiredRecoveryDrainsOnlyOneBoundedBatchAtATime() {
         int limit = properties.getBatchSize();
         for (int i = 0; i <= limit; i++) {

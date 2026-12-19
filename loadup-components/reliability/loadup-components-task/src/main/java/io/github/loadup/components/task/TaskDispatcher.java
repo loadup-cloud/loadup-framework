@@ -19,6 +19,8 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Tags;
+import io.micrometer.core.instrument.Timer;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.util.ArrayList;
@@ -37,11 +39,11 @@ import org.slf4j.MDC;
 
 /** Dispatches due tasks to their registered handlers. */
 public final class TaskDispatcher implements AutoCloseable {
-    private static final int MAX_CONCURRENT_TASKS = 4;
-    private static final int MAX_SHARED_TYPE_WORKERS = MAX_CONCURRENT_TASKS / 2;
-
     private final Map<String, CompletableFuture<Void>> active = new HashMap<>();
-    private volatile ExecutorService executor;
+    private final Map<String, DeliveryPool> routes;
+    private final List<DeliveryPool> pools;
+    // Reject scans that started before a stop, even if recovery finishes after resume.
+    private volatile Object lifecycle = new Object();
     private boolean closed;
 
     private final JdbcTaskRepository repository;
@@ -82,27 +84,70 @@ public final class TaskDispatcher implements AutoCloseable {
                 .filter(type -> configuredType == null || configuredType.equals(type))
                 .sorted()
                 .toList();
-        executor = newExecutor();
+        properties.validate();
+        Map<String, DeliveryPool> routing = new HashMap<>();
+        var shared = new ArrayList<String>();
+        for (String type : taskTypes) {
+            int dedicated = properties.policy(type).getDedicatedThreads();
+            if (dedicated == 0) {
+                shared.add(type);
+            } else {
+                routing.put(type, new DeliveryPool("dedicated." + type, dedicated, 1));
+            }
+        }
+        if (!shared.isEmpty()) {
+            var pool = new DeliveryPool("shared", properties.getWorkerThreads(), shared.size());
+            shared.forEach(type -> routing.put(type, pool));
+        }
+        routes = Map.copyOf(routing);
+        pools = routes.values().stream().distinct().toList();
     }
 
     boolean hasHandlers() {
         return !taskTypes.isEmpty();
     }
 
-    private ExecutorService newExecutor() {
-        var pool = new ThreadPoolExecutor(
-                MAX_CONCURRENT_TASKS,
-                MAX_CONCURRENT_TASKS,
-                30,
-                TimeUnit.SECONDS,
-                new ArrayBlockingQueue<>(Math.max(MAX_CONCURRENT_TASKS, taskTypes.size() * MAX_SHARED_TYPE_WORKERS)),
-                Thread.ofPlatform()
-                        .daemon()
-                        .name("loadup-task-delivery-", 0)
-                        .inheritInheritableThreadLocals(false)
-                        .factory());
-        pool.allowCoreThreadTimeOut(true);
-        return pool;
+    private final class DeliveryPool {
+        private final String name;
+        private final int threads;
+        private final int parallelism;
+        private final int capacity;
+        private final Timer waitTime;
+        private volatile ThreadPoolExecutor executor;
+
+        private DeliveryPool(String name, int threads, int typeCount) {
+            this.name = name;
+            this.threads = threads;
+            parallelism = typeCount == 1 ? threads : Math.max(1, threads / 2);
+            capacity = Math.multiplyExact(typeCount, parallelism);
+            executor = newExecutor();
+            var tags = Tags.of("pool", name);
+            waitTime = metrics == null ? null : metrics.timer("loadup.task.pool.wait", tags);
+            if (metrics != null) {
+                metrics.gauge("loadup.task.pool.active", tags, this, p -> p.executor.getActiveCount());
+                metrics.gauge(
+                        "loadup.task.pool.queued",
+                        tags,
+                        this,
+                        p -> p.executor.getQueue().size());
+            }
+        }
+
+        private ThreadPoolExecutor newExecutor() {
+            var pool = new ThreadPoolExecutor(
+                    threads,
+                    threads,
+                    30,
+                    TimeUnit.SECONDS,
+                    new ArrayBlockingQueue<>(capacity),
+                    Thread.ofPlatform()
+                            .daemon()
+                            .name("loadup-task-delivery-" + name + "-", 0)
+                            .inheritInheritableThreadLocals(false)
+                            .factory());
+            pool.allowCoreThreadTimeOut(true);
+            return pool;
+        }
     }
 
     /** Automatic triggers only wake idle types. A busy type cannot delay the next poll. */
@@ -127,16 +172,16 @@ public final class TaskDispatcher implements AutoCloseable {
     }
 
     private CompletableFuture<Void> scan(AtomicBoolean interrupted) {
-        var pool = executor;
-        if (pool.isShutdown() || Thread.currentThread().isInterrupted()) {
+        var generation = lifecycle;
+        if (generation == null || Thread.currentThread().isInterrupted()) {
             return CompletableFuture.completedFuture(null);
         }
         repository.recoverExpired(taskTypes);
-        return startBatches(pool, interrupted);
+        return startBatches(generation, interrupted);
     }
 
-    private synchronized CompletableFuture<Void> startBatches(ExecutorService pool, AtomicBoolean interrupted) {
-        if (pool.isShutdown() || Thread.currentThread().isInterrupted()) {
+    private synchronized CompletableFuture<Void> startBatches(Object generation, AtomicBoolean interrupted) {
+        if (generation != lifecycle || Thread.currentThread().isInterrupted()) {
             return CompletableFuture.completedFuture(null);
         }
         var started = new ArrayList<CompletableFuture<Void>>();
@@ -148,13 +193,13 @@ public final class TaskDispatcher implements AutoCloseable {
             var handler = handlers.get(type);
             var budget = new AtomicInteger(properties.getBatchSize());
             // Reserve capacity for other types even when one handler opts into parallel delivery.
-            int parallelism = taskTypes.size() == 1 ? MAX_CONCURRENT_TASKS : MAX_SHARED_TYPE_WORKERS;
-            int workers = handler.supportsConcurrentExecution() ? Math.min(parallelism, budget.get()) : 1;
+            var pool = routes.get(type);
+            int workers = handler.supportsConcurrentExecution() ? Math.min(pool.parallelism, budget.get()) : 1;
             var deliveries = new ArrayList<CompletableFuture<Void>>(workers);
             for (int i = 0; i < workers; i++) {
                 var delivery = new Delivery(pool, type, budget, interrupted);
                 deliveries.add(delivery.done);
-                pool.execute(delivery);
+                delivery.enqueue();
             }
             var batch = CompletableFuture.allOf(deliveries.toArray(CompletableFuture[]::new));
             batch.whenComplete((unused, failure) -> {
@@ -176,23 +221,34 @@ public final class TaskDispatcher implements AutoCloseable {
     // At most one queued runnable per delivery slot. Yield to other types after every claim.
     private final class Delivery implements Runnable {
         private final ExecutorService pool;
+        private final Timer waitTime;
+        private long queuedAt;
         private final String type;
         private final AtomicInteger budget;
         private final AtomicBoolean interrupted;
         private final CompletableFuture<Void> done = new CompletableFuture<>();
 
-        private Delivery(ExecutorService pool, String type, AtomicInteger budget, AtomicBoolean interrupted) {
-            this.pool = pool;
+        private Delivery(DeliveryPool route, String type, AtomicInteger budget, AtomicBoolean interrupted) {
+            this.pool = route.executor;
+            this.waitTime = route.waitTime;
             this.type = type;
             this.budget = budget;
             this.interrupted = interrupted;
         }
 
+        private void enqueue() {
+            queuedAt = System.nanoTime();
+            pool.execute(this);
+        }
+
         @Override
         public void run() {
             try {
+                if (waitTime != null) {
+                    waitTime.record(System.nanoTime() - queuedAt, TimeUnit.NANOSECONDS);
+                }
                 if (deliverOne() && budget.get() > 0 && !pool.isShutdown()) {
-                    pool.execute(this);
+                    enqueue();
                 } else {
                     done.complete(null);
                 }
@@ -211,7 +267,7 @@ public final class TaskDispatcher implements AutoCloseable {
         }
 
         private boolean deliverOne() {
-            if (pool.isShutdown() || budget.getAndDecrement() <= 0) {
+            if (lifecycle == null || pool.isShutdown() || budget.getAndDecrement() <= 0) {
                 return false;
             }
             var next = repository.claim(List.of(type));
@@ -229,15 +285,21 @@ public final class TaskDispatcher implements AutoCloseable {
     }
 
     synchronized void resume() {
-        if (!closed && executor.isShutdown()) {
-            executor = newExecutor();
+        if (!closed && lifecycle == null) {
+            for (var pool : pools) {
+                pool.executor = pool.newExecutor();
+            }
+            lifecycle = new Object();
         }
     }
 
     synchronized void stop() {
         // Queued deliveries have not claimed a row. Release waiters without executing them.
-        for (var pending : executor.shutdownNow()) {
-            ((Delivery) pending).done.complete(null);
+        lifecycle = null;
+        for (var pool : pools) {
+            for (var pending : pool.executor.shutdownNow()) {
+                ((Delivery) pending).done.complete(null);
+            }
         }
     }
 

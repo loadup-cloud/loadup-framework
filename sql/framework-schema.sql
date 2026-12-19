@@ -60,7 +60,7 @@ CREATE INDEX IF NOT EXISTS idx_loadup_global_unique_created_at ON loadup_global_
 -- END loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/schema/global_unique.sql
 
 -- BEGIN loadup-components/reliability/loadup-components-task/src/main/resources/db/task/pg/schema.sql
--- SHA-256: 263824f8b0f0e7a111fad565b325d3eeb943a3b1cacaa2f32b744601209a6825
+-- SHA-256: ef852f7179ec27b3a790cacc620e23a38ec6710a8fe4a611bfe009b253643386
 -- PostgreSQL initial schema; installed by the consuming application.
 CREATE TABLE loadup_task (
     id VARCHAR(64) COLLATE "C" PRIMARY KEY,
@@ -78,7 +78,8 @@ CREATE TABLE loadup_task (
     claim_token VARCHAR(64),
     last_error VARCHAR(256)
 );
-CREATE INDEX loadup_task_ready ON loadup_task(status,next_execute_at,id);
+CREATE INDEX loadup_task_ready ON loadup_task(task_type,next_execute_at,id) WHERE status = 'PENDING';
+CREATE INDEX loadup_task_reclaim ON loadup_task(task_type,lease_until,id) WHERE status = 'RUNNING';
 CREATE INDEX loadup_task_lease ON loadup_task(status,lease_until,id);
 CREATE UNIQUE INDEX loadup_task_business ON loadup_task(task_type,biz_id);
 CREATE TABLE loadup_task_operation (

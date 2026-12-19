@@ -15,7 +15,8 @@ CREATE TABLE loadup_task (
     claim_token VARCHAR(64),
     last_error VARCHAR(256)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE INDEX loadup_task_ready ON loadup_task(status,next_execute_at,id);
+CREATE INDEX loadup_task_ready ON loadup_task(status,task_type,next_execute_at,id);
+CREATE INDEX loadup_task_reclaim ON loadup_task(task_type,status,lease_until,id);
 CREATE INDEX loadup_task_lease ON loadup_task(status,lease_until,id);
 CREATE UNIQUE INDEX loadup_task_business ON loadup_task(task_type,biz_id);
 CREATE TABLE loadup_task_operation (

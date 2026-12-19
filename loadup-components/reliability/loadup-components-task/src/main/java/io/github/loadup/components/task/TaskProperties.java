@@ -65,6 +65,15 @@ public class TaskProperties {
     private Duration retryDelay = Duration.ofSeconds(5);
     private int maxAttempts = 8;
     private int batchSize = 10;
+    private int workerThreads = 4;
+
+    public int getWorkerThreads() {
+        return workerThreads;
+    }
+
+    public void setWorkerThreads(int value) {
+        workerThreads = value;
+    }
 
     private Map<String, Policy> types = new HashMap<>();
 
@@ -79,7 +88,7 @@ public class TaskProperties {
     public Policy policy(String type) {
         var overrides = types.get(type);
         if (overrides == null) {
-            return new Policy(maxAttempts, lease, retryDelay, Backoff.EXPONENTIAL, List.of());
+            return new Policy(maxAttempts, lease, retryDelay, Backoff.EXPONENTIAL, List.of(), 0);
         }
         var backoff = overrides.backoff == null ? Backoff.EXPONENTIAL : overrides.backoff;
         var delay = overrides.retryDelay;
@@ -91,10 +100,12 @@ public class TaskProperties {
                 overrides.lease == null ? lease : overrides.lease,
                 delay,
                 backoff,
-                overrides.retryIntervals);
+                overrides.retryIntervals,
+                overrides.dedicatedThreads);
     }
 
     public static class Policy {
+        private int dedicatedThreads;
         private Integer maxAttempts;
         private Duration lease;
         private Duration retryDelay;
@@ -103,12 +114,28 @@ public class TaskProperties {
 
         public Policy() {}
 
-        private Policy(int attempts, Duration lease, Duration delay, Backoff backoff, List<Duration> retryIntervals) {
+        private Policy(
+                int attempts,
+                Duration lease,
+                Duration delay,
+                Backoff backoff,
+                List<Duration> retryIntervals,
+                int dedicatedThreads) {
+            this.dedicatedThreads = dedicatedThreads;
             this.maxAttempts = attempts;
             this.lease = lease;
             this.retryDelay = delay;
             this.backoff = backoff;
             this.retryIntervals = retryIntervals;
+        }
+
+        /** Zero shares the dispatcher pool. A positive value reserves a pool for this type. */
+        public int getDedicatedThreads() {
+            return dedicatedThreads;
+        }
+
+        public void setDedicatedThreads(int value) {
+            dedicatedThreads = value;
         }
 
         public Integer getMaxAttempts() {
@@ -162,7 +189,9 @@ public class TaskProperties {
         }
 
         void validate() {
-            if (maxAttempts < 1
+            if (dedicatedThreads < 0
+                    || dedicatedThreads > 64
+                    || maxAttempts < 1
                     || maxAttempts > 1000
                     || lease == null
                     || lease.toMillis() < 1
@@ -244,7 +273,9 @@ public class TaskProperties {
         if (taskType != null) {
             TaskSubmission.required(taskType, "taskType", 128);
         }
-        if (trigger == null
+        if (workerThreads < 1
+                || workerThreads > 64
+                || trigger == null
                 || pollInterval == null
                 || pollInterval.toMillis() < 1
                 || lease == null

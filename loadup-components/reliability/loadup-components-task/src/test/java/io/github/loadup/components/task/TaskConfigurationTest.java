@@ -68,6 +68,8 @@ class TaskConfigurationTest {
                 p -> p.setRetryDelay(Duration.ofDays(1).plusMillis(1)),
                 p -> p.setMaxAttempts(0),
                 p -> p.setMaxAttempts(1001),
+                p -> p.setWorkerThreads(0),
+                p -> p.setWorkerThreads(65),
                 p -> p.setBatchSize(0),
                 p -> p.setBatchSize(1001));
     }
@@ -86,6 +88,8 @@ class TaskConfigurationTest {
         return Stream.of(
                 p -> p.setMaxAttempts(0),
                 p -> p.setMaxAttempts(1001),
+                p -> p.setDedicatedThreads(-1),
+                p -> p.setDedicatedThreads(65),
                 p -> p.setLease(Duration.ofNanos(1)),
                 p -> p.setLease(Duration.ofDays(30).plusMillis(1)));
     }
@@ -143,6 +147,8 @@ class TaskConfigurationTest {
                 .withBean(PlatformTransactionManager.class, () -> new DataSourceTransactionManager(source))
                 .withPropertyValues(
                         "loadup.task.retry-delay=1ms",
+                        "loadup.task.worker-threads=3",
+                        "loadup.task.types[order.expire].dedicated-threads=1",
                         "loadup.task.types[order.expire].backoff=fixed",
                         "loadup.task.types[order.notify].backoff=exponential",
                         "loadup.task.types[order.notify].retry-delay=3s",
@@ -155,6 +161,12 @@ class TaskConfigurationTest {
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     var settings = context.getBean(TaskProperties.class);
+                    assertThat(settings.getWorkerThreads()).isEqualTo(3);
+                    assertThat(settings.policy("order.expire").getDedicatedThreads())
+                            .isOne();
+                    assertThat(settings.policy("order.notify").getDedicatedThreads())
+                            .isZero();
+                    assertThat(settings.policy("other").getDedicatedThreads()).isZero();
                     assertThat(settings.policy("order.expire").retryBackoff().delayMillis(3))
                             .isEqualTo(1);
                     var exponential = settings.policy("order.notify").retryBackoff();

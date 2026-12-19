@@ -32,6 +32,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
@@ -368,6 +369,100 @@ class TaskWorkerTest {
                 release.countDown();
                 worker.stop();
             }
+        }
+    }
+
+    @Test
+    void saturatedSharedPoolDoesNotBlockRecoveryOrPreclaimQueuedWork() throws Exception {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var settings = properties();
+        settings.setWorkerThreads(1);
+        var recovery = new TaskProperties.Policy();
+        recovery.setDedicatedThreads(1);
+        settings.setTypes(Map.of("payment.recover", recovery));
+        var blocked = new CountDownLatch(1);
+        var release = new CountDownLatch(1);
+        var recovered = new CountDownLatch(1);
+        var handlers = List.of(
+                handler("a.notify", event -> {
+                    blocked.countDown();
+                    release.await(10, TimeUnit.SECONDS);
+                }),
+                handler("b.project", event -> {}),
+                handler("payment.recover", event -> {
+                    if (blocked.await(3, TimeUnit.SECONDS)) {
+                        recovered.countDown();
+                    }
+                }));
+        for (var handler : handlers) {
+            String type = handler.taskType();
+            when(repository.claim(List.of(type))).thenReturn(Optional.of(claim(type, type, null)));
+        }
+        when(repository.complete(any())).thenReturn(true);
+        var metrics = new SimpleMeterRegistry();
+        try (var dispatcher = new TaskDispatcher(repository, settings, handlers, metrics)) {
+            dispatcher.poll();
+            assertThat(recovered.await(4, TimeUnit.SECONDS)).isTrue();
+            verify(repository, never()).claim(List.of("b.project"));
+            assertThat(metrics.get("loadup.task.pool.active")
+                            .tag("pool", "shared")
+                            .gauge()
+                            .value())
+                    .isEqualTo(1);
+            assertThat(metrics.get("loadup.task.pool.queued")
+                            .tag("pool", "shared")
+                            .gauge()
+                            .value())
+                    .isEqualTo(1);
+            assertThat(metrics.get("loadup.task.pool.wait")
+                            .tag("pool", "dedicated.payment.recover")
+                            .timer()
+                            .count())
+                    .isOne();
+        } finally {
+            release.countDown();
+            metrics.close();
+        }
+    }
+
+    @Test
+    void restartRecreatesBothPoolsAndKeepsTheirMetrics() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var settings = properties();
+        var policy = new TaskProperties.Policy();
+        policy.setDedicatedThreads(1);
+        settings.setTypes(Map.of("order.close", policy));
+        var handlers = List.of(handler("order.close", event -> {}), handler("order.notify", event -> {}));
+        var metrics = new SimpleMeterRegistry();
+        try (var dispatcher = new TaskDispatcher(repository, settings, handlers, metrics)) {
+            dispatcher.execute();
+            dispatcher.stop();
+            dispatcher.execute();
+            dispatcher.resume();
+            dispatcher.execute();
+            for (String pool : List.of("shared", "dedicated.order.close")) {
+                assertThat(metrics.get("loadup.task.pool.wait")
+                                .tag("pool", pool)
+                                .timer()
+                                .count())
+                        .isEqualTo(2);
+            }
+            verify(repository, times(2)).claim(List.of("order.close"));
+            verify(repository, times(2)).claim(List.of("order.notify"));
+        } finally {
+            metrics.close();
         }
     }
 

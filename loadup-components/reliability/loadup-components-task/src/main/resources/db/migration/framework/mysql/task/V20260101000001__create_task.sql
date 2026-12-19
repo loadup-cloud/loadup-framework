@@ -15,7 +15,8 @@ CREATE TABLE ${taskTablePrefix}task (
     claim_token VARCHAR(64),
     last_error VARCHAR(256)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE INDEX ${taskTablePrefix}task_ready ON ${taskTablePrefix}task(status,next_execute_at,id);
+CREATE INDEX ${taskTablePrefix}task_ready ON ${taskTablePrefix}task(status,task_type,next_execute_at,id);
+CREATE INDEX ${taskTablePrefix}task_reclaim ON ${taskTablePrefix}task(task_type,status,lease_until,id);
 CREATE INDEX ${taskTablePrefix}task_lease ON ${taskTablePrefix}task(status,lease_until,id);
 CREATE UNIQUE INDEX ${taskTablePrefix}task_business ON ${taskTablePrefix}task(task_type,biz_id);
 CREATE TABLE ${taskTablePrefix}task_operation (

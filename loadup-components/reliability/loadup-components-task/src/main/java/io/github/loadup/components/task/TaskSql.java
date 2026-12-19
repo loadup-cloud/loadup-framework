@@ -37,13 +37,13 @@ final class TaskSql {
         LOCK_BY_BUSINESS("SELECT * FROM loadup_task WHERE task_type = ? AND biz_id = ? FOR UPDATE"),
         EXHAUSTED_IDS("""
             SELECT id FROM loadup_task
-            WHERE status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp AND attempts >= max_attempts
+            WHERE status = 'RUNNING' AND lease_until <= statement_timestamp()::timestamp AND attempts >= max_attempts
               AND task_type IN (:taskTypes)
             ORDER BY lease_until, id LIMIT :limit FOR UPDATE SKIP LOCKED
             """, """
                 SELECT id FROM loadup_task
                 WHERE status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6) AND attempts >= max_attempts
-                  AND CAST(task_type AS BINARY) IN (:taskTypes)
+                  AND task_type IN (:taskTypes)
                 ORDER BY lease_until, id LIMIT :limit FOR UPDATE SKIP LOCKED
                 """),
         RECOVER_EXPIRED("""
@@ -58,12 +58,12 @@ final class TaskSql {
         CLAIM_CANDIDATE("""
             SELECT id, task_type FROM loadup_task
             WHERE task_type IN (:taskTypes) AND attempts < max_attempts
-              AND ((status = 'PENDING' AND next_execute_at <= clock_timestamp()::timestamp)
-                OR (status = 'RUNNING' AND lease_until <= clock_timestamp()::timestamp))
+              AND ((status = 'PENDING' AND next_execute_at <= statement_timestamp()::timestamp)
+                OR (status = 'RUNNING' AND lease_until <= statement_timestamp()::timestamp))
             ORDER BY next_execute_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, """
                 SELECT id, task_type FROM loadup_task
-                WHERE CAST(task_type AS BINARY) IN (:taskTypes) AND attempts < max_attempts
+                WHERE task_type IN (:taskTypes) AND attempts < max_attempts
                   AND ((status = 'PENDING' AND next_execute_at <= CURRENT_TIMESTAMP(6))
                     OR (status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6)))
                 ORDER BY next_execute_at, id LIMIT 1 FOR UPDATE SKIP LOCKED

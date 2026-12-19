@@ -46,6 +46,7 @@ loadup:
     enabled: true
     table-prefix: loadup_
     worker-enabled: true
+    worker-threads: 4
     trigger: local
     poll-interval: PT1M
     batch-size: 10
@@ -54,6 +55,7 @@ loadup:
     retry-delay: PT5S
     types:
       "[order.expire]":
+        dedicated-threads: 1
         max-attempts: 5
         lease: PT5M
         backoff: fixed
@@ -132,9 +134,12 @@ Task 自动注册 `loadup-task-scan`，每分钟触发一次，可通过 `loadup
 `worker-enabled: false` 关闭自动扫描，仍可登记和管理任务，也可手工调用 `TaskDispatcher.execute()`。所有后台访问使用应用固定
 schema，不恢复请求身份。
 
-同一 Dispatcher 最多使用 4 个平台线程。不同类型可并行，同类型默认串行。仅当 Handler 返回 `supportsConcurrentExecution() == true`
-时，同类型可并行执行，多类型共用时每种最多 2 个线程，单类型部署最多 4 个。手工调用 `execute()` 等待本次新启动的批次完成。
-不同实例仍可能同时处理同类任务。需要独立容量的关键任务可使用 `task-type` 部署专用执行实例。
+共享池大小由 `worker-threads` 控制（1–64，默认 4）。每种类型的 `dedicated-threads` 默认为 0，使用共享池。
+设为 1–64 后，该类型独占对应数量的平台线程，额外计入实例容量。上例中到期任务独占 1 个线程，其他类型共享 4 个。
+仅为本地可执行的类型分配线程池，没有共享类型时不创建共享池。
+
+同类型默认串行。Handler 返回 `supportsConcurrentExecution() == true` 后，单类型池可用全部线程，多类型池每种最多使用一半线程（向下取整，至少 1 个），并受每轮批量上限约束。
+手工调用 `execute()` 等待本次新启动的批次完成。不同实例仍可能同时处理同类任务。可按 `task-type` 部署专用执行实例。
 
 每轮扫描对可处理类型执行一次 `recoverExpired`，合计最多将 `batch-size` 条已耗尽次数且租约过期的记录转为 FAILED。
 直接使用 `JdbcTaskRepository.claim(types)` 的手工轮询器需在每轮开始时调用 `recoverExpired(types)`。尚有剩余次数的过期任务可直接重领。

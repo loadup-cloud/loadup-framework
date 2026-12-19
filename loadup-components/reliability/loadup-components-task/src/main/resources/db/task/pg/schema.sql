@@ -15,7 +15,8 @@ CREATE TABLE loadup_task (
     claim_token VARCHAR(64),
     last_error VARCHAR(256)
 );
-CREATE INDEX loadup_task_ready ON loadup_task(status,next_execute_at,id);
+CREATE INDEX loadup_task_ready ON loadup_task(task_type,next_execute_at,id) WHERE status = 'PENDING';
+CREATE INDEX loadup_task_reclaim ON loadup_task(task_type,lease_until,id) WHERE status = 'RUNNING';
 CREATE INDEX loadup_task_lease ON loadup_task(status,lease_until,id);
 CREATE UNIQUE INDEX loadup_task_business ON loadup_task(task_type,biz_id);
 CREATE TABLE loadup_task_operation (

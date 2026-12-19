@@ -55,7 +55,7 @@ CREATE TABLE IF NOT EXISTS loadup_global_unique
 -- END loadup-components/reliability/loadup-components-globalunique/src/main/resources/db/globalunique/mysql/schema.sql
 
 -- BEGIN loadup-components/reliability/loadup-components-task/src/main/resources/db/task/mysql/schema.sql
--- SHA-256: e539d981716cd50e98a7014a13ce70e0039c3ad6de0cac727c2c04b53703e291
+-- SHA-256: 809ea5ed8e6a2a377d11a66243c7711a8860431e7f446f0f66ff3dd67bed7c94
 -- MySQL 8 (InnoDB) initial schema; installed by the consuming application.
 CREATE TABLE loadup_task (
     id VARCHAR(64) PRIMARY KEY,
@@ -73,7 +73,8 @@ CREATE TABLE loadup_task (
     claim_token VARCHAR(64),
     last_error VARCHAR(256)
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_bin;
-CREATE INDEX loadup_task_ready ON loadup_task(status,next_execute_at,id);
+CREATE INDEX loadup_task_ready ON loadup_task(status,task_type,next_execute_at,id);
+CREATE INDEX loadup_task_reclaim ON loadup_task(task_type,status,lease_until,id);
 CREATE INDEX loadup_task_lease ON loadup_task(status,lease_until,id);
 CREATE UNIQUE INDEX loadup_task_business ON loadup_task(task_type,biz_id);
 CREATE TABLE loadup_task_operation (
