@@ -581,6 +581,40 @@ class TaskWorkerTest {
     }
 
     @Test
+    void startsImmediatelyAndBoundsAutomaticDrainWithoutExpandingManualDelivery() throws Exception {
+        var settings = properties();
+        settings.setPollInterval(Duration.ofMinutes(10));
+        settings.setMaxBatchesPerPoll(3);
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        when(repository.claim(List.of("payment.completed"))).thenReturn(Optional.of(claim(null)));
+        var completed = new CountDownLatch(4);
+        when(repository.complete(any())).thenAnswer(call -> {
+            completed.countDown();
+            return true;
+        });
+        try (var dispatcher = new TaskDispatcher(repository, settings, List.of(handler(event -> {})), null)) {
+            dispatcher.execute();
+            verify(repository).complete(any());
+            assertThat(dispatcher.consumeActivity()).isTrue();
+            assertThat(dispatcher.consumeActivity()).isFalse();
+            var worker = new TaskWorker(dispatcher, settings);
+            try {
+                worker.start();
+                assertThat(completed.await(3, TimeUnit.SECONDS)).isTrue();
+            } finally {
+                worker.stop();
+            }
+            verify(repository, times(4)).claim(List.of("payment.completed"));
+        }
+    }
+
+    @Test
     void pollerSurvivesDispatchFailureAndSupportsIdempotentLifecycle() throws Exception {
         TaskDispatcher dispatcher = mock(TaskDispatcher.class);
         when(dispatcher.hasHandlers()).thenReturn(true);

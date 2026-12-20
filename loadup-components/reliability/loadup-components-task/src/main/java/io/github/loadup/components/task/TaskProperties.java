@@ -66,6 +66,24 @@ public class TaskProperties {
     private int maxAttempts = 8;
     private int batchSize = 10;
     private int workerThreads = 4;
+    private int maxBatchesPerPoll = 1;
+    private Duration idlePollInterval;
+
+    public int getMaxBatchesPerPoll() {
+        return maxBatchesPerPoll;
+    }
+
+    public void setMaxBatchesPerPoll(int value) {
+        maxBatchesPerPoll = value;
+    }
+
+    public Duration getIdlePollInterval() {
+        return idlePollInterval;
+    }
+
+    public void setIdlePollInterval(Duration value) {
+        idlePollInterval = value;
+    }
 
     public int getWorkerThreads() {
         return workerThreads;
@@ -278,6 +296,9 @@ public class TaskProperties {
                 || trigger == null
                 || pollInterval == null
                 || pollInterval.toMillis() < 1
+                || (idlePollInterval != null && idlePollInterval.toMillis() < 1)
+                || maxBatchesPerPoll < 1
+                || maxBatchesPerPoll > 10
                 || lease == null
                 || lease.toMillis() < 1
                 || lease.compareTo(Duration.ofDays(30)) > 0

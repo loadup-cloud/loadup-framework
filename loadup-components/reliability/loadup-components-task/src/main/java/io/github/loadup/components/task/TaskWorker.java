@@ -47,20 +47,34 @@ public class TaskWorker implements SmartLifecycle {
             thread.setDaemon(true);
             return thread;
         });
-        executor.scheduleWithFixedDelay(
-                () -> {
-                    try {
-                        dispatcher.poll();
-                    } catch (RuntimeException failure) {
-                        LogUtil.error(
-                                TaskWorker.class,
-                                "Task poll failed errorType={}",
-                                failure.getClass().getSimpleName());
-                    }
-                },
-                properties.getPollInterval().toMillis(),
-                properties.getPollInterval().toMillis(),
-                TimeUnit.MILLISECONDS);
+        var owner = executor;
+        owner.execute(() -> poll(owner, true));
+    }
+
+    private void poll(ScheduledExecutorService owner, boolean first) {
+        if (owner != executor || owner.isShutdown()) {
+            return;
+        }
+        // Delivery is asynchronous. Use activity since the previous wake-up, not the submission result.
+        boolean busy = dispatcher.consumeActivity();
+        try {
+            dispatcher.poll();
+        } catch (RuntimeException failure) {
+            LogUtil.error(
+                    TaskWorker.class,
+                    "Task poll failed errorType={}",
+                    failure.getClass().getSimpleName());
+        }
+        synchronized (this) {
+            if (owner != executor || owner.isShutdown()) {
+                return;
+            }
+            long delay = properties.getPollInterval().toMillis();
+            if (!first && !busy && properties.getIdlePollInterval() != null) {
+                delay = Math.max(delay, properties.getIdlePollInterval().toMillis());
+            }
+            owner.schedule(() -> poll(owner, false), delay, TimeUnit.MILLISECONDS);
+        }
     }
 
     @Override

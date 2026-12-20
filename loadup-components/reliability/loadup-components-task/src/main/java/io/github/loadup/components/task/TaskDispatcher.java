@@ -45,6 +45,11 @@ public final class TaskDispatcher implements AutoCloseable {
     // Reject scans that started before a stop, even if recovery finishes after resume.
     private volatile Object lifecycle = new Object();
     private boolean closed;
+    private final AtomicBoolean claimed = new AtomicBoolean();
+
+    boolean consumeActivity() {
+        return claimed.getAndSet(false);
+    }
 
     private final JdbcTaskRepository repository;
     private final TaskProperties properties;
@@ -153,7 +158,7 @@ public final class TaskDispatcher implements AutoCloseable {
     /** Automatic triggers only wake idle types. A busy type cannot delay the next poll. */
     void poll() {
         if (hasHandlers()) {
-            repository.withoutTransaction(() -> scan(new AtomicBoolean()));
+            repository.withoutTransaction(() -> scan(new AtomicBoolean(), properties.getMaxBatchesPerPoll()));
         }
     }
 
@@ -164,23 +169,24 @@ public final class TaskDispatcher implements AutoCloseable {
         }
         repository.withoutTransaction(() -> {
             var interrupted = new AtomicBoolean();
-            scan(interrupted).join();
+            scan(interrupted, 1).join();
             if (interrupted.get()) {
                 Thread.currentThread().interrupt();
             }
         });
     }
 
-    private CompletableFuture<Void> scan(AtomicBoolean interrupted) {
+    private CompletableFuture<Void> scan(AtomicBoolean interrupted, int batches) {
         var generation = lifecycle;
         if (generation == null || Thread.currentThread().isInterrupted()) {
             return CompletableFuture.completedFuture(null);
         }
         repository.recoverExpired(taskTypes);
-        return startBatches(generation, interrupted);
+        return startBatches(generation, interrupted, batches);
     }
 
-    private synchronized CompletableFuture<Void> startBatches(Object generation, AtomicBoolean interrupted) {
+    private synchronized CompletableFuture<Void> startBatches(
+            Object generation, AtomicBoolean interrupted, int batches) {
         if (generation != lifecycle || Thread.currentThread().isInterrupted()) {
             return CompletableFuture.completedFuture(null);
         }
@@ -191,10 +197,12 @@ public final class TaskDispatcher implements AutoCloseable {
                 continue;
             }
             var handler = handlers.get(type);
-            var budget = new AtomicInteger(properties.getBatchSize());
+            // Reuse the same delivery slots for back-to-back batches. An empty claim ends the run.
+            var budget = new AtomicInteger(Math.multiplyExact(properties.getBatchSize(), batches));
             // Reserve capacity for other types even when one handler opts into parallel delivery.
             var pool = routes.get(type);
-            int workers = handler.supportsConcurrentExecution() ? Math.min(pool.parallelism, budget.get()) : 1;
+            int workers =
+                    handler.supportsConcurrentExecution() ? Math.min(pool.parallelism, properties.getBatchSize()) : 1;
             var deliveries = new ArrayList<CompletableFuture<Void>>(workers);
             for (int i = 0; i < workers; i++) {
                 var delivery = new Delivery(pool, type, budget, interrupted);
@@ -275,6 +283,7 @@ public final class TaskDispatcher implements AutoCloseable {
                 budget.set(0);
                 return false;
             }
+            claimed.set(true);
             dispatch(next.orElseThrow(), handlers.get(type));
             if (Thread.currentThread().isInterrupted()) {
                 interrupted.set(true);
