@@ -17,6 +17,7 @@ package io.github.loadup.components.task;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.loadup.components.database.jdbc.JdbcDialect;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +37,17 @@ class TaskSchemaMigrationTest {
     void mysqlMigrationMatchesSchemaTemplate() throws IOException {
         assertThat(ddl("db/migration/framework/mysql/task/V20260101000001__create_task.sql"))
                 .isEqualTo(ddlWithPrefix("db/task/mysql/schema.sql"));
+    }
+
+    @Test
+    void initialScriptsRenderTheBundledDialectTemplate() throws IOException {
+        var properties = new TaskProperties();
+        var postgres = TaskSchema.initialScript(properties);
+        var mysql = TaskSchema.initialScript(properties, JdbcDialect.MYSQL);
+        assertThat(postgres.getContentAsString(StandardCharsets.UTF_8)).contains("loadup_task");
+        assertThat(mysql.getContentAsString(StandardCharsets.UTF_8))
+                .contains("loadup_task")
+                .contains("ENGINE=InnoDB");
     }
 
     private static String ddlWithPrefix(String path) throws IOException {

@@ -110,6 +110,15 @@ class TaskConfigurationTest {
     }
 
     @Test
+    void rejectsPolicyWithoutLeaseWhenValidatedDirectly() {
+        var policy = new TaskProperties.Policy();
+        policy.setMaxAttempts(1);
+        assertThatThrownBy(policy::validate)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Invalid task type policy");
+    }
+
+    @Test
     void typePoliciesInheritUnsetValuesAndApplyOnlyTheirOwnOverrides() {
         var settings = new TaskProperties();
         settings.setTaskType("order.expire");
@@ -141,6 +150,9 @@ class TaskConfigurationTest {
         settings.setTypes(null);
         assertThat(settings.getTypes()).isEmpty();
         assertThat(settings.policy("order.expire").getMaxAttempts()).isEqualTo(4);
+        var nullIntervals = new TaskProperties.Policy();
+        nullIntervals.setRetryIntervals(null);
+        assertThat(nullIntervals.getRetryIntervals()).isEmpty();
     }
 
     @Test
@@ -343,12 +355,14 @@ class TaskConfigurationTest {
     void minimumAndMaximumSupportedSettingsAreAccepted() {
         TaskProperties settings = new TaskProperties();
         settings.setPollInterval(Duration.ofMillis(1));
+        settings.setIdlePollInterval(Duration.ofMillis(1));
         settings.setLease(Duration.ofMillis(1));
         settings.setRetryDelay(Duration.ofMillis(1));
         settings.setMaxAttempts(1);
         settings.setBatchSize(1);
         assertThatCode(settings::validate).doesNotThrowAnyException();
         assertThat(settings.getPollInterval()).isEqualTo(Duration.ofMillis(1));
+        assertThat(settings.getIdlePollInterval()).isEqualTo(Duration.ofMillis(1));
         assertThat(settings.getLease()).isEqualTo(Duration.ofMillis(1));
         settings.setRetryDelay(Duration.ofDays(1));
         settings.setMaxAttempts(1000);

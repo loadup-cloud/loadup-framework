@@ -34,6 +34,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -677,6 +678,114 @@ class TaskWorkerTest {
         } finally {
             worker.stop();
         }
+    }
+
+    @Test
+    void idlePollIntervalDelaysOnlyWakeUpsAfterTheFirstPoll() throws Exception {
+        TaskDispatcher dispatcher = mock(TaskDispatcher.class);
+        when(dispatcher.hasHandlers()).thenReturn(true);
+        when(dispatcher.consumeActivity()).thenReturn(false);
+        var polls = new CountDownLatch(2);
+        doAnswer(invocation -> {
+                    polls.countDown();
+                    return null;
+                })
+                .when(dispatcher)
+                .poll();
+        TaskProperties settings = properties();
+        settings.setPollInterval(Duration.ofMillis(10));
+        settings.setIdlePollInterval(Duration.ofSeconds(30));
+        var worker = new TaskWorker(dispatcher, settings);
+        try {
+            worker.start();
+            assertThat(polls.await(3, TimeUnit.SECONDS)).isTrue();
+            Thread.sleep(100);
+            verify(dispatcher, times(2)).poll();
+        } finally {
+            worker.stop();
+        }
+    }
+
+    @Test
+    void pollWithoutHandlersAndResumeAfterCloseDoNotTouchRepository() {
+        var repository = mock(JdbcTaskRepository.class);
+        var dispatcher = new TaskDispatcher(repository, properties(), List.of(), null);
+        dispatcher.poll();
+        dispatcher.close();
+        dispatcher.resume();
+        dispatcher.poll();
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void pollSkipsRecoveryWhenCallerIsInterrupted() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var dispatcher = new TaskDispatcher(repository, properties(), List.of(handler(event -> {})), null);
+        Thread.currentThread().interrupt();
+        try {
+            dispatcher.poll();
+        } finally {
+            Thread.interrupted();
+        }
+        verify(repository, never()).recoverExpired(any());
+    }
+
+    @Test
+    void executeAfterStopSkipsRecoveryAndClaims() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        try (var dispatcher = new TaskDispatcher(repository, properties(), List.of(handler(event -> {})), null)) {
+            dispatcher.stop();
+            dispatcher.execute();
+        }
+        verify(repository, never()).recoverExpired(any());
+        verify(repository, never()).claim(any());
+    }
+
+    @Test
+    void completionFailureIsRetriedThroughRepositoryFailure() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var claim = claim("trace");
+        when(repository.claim(List.of("payment.completed"))).thenReturn(Optional.of(claim));
+        var failure = new IllegalStateException("synthetic completion failure");
+        when(repository.complete(claim)).thenThrow(failure);
+        when(repository.fail(claim, failure)).thenReturn(true);
+        new TaskDispatcher(repository, properties(), List.of(handler(event -> {})), null).execute();
+        verify(repository).fail(claim, failure);
+    }
+
+    @Test
+    void batchFailureIsLoggedAndPropagatedFromManualExecution() {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        when(repository.claim(List.of("payment.completed")))
+                .thenThrow(new IllegalStateException("synthetic claim failure"));
+        var dispatcher = new TaskDispatcher(repository, properties(), List.of(handler(event -> {})), null);
+        assertThatThrownBy(dispatcher::execute)
+                .isInstanceOf(CompletionException.class)
+                .hasCauseInstanceOf(IllegalStateException.class);
     }
 
     @FunctionalInterface
