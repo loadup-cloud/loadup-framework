@@ -55,6 +55,7 @@
         <license.licenseName>apache_v2</license.licenseName>
 
         <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <tomcat.version>11.0.29</tomcat.version>
 
         <!-- Loadup Framework -->
         <loadup.framework.version>${project.version}</loadup.framework.version>
