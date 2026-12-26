@@ -39,7 +39,7 @@ import org.slf4j.MDC;
 
 /** Dispatches due tasks to their registered handlers. */
 public final class TaskDispatcher implements AutoCloseable {
-    private final Map<String, CompletableFuture<Void>> active = new HashMap<>();
+    private final Map<String, List<CompletableFuture<Void>>> active = new HashMap<>();
     private final Map<String, DeliveryPool> routes;
     private final List<DeliveryPool> pools;
     // Reject scans that started before a stop, even if recovery finishes after resume.
@@ -192,10 +192,8 @@ public final class TaskDispatcher implements AutoCloseable {
         }
         var started = new ArrayList<CompletableFuture<Void>>();
         for (String type : taskTypes) {
-            var previous = active.get(type);
-            if (previous != null && !previous.isDone()) {
-                continue;
-            }
+            var slots = active.computeIfAbsent(type, ignored -> new ArrayList<>());
+            slots.removeIf(CompletableFuture::isDone);
             var handler = handlers.get(type);
             // Reuse the same delivery slots for back-to-back batches. An empty claim ends the run.
             var budget = new AtomicInteger(Math.multiplyExact(properties.getBatchSize(), batches));
@@ -203,11 +201,16 @@ public final class TaskDispatcher implements AutoCloseable {
             var pool = routes.get(type);
             int workers =
                     handler.supportsConcurrentExecution() ? Math.min(pool.parallelism, properties.getBatchSize()) : 1;
+            workers -= slots.size();
+            if (workers <= 0) {
+                continue;
+            }
             var deliveries = new ArrayList<CompletableFuture<Void>>(workers);
             for (int i = 0; i < workers; i++) {
                 var delivery = new Delivery(pool, type, budget, interrupted);
                 deliveries.add(delivery.done);
                 delivery.enqueue();
+                slots.add(delivery.done);
             }
             var batch = CompletableFuture.allOf(deliveries.toArray(CompletableFuture[]::new));
             batch.whenComplete((unused, failure) -> {
@@ -220,7 +223,6 @@ public final class TaskDispatcher implements AutoCloseable {
                             cause.getClass().getSimpleName());
                 }
             });
-            active.put(type, batch);
             started.add(batch);
         }
         return CompletableFuture.allOf(started.toArray(CompletableFuture[]::new));
@@ -280,7 +282,6 @@ public final class TaskDispatcher implements AutoCloseable {
             }
             var next = repository.claim(List.of(type));
             if (next.isEmpty()) {
-                budget.set(0);
                 return false;
             }
             claimed.set(true);

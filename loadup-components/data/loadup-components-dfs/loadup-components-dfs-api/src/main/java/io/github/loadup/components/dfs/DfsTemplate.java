@@ -25,11 +25,17 @@ import java.io.InputStream;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
+import java.util.function.BiConsumer;
 
 /** Provider-neutral distributed file storage operations. */
 public interface DfsTemplate {
 
-    FileMetadata upload(FileUploadRequest request);
+    default FileMetadata upload(FileUploadRequest request) {
+        return upload(request, (provider, id) -> {});
+    }
+
+    /** Invoke the reservation callback before writing bytes. Abort if registration fails. */
+    FileMetadata upload(FileUploadRequest request, BiConsumer<String, String> reserve);
 
     FileDownloadResponse download(String fileId);
 

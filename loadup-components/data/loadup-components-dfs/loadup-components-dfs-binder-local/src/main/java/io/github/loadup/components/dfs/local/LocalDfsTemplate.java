@@ -76,8 +76,9 @@ public class LocalDfsTemplate implements DfsTemplate {
     }
 
     @Override
-    public FileMetadata upload(FileUploadRequest request) {
+    public FileMetadata upload(FileUploadRequest request, java.util.function.BiConsumer<String, String> reserve) {
         String fileId = createFileId(request.path());
+        reserve.accept(BINDER_TYPE, fileId);
         Path target = resolve(objectRoot, fileId);
         Path temporary = target.resolveSibling(target.getFileName() + ".uploading");
         Instant uploadedAt = Instant.now();
@@ -132,6 +133,7 @@ public class LocalDfsTemplate implements DfsTemplate {
         Path metadata = metadataPath(fileId);
         try {
             boolean existed = Files.deleteIfExists(object);
+            Files.deleteIfExists(object.resolveSibling(object.getFileName() + ".uploading"));
             Files.deleteIfExists(metadata);
             return existed;
         } catch (IOException e) {

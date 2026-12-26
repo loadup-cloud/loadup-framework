@@ -117,8 +117,9 @@ public class S3DfsTemplate implements DfsTemplate {
     }
 
     @Override
-    public FileMetadata upload(FileUploadRequest request) {
+    public FileMetadata upload(FileUploadRequest request, java.util.function.BiConsumer<String, String> reserve) {
         String fileId = createFileId(request.path());
+        reserve.accept(BINDER_TYPE, fileId);
         Instant uploadedAt = Instant.now();
         Map<String, String> metadata = toS3Metadata(request.filename(), uploadedAt, request.metadata());
         PutObjectRequest putRequest = PutObjectRequest.builder()

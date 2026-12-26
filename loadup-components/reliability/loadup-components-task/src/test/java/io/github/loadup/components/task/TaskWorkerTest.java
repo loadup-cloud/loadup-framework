@@ -511,6 +511,53 @@ class TaskWorkerTest {
     }
 
     @Test
+    void idleSlotCanRestartWhileAnotherClaimIsBlocked() throws Exception {
+        var repository = mock(JdbcTaskRepository.class);
+        doAnswer(call -> {
+                    call.<Runnable>getArgument(0).run();
+                    return null;
+                })
+                .when(repository)
+                .withoutTransaction(any());
+        var handler = mock(TaskHandler.class);
+        when(handler.taskType()).thenReturn("payment.completed");
+        when(handler.supportsConcurrentExecution()).thenReturn(true);
+        var release = new CountDownLatch(1);
+        var entered = new CountDownLatch(1);
+        var resumed = new CountDownLatch(1);
+        var calls = new AtomicInteger();
+        when(repository.claim(List.of("payment.completed"))).thenAnswer(call -> switch (calls.incrementAndGet()) {
+            case 1 -> Optional.of(claim("payment.completed", "one", null));
+            case 3 -> Optional.of(claim("payment.completed", "two", null));
+            default -> Optional.empty();
+        });
+        doAnswer(call -> {
+                    if (entered.getCount() > 0) {
+                        entered.countDown();
+                        release.await(5, TimeUnit.SECONDS);
+                    } else {
+                        resumed.countDown();
+                    }
+                    return null;
+                })
+                .when(handler)
+                .handle(any());
+        var settings = properties();
+        settings.setWorkerThreads(2);
+        settings.setBatchSize(2);
+        try (var dispatcher = new TaskDispatcher(repository, settings, List.of(handler), null)) {
+            dispatcher.poll();
+            assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+            for (int i = 0; i < 100 && !resumed.await(10, TimeUnit.MILLISECONDS); i++) {
+                dispatcher.poll();
+            }
+            assertThat(resumed.getCount()).isZero();
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
     void parallelHandlerSharesItsBatchLimitAcrossWorkers() throws Exception {
         var repository = mock(JdbcTaskRepository.class);
         doAnswer(call -> {

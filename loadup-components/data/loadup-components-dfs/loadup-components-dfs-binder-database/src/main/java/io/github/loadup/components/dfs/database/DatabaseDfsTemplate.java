@@ -54,8 +54,9 @@ public class DatabaseDfsTemplate implements DfsTemplate {
     }
 
     @Override
-    public FileMetadata upload(FileUploadRequest request) {
+    public FileMetadata upload(FileUploadRequest request, java.util.function.BiConsumer<String, String> reserve) {
         String fileId = ids.generate();
+        reserve.accept(BINDER_TYPE, fileId);
         try {
             byte[] content = request.content().readAllBytes();
             if (content.length != request.contentLength()) {
