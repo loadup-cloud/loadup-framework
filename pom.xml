@@ -88,7 +88,7 @@
         <!-- Code quality tool versions -->
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
 
-        <spring.boot.version>4.2.0</spring.boot.version>
+        <spring.boot.version>4.2.1</spring.boot.version>
         <loadup.framework.version>${project.version}</loadup.framework.version>
 
         <!-- Flyway plugin support -->
