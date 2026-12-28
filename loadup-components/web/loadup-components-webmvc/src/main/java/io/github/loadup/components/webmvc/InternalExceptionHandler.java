@@ -19,6 +19,7 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.commons.result.TechnicalResultCode;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.core.Ordered;
@@ -96,13 +97,25 @@ public final class InternalExceptionHandler {
     private ResponseEntity<ServiceResult<Void>> businessResponse(CommonException failure) {
         ExceptionHandlerSupport.logCodedFailure(
                 InternalExceptionHandler.class, "Coded internal failure; code={}; causeType={}", failure);
-        if (CommonResultCodeEnum.SYS_ERROR
-                .getCode()
-                .equals(failure.getResultCode().getCode())) {
+        if (isSystemFailure(failure)) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ServiceResult.failure(CommonResultCodeEnum.SYS_ERROR));
         }
         return ResponseEntity.ok(ServiceResult.failure(failure.getResultCode()));
+    }
+
+    private static boolean isSystemFailure(CommonException failure) {
+        Throwable cause = failure;
+        for (int depth = 0; cause != null && depth < 16; depth++, cause = cause.getCause()) {
+            if (cause instanceof CommonException coded) {
+                var code = coded.getResultCode();
+                if (code instanceof TechnicalResultCode
+                        || CommonResultCodeEnum.SYS_ERROR.getCode().equals(code.getCode())) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private ResponseEntity<ServiceResult<Void>> payloadTooLarge() {

@@ -26,6 +26,7 @@ import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.commons.result.SuccessResponse;
+import io.github.loadup.components.http.HttpCallException;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.runtime.internalapi.InternalApiPathMatcher;
 import jakarta.servlet.RequestDispatcher;
@@ -60,6 +61,20 @@ class InternalProtocolTest {
                         new ApiExceptionHandler(paths),
                         new InternalExceptionHandler(paths))
                 .setMessageConverters(new StringHttpMessageConverter(), new JacksonJsonHttpMessageConverter(json));
+    }
+
+    @Test
+    void dependencyFailuresRemainSystemFailuresAcrossServiceBoundaries() throws Exception {
+        var mvc = mvc().build();
+        for (var path : List.of("/api/internal/v1/timeout", "/api/internal/v1/wrapped-timeout")) {
+            var response = mvc.perform(post(path)).andReturn().getResponse();
+            assertThat(response.getStatus()).isEqualTo(500);
+            assertThat(response.getContentAsString())
+                    .contains("\"code\":\"SYS_ERROR\"", "\"data\":null")
+                    .doesNotContain("HTTP_TIMEOUT", "CONFLICT");
+            assertThat(HttpCallException.forStatus(response.getStatus()).getKind())
+                    .isEqualTo(HttpCallException.Kind.REMOTE_SYSTEM);
+        }
     }
 
     @Test
@@ -238,6 +253,17 @@ class InternalProtocolTest {
         @PostMapping("/api/internal/v1/business")
         Object business() {
             throw new CommonException(CommonResultCodeEnum.CONFLICT, new IllegalStateException("private-secret"));
+        }
+
+        @PostMapping("/api/internal/v1/timeout")
+        Object timeout() {
+            throw new HttpCallException(HttpCallException.Kind.TIMEOUT);
+        }
+
+        @PostMapping("/api/internal/v1/wrapped-timeout")
+        Object wrappedTimeout() {
+            throw new CommonException(
+                    CommonResultCodeEnum.CONFLICT, new HttpCallException(HttpCallException.Kind.TIMEOUT));
         }
 
         @PostMapping("/api/internal/v1/system")

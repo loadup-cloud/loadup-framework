@@ -7,6 +7,8 @@ Controller 显式返回 `SuccessResponse`/`PageResponse`，成功响应包含 `r
 `ServiceResult<PageDTO<T>>`），不进入 Web 信封处理。内部路径判定和配置由 runtime 的 `InternalApiPathMatcher` 统一提供，
 Resource Server 与 WebMVC 共用同一 Bean。`@ProtocolResponse` 入口保持原生协议。
 
+内部接口检查异常链前 16 层。遇到 `TechnicalResultCode` 或 `SYS_ERROR` 时统一返回 HTTP 500 和 `SYS_ERROR`，避免上游将依赖超时判为业务拒绝。
+
 ## 引入
 
 ```xml

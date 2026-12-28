@@ -1,5 +1,7 @@
 # Common Error 架构
 
+`TechnicalResultCode` 继承 `ResultCode`，仅标记故障类别。具体 HTTP 状态由协议适配层决定，commons-error 保持纯 JDK 依赖。
+
 ## 职责与依赖
 
 ```text

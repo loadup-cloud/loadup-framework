@@ -1,5 +1,7 @@
 # HTTP 客户端架构
 
+调用方通过 `HttpCallException.Kind` 保留本地诊断信息。收到下游 HTTP 500 时，Service Client 将其归为 `REMOTE_SYSTEM`，跳过业务错误码映射。
+
 ## 定位与技术栈
 
 单一 jar，采用 Spring RestClient 和 Apache HttpClient 5。RestClient 保留标准接口、Boot Customizer 和 Observation；Apache
