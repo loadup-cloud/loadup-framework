@@ -1,11 +1,11 @@
 # Web MVC
 
-统一 Spring MVC 业务 API 的 JSON 报文、宿主可配置的 HTTP 响应头策略和错误处理，不依赖 UPMS。Web 路径 `/api/**` 的成功响应包含
-`result`、`data`，分页另含 `pageInfo`；错误响应由 `result.code` 表示原因，HTTP 状态为 200。内部服务路径 `/api/internal/**`、
+统一 Spring MVC 业务 API 的显式 JSON 信封、宿主可配置的 HTTP 响应头策略和错误处理，不依赖 UPMS。Web 路径 `/api/**` 的普通业务
+Controller 显式返回 `SuccessResponse`/`PageResponse`，成功响应包含 `result`、`data`，分页另含 `pageInfo`；错误响应由 `result.code`
+表示原因，HTTP 状态为 200。组件不自动包装裸业务对象。内部服务路径 `/api/internal/**`、
 共享配置 `loadup.internal-api.path-prefixes` 匹配的路径与标注 `@InternalApi` 的 Controller 使用 `ServiceResult`（分页为
-`ServiceResult<PageDTO<T>>`），不进入 Web 自动包装。内部路径判定和配置由 runtime 的 `InternalApiPathMatcher` 统一提供，
-Resource Server 与 WebMVC 共用同一 Bean。
-已返回 `IResponse` 的 Web Controller 不会重复包装，字符串响应也会转换为 JSON 报文；`@ProtocolResponse` 入口保持原生协议。
+`ServiceResult<PageDTO<T>>`），不进入 Web 信封处理。内部路径判定和配置由 runtime 的 `InternalApiPathMatcher` 统一提供，
+Resource Server 与 WebMVC 共用同一 Bean。`@ProtocolResponse` 入口保持原生协议。
 
 ## 引入
 
@@ -16,7 +16,7 @@ Resource Server 与 WebMVC 共用同一 Bean。
 </dependency>
 ```
 
-UPMS Web 适配模块已经传递引入此组件。其他 Controller 应用可直接引入；文件下载等非 JSON 响应不做包装。无返回值的接口应显式返回
+UPMS Web 适配模块已经传递引入此组件。其他 Controller 应用可直接引入；文件下载等非 JSON 响应保留原协议。无返回值的接口应显式返回
 `SuccessResponse.success()`。`/api` 以外的错误维持原 HTTP 状态并返回 JSON 错误信息，文档和 Actuator 响应不套业务报文。
 
 组件传递引入 `loadup-components-observability`。Spring Boot 的 HTTP Observation 生成指标与 Span，响应头返回当前 Span 的
@@ -163,7 +163,7 @@ ConfigMap 更新不会自动更新此配置，默认重启生效。RequestBodyLi
 ProtocolResponseInterceptor 在参数绑定/调用前记录已匹配协议入口，覆盖 direct sendError；
 API 包装器和业务异常信封不处理此类请求，协议判断保留到错误分派，不把渠道 failure/非 2xx 或 JSON 原文改为成功信封。
 协议入口优先于内部协议判断，即使路径位于 `/api/internal/**` 也不改写成 `ServiceResult`；不要在同一入口混用内部信封。
-标记只控制表示层，不修改 Resource Server、安全过滤链、签名、权限或租户来源；普通 /api 字符串接口继续统一包装。
+标记只控制表示层，不修改 Resource Server、安全过滤链、签名、权限或租户来源；普通 `/api` 字符串接口同样显式返回 `SuccessResponse`。
 未匹配到 handler 的 URI 仍按原错误入口规则处理，标记不是按路径关闭全部错误处理的配置。
 ProtocolResponseTest 覆盖文本/JSON 原文、非 2xx、方法/类标记、普通 API 和错误分派。
 

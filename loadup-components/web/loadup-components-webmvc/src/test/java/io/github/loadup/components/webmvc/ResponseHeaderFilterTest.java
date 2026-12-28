@@ -92,6 +92,13 @@ class ResponseHeaderFilterTest {
     }
 
     @Test
+    void doesNotStripAContextPathThatOnlySharesAPrefixWithTheUri() throws Exception {
+        var request = request("/application/api/cashier/order/summary");
+        request.setContextPath("/app");
+        assertHeaders(request, Map.of());
+    }
+
+    @Test
     void reappliesHeadersOnErrorDispatchUsingTheOriginalRequestUri() throws Exception {
         var request = request("/app/error");
         request.setContextPath("/app");

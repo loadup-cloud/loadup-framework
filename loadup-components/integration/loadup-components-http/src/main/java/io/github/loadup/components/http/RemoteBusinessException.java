@@ -15,23 +15,17 @@
  */
 package io.github.loadup.components.http;
 
-import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ResultCode;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /** Raised when a remote service returns a well-formed business rejection. */
 public final class RemoteBusinessException extends CommonException {
-    private static final Pattern REMOTE_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
-
     private final String remoteCode;
 
     public RemoteBusinessException(String remoteCode, ResultCode localCode) {
         super(localCode);
-        if (remoteCode == null
-                || !REMOTE_CODE.matcher(remoteCode).matches()
-                || CommonResultCodeEnum.SUCCESS.getCode().equals(remoteCode)) {
+        if (!RemoteResultCodes.isValidFailure(remoteCode)) {
             throw new IllegalArgumentException("Invalid remote result code");
         }
         this.remoteCode = remoteCode;

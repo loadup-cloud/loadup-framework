@@ -20,7 +20,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.result.Result;
+import io.github.loadup.commons.result.ResultCode;
 import io.github.loadup.commons.result.ServiceResult;
+import java.util.HashMap;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -72,6 +74,22 @@ class ServiceInvokerTest {
                             HttpCallException.class,
                             failure ->
                                     assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.RESPONSE_DECODING));
+        }
+    }
+
+    @Test
+    void acceptsOnlyWellFormedNonSuccessRemoteCodes() {
+        String maxLength = "A" + "1".repeat(63);
+        assertThat(RemoteResultCodes.isValidFailure("PAYMENT_EXPIRED")).isTrue();
+        assertThat(RemoteResultCodes.isValidFailure(maxLength)).isTrue();
+
+        for (String invalid : new String[] {null, "", "SUCCESS", "unsafe-code", "1CODE", "A".repeat(65)}) {
+            assertThat(RemoteResultCodes.isValidFailure(invalid)).isFalse();
+            assertThatThrownBy(() -> new RemoteBusinessException(invalid, CommonResultCodeEnum.CONFLICT))
+                    .isInstanceOf(IllegalArgumentException.class);
+            var mappings = new HashMap<String, ResultCode>();
+            mappings.put(invalid, CommonResultCodeEnum.CONFLICT);
+            assertThatThrownBy(() -> RemoteErrorMapper.of(mappings)).isInstanceOf(IllegalArgumentException.class);
         }
     }
 

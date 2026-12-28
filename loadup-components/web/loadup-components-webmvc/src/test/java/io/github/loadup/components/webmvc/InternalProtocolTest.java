@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.runtime.internalapi.InternalApiPathMatcher;
 import jakarta.servlet.RequestDispatcher;
@@ -55,7 +56,7 @@ class InternalProtocolTest {
         var json = JsonMapper.builder().build();
         return MockMvcBuilders.standaloneSetup(new Internal(), new Web(), new RecoveryInternal())
                 .setControllerAdvice(
-                        new ApiResponseAdvice(paths, new ApiMaskingJson(json), mock(ApiResultMetrics.class)),
+                        new ApiResponseAdvice(paths, mock(ApiResultMetrics.class)),
                         new ApiExceptionHandler(paths),
                         new InternalExceptionHandler(paths))
                 .setMessageConverters(new StringHttpMessageConverter(), new JacksonJsonHttpMessageConverter(json));
@@ -288,8 +289,8 @@ class InternalProtocolTest {
     @RestController
     static class Web {
         @PostMapping("/api/web/value")
-        String value() {
-            return "value";
+        SuccessResponse<String> value() {
+            return SuccessResponse.of("value");
         }
 
         @PostMapping("/api/web/system")

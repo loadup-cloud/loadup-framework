@@ -17,6 +17,7 @@ package io.github.loadup.components.webmvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.loadup.commons.result.SuccessResponse;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -103,9 +104,9 @@ class MultipartUploadTest {
         private final AtomicInteger calls = new AtomicInteger();
 
         @PostMapping(path = "/api/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-        long upload(@RequestParam("file") MultipartFile file) {
+        SuccessResponse<Long> upload(@RequestParam("file") MultipartFile file) {
             calls.incrementAndGet();
-            return file.getSize();
+            return SuccessResponse.of(file.getSize());
         }
     }
 }

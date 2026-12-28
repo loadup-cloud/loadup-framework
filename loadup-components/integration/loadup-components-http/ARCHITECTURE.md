@@ -111,8 +111,7 @@ CONNECTION/TIMEOUT/TRANSPORT，其中超时或无响应是未知结果；协议�
 SERIALIZATION，401/403 为 REMOTE_AUTH，413 为 SIZE_LIMIT。远端文案、响应正文与 cause 不进入异常，任意异常消息不参与
 码解析；不提供全局业务码重映射，也不把认证、系统或传输失败降为业务拒绝。
 
-`HttpServiceResponses.requiredData/resultCode` 仅用于兼容外部 Web `SuccessResponse` 消费，委托同一 ServiceResult
-校验与远端码受限规则；内部服务接口直接使用 ServiceInvoker。成功但空 data 的协议不支持。
+内部服务接口直接使用 ServiceInvoker。成功但空 data 的协议不支持。
 
 声明式路径通过标准 configureMessageConverters / JacksonJsonHttpMessageConverter 绑定原 JsonMapper；
 其余 Boot 定制与非 JSON 转换保留。共享 JSON 定制关闭 ACCEPT_FLOAT_AS_INT，阻止金额、版本、计数和序号的静默截断。

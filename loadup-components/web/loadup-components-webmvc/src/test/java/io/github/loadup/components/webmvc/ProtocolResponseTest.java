@@ -22,6 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -39,13 +40,12 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ProtocolResponseTest {
     @Test
-    void nativeTextJsonAndMethodResponsesKeepExactBodyStatusAndContentTypeWhileOrdinaryApiStillWraps()
+    void nativeTextJsonAndMethodResponsesKeepExactBodyStatusAndContentTypeWhileOrdinaryApiKeepsExplicitEnvelope()
             throws Exception {
         var json = JsonMapper.builder().build();
         var mvc = MockMvcBuilders.standaloneSetup(new Callback(), new Ordinary())
                 .setControllerAdvice(
-                        new ApiResponseAdvice(
-                                new ApiPathMatcher(), new ApiMaskingJson(json), mock(ApiResultMetrics.class)),
+                        new ApiResponseAdvice(new ApiPathMatcher(), mock(ApiResultMetrics.class)),
                         new ApiExceptionHandler(new ApiPathMatcher()))
                 .setMessageConverters(new StringHttpMessageConverter(), new JacksonJsonHttpMessageConverter(json))
                 .build();
@@ -100,8 +100,8 @@ class ProtocolResponseTest {
     @RestController
     static class Ordinary {
         @PostMapping("/api/ordinary")
-        String value() {
-            return "value";
+        SuccessResponse<String> value() {
+            return SuccessResponse.of("value");
         }
 
         @PostMapping("/api/method")

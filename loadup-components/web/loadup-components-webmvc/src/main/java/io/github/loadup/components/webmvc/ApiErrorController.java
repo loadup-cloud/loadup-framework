@@ -63,21 +63,16 @@ public class ApiErrorController implements ErrorController {
         if (status >= 500) {
             logFailure(request);
         }
-        CommonResultCodeEnum code = webCode(status);
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_JSON).body(FailureResponse.of(code));
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(FailureResponse.of(resultCode(status, false)));
     }
 
     private ResponseEntity<?> internalResponse(HttpServletRequest request, int status) {
         if (status >= 500) {
             logFailure(request);
         }
-        CommonResultCodeEnum code = switch (status) {
-            case 400, 405, 413, 415 -> CommonResultCodeEnum.PARAM_ILLEGAL;
-            case 401 -> CommonResultCodeEnum.UNAUTHENTICATED;
-            case 403 -> CommonResultCodeEnum.ACCESS_DENIED;
-            case 404 -> CommonResultCodeEnum.NOT_FOUND;
-            default -> CommonResultCodeEnum.SYS_ERROR;
-        };
+        CommonResultCodeEnum code = resultCode(status, true);
         HttpStatus httpStatus = switch (status) {
             case 401 -> HttpStatus.UNAUTHORIZED;
             case 403 -> HttpStatus.FORBIDDEN;
@@ -94,9 +89,10 @@ public class ApiErrorController implements ErrorController {
                 .body(ServiceResult.failure(code));
     }
 
-    private CommonResultCodeEnum webCode(int status) {
+    private CommonResultCodeEnum resultCode(int status, boolean internal) {
         return switch (status) {
             case 400, 405, 415 -> CommonResultCodeEnum.PARAM_ILLEGAL;
+            case 413 -> internal ? CommonResultCodeEnum.PARAM_ILLEGAL : CommonResultCodeEnum.SYS_ERROR;
             case 401 -> CommonResultCodeEnum.UNAUTHENTICATED;
             case 403 -> CommonResultCodeEnum.ACCESS_DENIED;
             case 404 -> CommonResultCodeEnum.NOT_FOUND;

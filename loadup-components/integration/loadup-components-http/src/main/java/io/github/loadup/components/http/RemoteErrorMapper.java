@@ -15,18 +15,14 @@
  */
 package io.github.loadup.components.http;
 
-import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.result.ResultCode;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
-import java.util.regex.Pattern;
 
 /** Maps validated remote business codes to local failure codes. */
 @FunctionalInterface
 public interface RemoteErrorMapper {
-    Pattern REMOTE_CODE = Pattern.compile("[A-Z][A-Z0-9_]{0,63}");
-
     ResultCode map(String remoteCode);
 
     static RemoteErrorMapper none() {
@@ -37,9 +33,7 @@ public interface RemoteErrorMapper {
         Objects.requireNonNull(mappings, "mappings");
         Map<String, ResultCode> copy = new HashMap<>();
         mappings.forEach((remoteCode, localCode) -> {
-            if (remoteCode == null
-                    || !REMOTE_CODE.matcher(remoteCode).matches()
-                    || CommonResultCodeEnum.SUCCESS.getCode().equals(remoteCode)) {
+            if (!RemoteResultCodes.isValidFailure(remoteCode)) {
                 throw new IllegalArgumentException("Invalid remote result code");
             }
             ResultCode.requireFailure(localCode);

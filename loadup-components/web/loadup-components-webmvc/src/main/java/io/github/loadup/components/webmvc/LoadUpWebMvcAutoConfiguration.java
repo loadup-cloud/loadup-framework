@@ -120,9 +120,8 @@ public class LoadUpWebMvcAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(ApiResponseAdvice.class)
-    public ApiResponseAdvice loadUpApiResponseAdvice(
-            ApiPathMatcher pathMatcher, ApiMaskingJson masking, ApiResultMetrics resultMetrics) {
-        return new ApiResponseAdvice(pathMatcher, masking, resultMetrics);
+    public ApiResponseAdvice loadUpApiResponseAdvice(ApiPathMatcher pathMatcher, ApiResultMetrics resultMetrics) {
+        return new ApiResponseAdvice(pathMatcher, resultMetrics);
     }
 
     @Bean

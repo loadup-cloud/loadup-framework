@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.FailureResponse;
+import io.github.loadup.commons.result.SuccessResponse;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.validation.ConstraintViolationException;
 import java.util.Map;
@@ -210,8 +211,8 @@ class ApiExceptionHandlerTest {
         }
 
         @PostMapping("/api/input")
-        Object input(@RequestBody Input input) {
-            return input;
+        SuccessResponse<Input> input(@RequestBody Input input) {
+            return SuccessResponse.of(input);
         }
 
         @PostMapping("/api/denied")

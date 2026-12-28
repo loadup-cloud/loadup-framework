@@ -96,15 +96,7 @@ public final class DeploymentCodeFilter extends OncePerRequestFilter {
     }
 
     private String pathWithinApplication(HttpServletRequest request) {
-        String uri = request.getRequestURI();
-        String contextPath = request.getContextPath();
-        if (uri == null) {
-            return "/";
-        }
-        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-            uri = uri.substring(contextPath.length());
-        }
-        return uri.isEmpty() ? "/" : uri;
+        return RequestPaths.withinApplication(request.getRequestURI(), request.getContextPath());
     }
 
     private DeploymentResultCodeEnum evaluate(HttpServletRequest request) {

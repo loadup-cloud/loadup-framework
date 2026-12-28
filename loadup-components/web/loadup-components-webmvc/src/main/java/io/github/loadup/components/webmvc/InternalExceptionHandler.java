@@ -60,22 +60,7 @@ public final class InternalExceptionHandler {
     public ResponseEntity<ServiceResult<Void>> business(CommonException failure, HttpServletRequest request)
             throws Exception {
         requireInternal(request, failure);
-        if (failure.getCause() != null || CommonResultCodeEnum.SYS_ERROR.equals(failure.getResultCode())) {
-            LogUtil.error(
-                    InternalExceptionHandler.class,
-                    "Coded internal failure; code={}; causeType={}",
-                    failure.getResultCode().getCode(),
-                    failure.getCause() == null
-                            ? "none"
-                            : failure.getCause().getClass().getName());
-        }
-        if (CommonResultCodeEnum.SYS_ERROR
-                .getCode()
-                .equals(failure.getResultCode().getCode())) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ServiceResult.failure(CommonResultCodeEnum.SYS_ERROR));
-        }
-        return ResponseEntity.ok(ServiceResult.failure(failure.getResultCode()));
+        return businessResponse(failure);
     }
 
     @ExceptionHandler({
@@ -88,20 +73,16 @@ public final class InternalExceptionHandler {
     })
     public ResponseEntity<ServiceResult<Void>> invalid(Exception failure, HttpServletRequest request) throws Exception {
         requireInternal(request, failure);
-        // Record constructors can reject a request before Jackson finishes binding.
-        Throwable cause = failure;
-        for (int depth = 0; cause != null && depth < 16; depth++, cause = cause.getCause()) {
-            if (cause instanceof CommonException business) {
-                return business(business, request);
-            }
-        }
-        return ResponseEntity.ok(ServiceResult.failure(CommonResultCodeEnum.PARAM_ILLEGAL));
+        CommonException business = ExceptionHandlerSupport.findCommonException(failure);
+        return business == null
+                ? ResponseEntity.ok(ServiceResult.failure(CommonResultCodeEnum.PARAM_ILLEGAL))
+                : businessResponse(business);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ServiceResult<Void>> system(Exception failure, HttpServletRequest request) throws Exception {
         requireInternal(request, failure);
-        if (isSecurityFailure(failure)) {
+        if (ExceptionHandlerSupport.isSecurityFailure(failure)) {
             throw failure;
         }
         LogUtil.error(
@@ -112,21 +93,21 @@ public final class InternalExceptionHandler {
                 .body(ServiceResult.failure(CommonResultCodeEnum.SYS_ERROR));
     }
 
+    private ResponseEntity<ServiceResult<Void>> businessResponse(CommonException failure) {
+        ExceptionHandlerSupport.logCodedFailure(
+                InternalExceptionHandler.class, "Coded internal failure; code={}; causeType={}", failure);
+        if (CommonResultCodeEnum.SYS_ERROR
+                .getCode()
+                .equals(failure.getResultCode().getCode())) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ServiceResult.failure(CommonResultCodeEnum.SYS_ERROR));
+        }
+        return ResponseEntity.ok(ServiceResult.failure(failure.getResultCode()));
+    }
+
     private ResponseEntity<ServiceResult<Void>> payloadTooLarge() {
         return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
                 .body(ServiceResult.failure(CommonResultCodeEnum.PARAM_ILLEGAL));
-    }
-
-    // Security filters own authentication and access-denied protocol responses.
-    // Detect the base types without making Spring Security a mandatory dependency.
-    private boolean isSecurityFailure(Exception failure) {
-        for (Class<?> type = failure.getClass(); type != null; type = type.getSuperclass()) {
-            if (type.getName().equals("org.springframework.security.access.AccessDeniedException")
-                    || type.getName().equals("org.springframework.security.core.AuthenticationException")) {
-                return true;
-            }
-        }
-        return false;
     }
 
     private void requireInternal(HttpServletRequest request) throws Exception {

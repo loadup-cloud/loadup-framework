@@ -132,6 +132,17 @@ class DeploymentCodeFilterTest {
     }
 
     @Test
+    void stripsContextPathOnlyAtSegmentBoundaries() throws Exception {
+        var exempt = request("/app/actuator/health");
+        exempt.setContextPath("/app");
+        assertContinues(exempt);
+
+        var sharedPrefix = request("/application/actuator/health");
+        sharedPrefix.setContextPath("/app");
+        assertRejected(sharedPrefix, "DEPLOYMENT_CODE_REQUIRED", 400);
+    }
+
+    @Test
     void reusesTheRequestDecisionOnAsyncAndErrorDispatches() throws Exception {
         var request = request("/api/payments");
         request.addHeader(HEADER, "customer-a");

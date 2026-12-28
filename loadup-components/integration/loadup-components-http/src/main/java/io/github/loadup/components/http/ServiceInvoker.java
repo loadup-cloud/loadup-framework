@@ -47,16 +47,12 @@ public final class ServiceInvoker {
         if (!successCode
                 && ResultStatusEnum.FAIL.getCode().equals(result.getStatus())
                 && response.data() == null
-                && validRemoteCode(result.getCode())) {
+                && RemoteResultCodes.isValidFailure(result.getCode())) {
             String remoteCode = result.getCode();
             ResultCode mapped = mapper.map(remoteCode);
             throw new RemoteBusinessException(remoteCode, mapped == null ? fallback : mapped);
         }
         throw decodingFailure();
-    }
-
-    private static boolean validRemoteCode(String code) {
-        return code != null && code.matches("[A-Z][A-Z0-9_]{0,63}");
     }
 
     private static HttpCallException decodingFailure() {

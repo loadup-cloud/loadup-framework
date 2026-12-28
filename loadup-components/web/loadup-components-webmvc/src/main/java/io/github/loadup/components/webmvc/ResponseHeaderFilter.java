@@ -79,14 +79,7 @@ public final class ResponseHeaderFilter extends OncePerRequestFilter {
                 uri = value;
             }
         }
-        if (uri == null) {
-            return "/";
-        }
-        String contextPath = request.getContextPath();
-        if (contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)) {
-            uri = uri.substring(contextPath.length());
-        }
-        return uri.isEmpty() ? "/" : uri;
+        return RequestPaths.withinApplication(uri, request.getContextPath());
     }
 
     @Override

@@ -133,8 +133,7 @@ Boot RestClient 定制/Observation，保留 TLS Bundle、DNS 地址策略及无�
 仅接受非 `SUCCESS`、`status=F`、data 为空且合法大写码，经 `RemoteErrorMapper` 白名单映射本地码后抛出
 `RemoteBusinessException`，未命中时使用调用方 fallback，调用方仍按依赖失败或恢复路径处理。异常只保留 `remoteCode`
 和本地 `ResultCode`，不保留远端文案、响应正文或 cause；任意异常消息不能伪造远端结果码。畸形或状态/数据不一致的
-信封返回 `RESPONSE_DECODING` 的 `HttpCallException`。`HttpServiceResponses.requiredData/resultCode` 仅为外部 Web
-`SuccessResponse` 兼容保留，并委托同一解包规则。
+信封返回 `RESPONSE_DECODING` 的 `HttpCallException`。
 
 HTTP 非 2xx（含 3xx）抛出安全的 `HttpCallException`，不暴露原响应正文：401/403 为 `REMOTE_AUTH`，5xx 为
 `REMOTE_SYSTEM`，413 为 `SIZE_LIMIT`，其他非 2xx 为 `RESPONSE_DECODING`（内部业务拒绝不使用非 2xx）。连接与超时
@@ -208,7 +207,7 @@ PowerJob/Task；不能让多个组件重复包装重试。
 ```shell
 mvnd clean test -pl loadup-components/integration/loadup-components-http -am \
   -Dmaven.test.skip=false -DskipTests=false -Dskip.unit.tests=false \
-  -Dtest=HttpTemplateTest,HttpPoolMetricsTest,HttpServiceClientsTest,ServiceInvokerTest,HttpServiceResponsesTest,HttpClientDefaultsTest,HttpAutoConfigurationTest,HttpTargetPolicyTest,HttpConfigurationContractTest \
+  -Dtest=HttpTemplateTest,HttpPoolMetricsTest,HttpServiceClientsTest,ServiceInvokerTest,HttpClientDefaultsTest,HttpAutoConfigurationTest,HttpTargetPolicyTest,HttpConfigurationContractTest \
   -Dsurefire.failIfNoSpecifiedTests=false -Dspotless.skip=true -Dspotbugs.skip=true
 ```
 

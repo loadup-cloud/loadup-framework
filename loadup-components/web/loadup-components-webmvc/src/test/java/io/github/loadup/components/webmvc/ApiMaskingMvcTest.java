@@ -24,6 +24,7 @@ import io.github.loadup.commons.masking.MaskType;
 import io.github.loadup.commons.masking.Masked;
 import io.github.loadup.commons.result.FailureResponse;
 import io.github.loadup.commons.result.PageDTO;
+import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
@@ -51,9 +52,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 class ApiMaskingMvcTest {
     @Test
-    void masksPlainAndPreWrappedApiResponses() throws Exception {
+    void masksExplicitApiResponseEnvelopesWithoutWrappingBodies() throws Exception {
         var masking = new ApiMaskingJson(JsonMapper.builder().build());
-        var advice = new ApiResponseAdvice(new ApiPathMatcher(), masking, mock(ApiResultMetrics.class));
+        var advice = new ApiResponseAdvice(new ApiPathMatcher(), mock(ApiResultMetrics.class));
         var mvc = MockMvcBuilders.standaloneSetup(new Controller())
                 .setControllerAdvice(advice)
                 .setMessageConverters(
@@ -68,6 +69,10 @@ class ApiMaskingMvcTest {
                     .contains("138****5678", "\"result\"", "\"data\"")
                     .doesNotContain("13812345678");
         }
+        var raw = mvc.perform(post("/api/raw").accept(MediaType.APPLICATION_JSON))
+                .andReturn()
+                .getResponse();
+        assertThat(raw.getContentAsString()).contains("138****5678").doesNotContain("\"result\"", "\"data\"");
         var text = mvc.perform(post("/api/text").accept(MediaType.APPLICATION_JSON))
                 .andReturn()
                 .getResponse();
@@ -80,8 +85,7 @@ class ApiMaskingMvcTest {
         var registry = new SimpleMeterRegistry();
         try {
             var mvc = MockMvcBuilders.standaloneSetup(new Controller())
-                    .setControllerAdvice(
-                            new ApiResponseAdvice(new ApiPathMatcher(), masking, new ApiResultMetrics(registry)))
+                    .setControllerAdvice(new ApiResponseAdvice(new ApiPathMatcher(), new ApiResultMetrics(registry)))
                     .setMessageConverters(new JacksonJsonHttpMessageConverter(masking.mapper()))
                     .build();
             var page = mvc.perform(post("/api/page").accept(MediaType.APPLICATION_JSON))
@@ -120,7 +124,7 @@ class ApiMaskingMvcTest {
     void downloadsAndProtocolResponsesPreserveTheirOwnRepresentation() throws Exception {
         var masking = new ApiMaskingJson(JsonMapper.builder().build());
         var mvc = MockMvcBuilders.standaloneSetup(new Controller())
-                .setControllerAdvice(new ApiResponseAdvice(new ApiPathMatcher(), masking, mock(ApiResultMetrics.class)))
+                .setControllerAdvice(new ApiResponseAdvice(new ApiPathMatcher(), mock(ApiResultMetrics.class)))
                 .setMessageConverters(
                         new ByteArrayHttpMessageConverter(),
                         new ResourceHttpMessageConverter(),
@@ -179,9 +183,18 @@ class ApiMaskingMvcTest {
 
     @RestController
     static class Controller {
-        @PostMapping("/api/contact")
-        public Contact contact() {
+        private Contact contact() {
             return new Contact("13812345678");
+        }
+
+        @PostMapping("/api/contact")
+        public SuccessResponse<Contact> contactResponse() {
+            return SuccessResponse.of(contact());
+        }
+
+        @PostMapping("/api/raw")
+        public Contact raw() {
+            return contact();
         }
 
         @PostMapping("/api/envelope")
@@ -190,13 +203,13 @@ class ApiMaskingMvcTest {
         }
 
         @PostMapping("/api/page")
-        public PageDTO<String> page() {
-            return PageDTO.of(List.of("one"), 21L, 2, 20);
+        public PageResponse<String> page() {
+            return PageResponse.of(PageDTO.of(List.of("one"), 21L, 2, 20));
         }
 
         @PostMapping("/api/null")
-        public Object empty() {
-            return null;
+        public SuccessResponse<Void> empty() {
+            return SuccessResponse.success();
         }
 
         @PostMapping("/api/failure")
@@ -215,8 +228,8 @@ class ApiMaskingMvcTest {
         }
 
         @PostMapping(value = "/api/vendor", produces = "application/vnd.loadup+json")
-        public Contact vendor() {
-            return contact();
+        public SuccessResponse<Contact> vendor() {
+            return SuccessResponse.of(contact());
         }
 
         @PostMapping("/protocol/contact")
@@ -225,8 +238,8 @@ class ApiMaskingMvcTest {
         }
 
         @PostMapping("/api/text")
-        public String text() {
-            return "hello";
+        public SuccessResponse<String> text() {
+            return SuccessResponse.of("hello");
         }
     }
 }

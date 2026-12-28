@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
 import io.github.loadup.commons.result.ServiceResult;
+import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
@@ -48,8 +49,7 @@ class RequestBodyLimitAdviceTest {
                                 new RequestBodyLimitProperties("/api/internal/", DataSize.ofBytes(maxBytes))),
                         new ApiExceptionHandler(new ApiPathMatcher()),
                         new InternalExceptionHandler(new ApiPathMatcher()),
-                        new ApiResponseAdvice(
-                                new ApiPathMatcher(), new ApiMaskingJson(json), mock(ApiResultMetrics.class)))
+                        new ApiResponseAdvice(new ApiPathMatcher(), mock(ApiResultMetrics.class)))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(json));
         if (reportedLength != null) {
             builder.addFilter((request, response, chain) -> chain.doFilter(
@@ -181,9 +181,9 @@ class RequestBodyLimitAdviceTest {
         }
 
         @PostMapping("/api/external/accept")
-        Input accept(@RequestBody Input input) {
+        SuccessResponse<Input> accept(@RequestBody Input input) {
             calls.incrementAndGet();
-            return input;
+            return SuccessResponse.of(input);
         }
     }
 }

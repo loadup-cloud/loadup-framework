@@ -52,7 +52,9 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
@@ -62,6 +64,23 @@ import tools.jackson.databind.ObjectMapper;
 @EnableConfigurationProperties(ResourceServerProperties.class)
 /** Auto-configures JWT resource server security. */
 public class ResourceServerAutoConfiguration {
+    private static void requireConfiguration(ResourceServerProperties properties) {
+        if (!StringUtils.hasText(properties.getIssuerUri()) || !StringUtils.hasText(properties.getAudience())) {
+            throw new IllegalArgumentException("Resource server requires issuer-uri and audience");
+        }
+    }
+
+    private static JwtDecoder validatingDecoder(JwtDecoder decoder, OAuth2TokenValidator<Jwt> validator) {
+        return token -> {
+            Jwt jwt = decoder.decode(token);
+            OAuth2TokenValidatorResult result = validator.validate(jwt);
+            if (result.hasErrors()) {
+                throw new JwtValidationException("Access token validation failed", result.getErrors());
+            }
+            return jwt;
+        };
+    }
+
     static OAuth2TokenValidator<Jwt> accessTokenValidator(ResourceServerProperties properties) {
         OAuth2TokenValidator<Jwt> issuer = JwtValidators.createDefaultWithIssuer(properties.getIssuerUri());
         return jwt -> {
@@ -102,6 +121,18 @@ public class ResourceServerAutoConfiguration {
         resultMetrics.record(false);
     }
 
+    private static AuthenticationEntryPoint authenticationEntryPoint(
+            ObjectMapper objectMapper, ApiResultMetrics resultMetrics, InternalApiPathMatcher internalApiPaths) {
+        return (request, response, exception) -> writeError(
+                request, response, objectMapper, resultMetrics, internalApiPaths, CommonResultCodeEnum.UNAUTHENTICATED);
+    }
+
+    private static AccessDeniedHandler accessDeniedHandler(
+            ObjectMapper objectMapper, ApiResultMetrics resultMetrics, InternalApiPathMatcher internalApiPaths) {
+        return (request, response, exception) -> writeError(
+                request, response, objectMapper, resultMetrics, internalApiPaths, CommonResultCodeEnum.ACCESS_DENIED);
+    }
+
     @Bean
     @ConditionalOnMissingBean
     public LoadUpJwtAuthenticationConverter loadUpJwtAuthenticationConverter() {
@@ -115,9 +146,7 @@ public class ResourceServerAutoConfiguration {
             ResourceLoader resourceLoader,
             ObjectProvider<JWKSource<SecurityContext>> localSigningKeys,
             ObjectProvider<LoadUpAuthServerProperties> signingProperties) {
-        if (!StringUtils.hasText(properties.getIssuerUri()) || !StringUtils.hasText(properties.getAudience())) {
-            throw new IllegalArgumentException("Resource server requires issuer-uri and audience");
-        }
+        requireConfiguration(properties);
         // An explicit external key source always wins. Combined signing/resource applications
         // can verify locally without requiring their own disabled protocol endpoints.
         var localKeys = localSigningKeys.getIfAvailable();
@@ -130,21 +159,11 @@ public class ResourceServerAutoConfiguration {
             return resourceServerJwtDecoder(properties, resourceLoader);
         }
         JwtDecoder localDecoder = OAuth2AuthorizationServerConfiguration.jwtDecoder(localKeys);
-        var validator = accessTokenValidator(properties);
-        return token -> {
-            var jwt = localDecoder.decode(token);
-            var result = validator.validate(jwt);
-            if (result.hasErrors()) {
-                throw new JwtValidationException("Access token validation failed", result.getErrors());
-            }
-            return jwt;
-        };
+        return validatingDecoder(localDecoder, accessTokenValidator(properties));
     }
 
     public JwtDecoder resourceServerJwtDecoder(ResourceServerProperties properties, ResourceLoader resourceLoader) {
-        if (!StringUtils.hasText(properties.getIssuerUri()) || !StringUtils.hasText(properties.getAudience())) {
-            throw new IllegalArgumentException("Resource server requires issuer-uri and audience");
-        }
+        requireConfiguration(properties);
         NimbusJwtDecoder decoder;
         if (StringUtils.hasText(properties.getPublicKeyLocation())) {
             if (StringUtils.hasText(properties.getJwkSetUri())) {
@@ -184,18 +203,10 @@ public class ResourceServerAutoConfiguration {
             ApiResultMetrics resultMetrics,
             InternalApiPathMatcher internalApiPaths)
             throws Exception {
-        if (!StringUtils.hasText(properties.getIssuerUri()) || !StringUtils.hasText(properties.getAudience())) {
-            throw new IllegalArgumentException("Resource server requires issuer-uri and audience");
-        }
-        OAuth2TokenValidator<Jwt> validator = accessTokenValidator(properties);
-        JwtDecoder validatedDecoder = token -> {
-            Jwt jwt = jwtDecoder.decode(token);
-            OAuth2TokenValidatorResult result = validator.validate(jwt);
-            if (result.hasErrors()) {
-                throw new JwtValidationException("Access token validation failed", result.getErrors());
-            }
-            return jwt;
-        };
+        requireConfiguration(properties);
+        JwtDecoder validatedDecoder = validatingDecoder(jwtDecoder, accessTokenValidator(properties));
+        var unauthenticated = authenticationEntryPoint(objectMapper, resultMetrics, internalApiPaths);
+        var accessDenied = accessDeniedHandler(objectMapper, resultMetrics, internalApiPaths);
         List<String> publicPaths = properties.getPermitAll();
         http.securityMatcher("/api/**")
                 .csrf(AbstractHttpConfigurer::disable)
@@ -208,30 +219,11 @@ public class ResourceServerAutoConfiguration {
                     }
                     authorize.anyRequest().authenticated();
                 })
-                .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint((request, response, exception) -> writeError(
-                                request,
-                                response,
-                                objectMapper,
-                                resultMetrics,
-                                internalApiPaths,
-                                CommonResultCodeEnum.UNAUTHENTICATED))
-                        .accessDeniedHandler((request, response, exception) -> writeError(
-                                request,
-                                response,
-                                objectMapper,
-                                resultMetrics,
-                                internalApiPaths,
-                                CommonResultCodeEnum.ACCESS_DENIED)))
+                .exceptionHandling(exceptions ->
+                        exceptions.authenticationEntryPoint(unauthenticated).accessDeniedHandler(accessDenied))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                                 jwt.decoder(validatedDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter))
-                        .authenticationEntryPoint((request, response, exception) -> writeError(
-                                request,
-                                response,
-                                objectMapper,
-                                resultMetrics,
-                                internalApiPaths,
-                                CommonResultCodeEnum.UNAUTHENTICATED)));
+                        .authenticationEntryPoint(unauthenticated));
         return http.build();
     }
 }

@@ -53,16 +53,7 @@ public final class ApiExceptionHandler {
     @ExceptionHandler(CommonException.class)
     public FailureResponse<Void> business(CommonException failure, HttpServletRequest request) throws Exception {
         requireApi(request, failure);
-        if (failure.getCause() != null || failure.getResultCode() == CommonResultCodeEnum.SYS_ERROR) {
-            LogUtil.error(
-                    ApiExceptionHandler.class,
-                    "Coded API failure; code={}; causeType={}",
-                    failure.getResultCode().getCode(),
-                    failure.getCause() == null
-                            ? "none"
-                            : failure.getCause().getClass().getName());
-        }
-        return FailureResponse.of(failure.getResultCode());
+        return businessResponse(failure);
     }
 
     @ExceptionHandler({
@@ -74,20 +65,14 @@ public final class ApiExceptionHandler {
     })
     public FailureResponse<Void> invalid(Exception failure, HttpServletRequest request) throws Exception {
         requireApi(request, failure);
-        // Record constructors can reject a request before Jackson finishes binding.
-        Throwable cause = failure;
-        for (int depth = 0; cause != null && depth < 16; depth++, cause = cause.getCause()) {
-            if (cause instanceof CommonException business) {
-                return business(business, request);
-            }
-        }
-        return FailureResponse.of(CommonResultCodeEnum.PARAM_ILLEGAL);
+        CommonException business = ExceptionHandlerSupport.findCommonException(failure);
+        return business == null ? FailureResponse.of(CommonResultCodeEnum.PARAM_ILLEGAL) : businessResponse(business);
     }
 
     @ExceptionHandler(Exception.class)
     public FailureResponse<Void> system(Exception failure, HttpServletRequest request) throws Exception {
         requireApi(request, failure);
-        if (isSecurityFailure(failure)) {
+        if (ExceptionHandlerSupport.isSecurityFailure(failure)) {
             throw failure;
         }
         LogUtil.error(
@@ -97,16 +82,10 @@ public final class ApiExceptionHandler {
         return FailureResponse.of(CommonResultCodeEnum.SYS_ERROR);
     }
 
-    // Security filters own authentication and access-denied protocol responses.
-    // Detect the base types without making Spring Security a mandatory dependency.
-    private boolean isSecurityFailure(Exception failure) {
-        for (Class<?> type = failure.getClass(); type != null; type = type.getSuperclass()) {
-            if (type.getName().equals("org.springframework.security.access.AccessDeniedException")
-                    || type.getName().equals("org.springframework.security.core.AuthenticationException")) {
-                return true;
-            }
-        }
-        return false;
+    private FailureResponse<Void> businessResponse(CommonException failure) {
+        ExceptionHandlerSupport.logCodedFailure(
+                ApiExceptionHandler.class, "Coded API failure; code={}; causeType={}", failure);
+        return FailureResponse.of(failure.getResultCode());
     }
 
     private void requireApi(HttpServletRequest request, Exception failure) throws Exception {

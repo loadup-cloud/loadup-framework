@@ -84,12 +84,6 @@ final class ApiPathMatcher {
     }
 
     private String path(HttpServletRequest request, String uri) {
-        if (uri == null) {
-            return "";
-        }
-        String contextPath = request.getContextPath();
-        return contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)
-                ? uri.substring(contextPath.length())
-                : uri;
+        return RequestPaths.withinApplication(uri, request.getContextPath());
     }
 }
