@@ -67,7 +67,7 @@ PageResponse<FileResourceDTO> response = PageResponse.of(page);
 ```
 
 `PageDTO.map(converter::toView)` 支持展示 DTO 转换并保留分页元数据。PageResponse 实现 IResponse，WebMVC
-不重复包裹，仍支持统一展示脱敏。非分页成功响应使用 SuccessResponse，错误响应使用 FailureResponse。
+不重复包裹，仍支持统一展示脱敏。Web 非分页成功响应使用 SuccessResponse，错误响应使用 FailureResponse。
 
 ## 错误契约
 
@@ -81,13 +81,24 @@ ResultCode。FailureResponse.of (code) 或 of (code, traceId) 不接收字符串
 复用规则并保留所属模块错误码。可变的 UPMS 查询在服务边界通过 `pagination()` 校验。各业务维护自己的排序白名单。
 
 领域 Gateway 返回 `io.github.loadup.commons.domain.PageResult<T>`。应用层通过 Spring 注入的 MapStruct converter 和
-`PageResult.map` 转换元素，使用 `PageDTO.of(result)` 保留数量、页码和每页长度。Facade 返回 `PageDTO`，Controller 返回
+`PageResult.map` 转换元素，使用 `PageDTO.of(result)` 保留数量、页码和每页长度。Facade 返回 `PageDTO`，Web Controller 返回
 `PageResponse`。
 
-分页 JSON 形如 `{result, data: [...], pageInfo: {totalCount, pageIndex, pageSize, ...}}`，`data` 为当前页数组。
-`SuccessResponse` 用于普通成功响应。空 `PageDTO` 使用空数组与 0/1/20 作为元数据默认值。原有业务分页包装、
+Web 分页 JSON 形如 `{result, data: [...], pageInfo: {totalCount, pageIndex, pageSize, ...}}`，`data` 为当前页数组。
+`SuccessResponse` 用于 Web 普通成功响应。空 `PageDTO` 使用空数组与 0/1/20 作为元数据默认值。原有业务分页包装、
 `DictionaryTypePageQuery`、`AccountLoginPageQuery` 或 `SuccessResponse.ofPage` 的 Java 调用方需切换到共享契约。HTTP URL
 和载荷字段保持原有契约。
+
+## 内部服务响应
+
+`ServiceResult<T>(Result result, T data)` 是内部服务 HTTP 信封，不属于 sealed `IResponse`，也不用于 Web 响应或业务 Java
+接口。业务 Facade、本地模块和控制器委托层返回 DTO 或 JDK 值，业务失败抛 `CommonException`；Controller 只负责把结果包成
+`ServiceResult.success(data)`（要求 data 非空，不提供无参成功工厂）或由内部异常处理器转换失败。
+
+内部成功响应为 HTTP 200，`result` 为成功且 `data` 非空；业务拒绝为 HTTP 200，`result` 为失败态且 `data` 为 null；系统故障
+保留 HTTP 5xx，认证与权限失败保留 HTTP 401/403。内部信封不带 `traceId`，不携带远端文案。内部 HTTP 分页使用
+`ServiceResult<PageDTO<T>>`，JSON 为 `{result, data: {data: [...], pageInfo: {...}}}`，与 Web 平面
+`PageResponse` 区分。`ServiceInvoker` 解包成功数据、白名单映射失败码并拒绝格式异常；相关规则由 HTTP 组件实现。
 
 ## 职责迁移
 

@@ -26,6 +26,7 @@ import io.github.loadup.commons.result.FailureResponse;
 import io.github.loadup.commons.result.PageDTO;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.observability.ApiResultMetrics;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -147,6 +148,7 @@ class ApiMaskingMvcTest {
                     .withConfiguration(AutoConfigurations.of(
                             JacksonAutoConfiguration.class,
                             HttpMessageConvertersAutoConfiguration.class,
+                            InternalApiAutoConfiguration.class,
                             LoadUpWebMvcAutoConfiguration.class,
                             WebMvcAutoConfiguration.class))
                     .withBean(ErrorAttributes.class, () -> mock(ErrorAttributes.class))

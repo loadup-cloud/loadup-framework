@@ -24,6 +24,17 @@ loadup:
       audience: orders
 ```
 
+普通 Web API 的认证或授权失败返回 HTTP 200 `FailureResponse`。`/api/internal` 以及共享配置 `loadup.internal-api.path-prefixes` 匹配的内部服务 API 返回 HTTP 401/403 `ServiceResult`，错误码为 `UNAUTHENTICATED` 或 `ACCESS_DENIED`；不把内部路由放在 `/api/internal` 下时，宿主须显式配置前缀：
+
+```yaml
+loadup:
+  internal-api:
+    path-prefixes:
+      - /api/orders/operations
+```
+
+`InternalApiAutoConfiguration` 在 runtime 模块注册唯一的 `InternalApiPathMatcher`，Resource Server 和 WebMVC 共用同一规则：前缀按路径段匹配，忽略空项、去除末尾 `/`，非法前缀启动失败。安全过滤链与 MVC 错误处理不会对同一路径作出不同的内部/Web 判断。
+
 独立授权服务还需启用 `auth-server.enabled`，配置 issuer、audience、KMS signing key；启用 JDBC 时显式引入 JDBC/Flyway/数据库驱动并加入 `classpath:db/migration/framework/common/oauth2-server` 和 `classpath:db/migration/framework/{vendor}/oauth2-server`。
 协议链不读取 YAML 客户端目录。管理方通过 `OAuthClientManager` 创建和更新注册；它使用 Spring `RegisteredClient` 作为授权字段输入，并负责生成和散列客户端凭证。不要直接将此管理对象暴露为未经保护的 HTTP API；嵌入它的管理边界必须认证并授权调用者。
 

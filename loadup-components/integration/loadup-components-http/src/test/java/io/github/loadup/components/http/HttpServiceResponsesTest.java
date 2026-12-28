@@ -69,7 +69,8 @@ class HttpServiceResponsesTest {
     @Test
     void remoteDescriptionsAndBodiesAreNeverRetainedInExceptions() {
         var failure = catchThrowable(() -> HttpServiceResponses.requiredData(response("NOT_FOUND", "F", "null")));
-        assertThat(failure).isInstanceOf(HttpCallException.class).hasNoCause();
+        assertThat(failure).isInstanceOf(RemoteBusinessException.class).hasNoCause();
+        assertThat(((RemoteBusinessException) failure).getRemoteCode()).isEqualTo("NOT_FOUND");
         assertThat(failure.toString()).doesNotContain("sensitive remote detail");
     }
 }

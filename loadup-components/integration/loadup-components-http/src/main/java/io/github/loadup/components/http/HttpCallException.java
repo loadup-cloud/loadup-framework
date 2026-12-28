@@ -22,14 +22,37 @@ import io.github.loadup.commons.result.ResultCode;
 /** Raised when an outbound HTTP call fails. */
 public class HttpCallException extends CommonException {
     private final Kind kind;
+    private final int statusCode;
 
     public HttpCallException(Kind kind) {
+        this(kind, 0);
+    }
+
+    public HttpCallException(Kind kind, int statusCode) {
         super(kind);
         this.kind = kind;
+        this.statusCode = statusCode;
+    }
+
+    public static HttpCallException forStatus(int statusCode) {
+        if (statusCode == 401 || statusCode == 403) {
+            return new HttpCallException(Kind.REMOTE_AUTH, statusCode);
+        }
+        if (statusCode >= 500) {
+            return new HttpCallException(Kind.REMOTE_SYSTEM, statusCode);
+        }
+        if (statusCode == 413) {
+            return new HttpCallException(Kind.SIZE_LIMIT, statusCode);
+        }
+        return new HttpCallException(Kind.RESPONSE_DECODING, statusCode);
     }
 
     public Kind getKind() {
         return kind;
+    }
+
+    public int getStatusCode() {
+        return statusCode;
     }
 
     /** Failure kinds for outbound HTTP calls. */
@@ -39,7 +62,9 @@ public class HttpCallException extends CommonException {
         TRANSPORT,
         SIZE_LIMIT,
         SERIALIZATION,
-        RESPONSE_DECODING;
+        RESPONSE_DECODING,
+        REMOTE_AUTH,
+        REMOTE_SYSTEM;
 
         public String getCode() {
             return "HTTP_" + name();

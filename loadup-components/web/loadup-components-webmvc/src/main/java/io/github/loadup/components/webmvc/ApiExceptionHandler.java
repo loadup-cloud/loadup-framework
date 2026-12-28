@@ -51,8 +51,7 @@ public final class ApiExceptionHandler {
     }
 
     @ExceptionHandler(CommonException.class)
-    public ResponseEntity<FailureResponse<Void>> business(CommonException failure, HttpServletRequest request)
-            throws Exception {
+    public FailureResponse<Void> business(CommonException failure, HttpServletRequest request) throws Exception {
         requireApi(request, failure);
         if (failure.getCause() != null || failure.getResultCode() == CommonResultCodeEnum.SYS_ERROR) {
             LogUtil.error(
@@ -63,7 +62,7 @@ public final class ApiExceptionHandler {
                             ? "none"
                             : failure.getCause().getClass().getName());
         }
-        return ResponseEntity.ok(FailureResponse.of(failure.getResultCode()));
+        return FailureResponse.of(failure.getResultCode());
     }
 
     @ExceptionHandler({
@@ -73,8 +72,7 @@ public final class ApiExceptionHandler {
         HttpMessageNotReadableException.class,
         IllegalArgumentException.class
     })
-    public ResponseEntity<FailureResponse<Void>> invalid(Exception failure, HttpServletRequest request)
-            throws Exception {
+    public FailureResponse<Void> invalid(Exception failure, HttpServletRequest request) throws Exception {
         requireApi(request, failure);
         // Record constructors can reject a request before Jackson finishes binding.
         Throwable cause = failure;
@@ -83,12 +81,11 @@ public final class ApiExceptionHandler {
                 return business(business, request);
             }
         }
-        return ResponseEntity.ok(FailureResponse.of(CommonResultCodeEnum.PARAM_ILLEGAL));
+        return FailureResponse.of(CommonResultCodeEnum.PARAM_ILLEGAL);
     }
 
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<FailureResponse<Void>> system(Exception failure, HttpServletRequest request)
-            throws Exception {
+    public FailureResponse<Void> system(Exception failure, HttpServletRequest request) throws Exception {
         requireApi(request, failure);
         if (isSecurityFailure(failure)) {
             throw failure;
@@ -97,7 +94,7 @@ public final class ApiExceptionHandler {
                 ApiExceptionHandler.class,
                 "API request failed; failureType={}",
                 failure.getClass().getName());
-        return ResponseEntity.ok(FailureResponse.of(CommonResultCodeEnum.SYS_ERROR));
+        return FailureResponse.of(CommonResultCodeEnum.SYS_ERROR);
     }
 
     // Security filters own authentication and access-denied protocol responses.

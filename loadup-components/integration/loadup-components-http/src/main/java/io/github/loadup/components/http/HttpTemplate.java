@@ -676,7 +676,8 @@ public final class HttpTemplate implements AutoCloseable {
                         }
                     })
                     .defaultStatusHandler(status -> !status.is2xxSuccessful(), (request, response) -> {
-                        throw new HttpCallException(HttpCallException.Kind.TRANSPORT);
+                        throw HttpCallException.forStatus(
+                                response.getStatusCode().value());
                     })
                     .build();
             return new RuntimeClient(

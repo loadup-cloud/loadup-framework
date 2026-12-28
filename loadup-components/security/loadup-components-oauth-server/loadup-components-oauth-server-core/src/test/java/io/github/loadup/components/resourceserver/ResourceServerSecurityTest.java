@@ -32,6 +32,7 @@ import com.sun.net.httpserver.HttpServer;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.components.authserver.properties.LoadUpAuthServerProperties;
 import io.github.loadup.components.observability.ApiResultMetrics;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.github.loadup.components.runtime.json.JsonAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.Filter;
@@ -73,7 +74,10 @@ import tools.jackson.databind.json.JsonMapper;
 class ResourceServerSecurityTest {
     private final WebApplicationContextRunner runner = new WebApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(
-                    JsonAutoConfiguration.class, JacksonAutoConfiguration.class, ResourceServerAutoConfiguration.class))
+                    JsonAutoConfiguration.class,
+                    JacksonAutoConfiguration.class,
+                    InternalApiAutoConfiguration.class,
+                    ResourceServerAutoConfiguration.class))
             .withUserConfiguration(SecuritySupport.class)
             .withPropertyValues(
                     "loadup.security.resource-server.enabled=true",
@@ -102,6 +106,16 @@ class ResourceServerSecurityTest {
         var json = JsonMapper.builder().build().readTree(response.getContentAsString());
         assertThat(json.path("result").path("code").asString()).isEqualTo(code.getCode());
         assertThat(json.has("data")).isTrue();
+        assertThat(response.getContentAsString()).doesNotContain("sensitive decoder detail");
+    }
+
+    private static void assertInternalFailure(MockHttpServletResponse response, CommonResultCodeEnum code)
+            throws Exception {
+        assertThat(response.getStatus()).isEqualTo(code == CommonResultCodeEnum.UNAUTHENTICATED ? 401 : 403);
+        assertThat(response.getContentType()).startsWith("application/json");
+        var json = JsonMapper.builder().build().readTree(response.getContentAsString());
+        assertThat(json.path("result").path("code").asString()).isEqualTo(code.getCode());
+        assertThat(json.path("data").isNull()).isTrue();
         assertThat(response.getContentAsString()).doesNotContain("sensitive decoder detail");
     }
 
@@ -147,6 +161,48 @@ class ResourceServerSecurityTest {
             assertFailure(
                     request(filter, "/api/private", "wrong-audience", () -> {}), CommonResultCodeEnum.UNAUTHENTICATED);
         });
+    }
+
+    @Test
+    void internalApiAuthenticationFailuresPreserveStatusAndUseServiceResult() {
+        runner.run(application -> {
+            var filter = application.getBean("springSecurityFilterChain", Filter.class);
+            assertInternalFailure(
+                    request(filter, "/api/internal/v1/payment/operations", null, () -> {}),
+                    CommonResultCodeEnum.UNAUTHENTICATED);
+            assertInternalFailure(
+                    request(filter, "/api/internal/v1/payment/operations", "valid", () -> {
+                        try {
+                            application.getBean(ProtectedService.class).adminOnly();
+                        } catch (Exception failure) {
+                            throw new RuntimeException(failure);
+                        }
+                    }),
+                    CommonResultCodeEnum.ACCESS_DENIED);
+        });
+    }
+
+    @Test
+    void configuredInternalPathPrefixesUseInternalAuthFailureContract() {
+        runner.withPropertyValues("loadup.internal-api.path-prefixes[0]=/api/payment/operations/recovery/")
+                .run(application -> {
+                    var filter = application.getBean("springSecurityFilterChain", Filter.class);
+                    assertInternalFailure(
+                            request(filter, "/api/payment/operations/recovery/tasks", null, () -> {}),
+                            CommonResultCodeEnum.UNAUTHENTICATED);
+                    assertInternalFailure(
+                            request(filter, "/api/payment/operations/recovery/tasks", "valid", () -> {
+                                try {
+                                    application.getBean(ProtectedService.class).adminOnly();
+                                } catch (Exception failure) {
+                                    throw new RuntimeException(failure);
+                                }
+                            }),
+                            CommonResultCodeEnum.ACCESS_DENIED);
+                    assertFailure(
+                            request(filter, "/api/payment/operations/recovery-extra/tasks", null, () -> {}),
+                            CommonResultCodeEnum.UNAUTHENTICATED);
+                });
     }
 
     @Test

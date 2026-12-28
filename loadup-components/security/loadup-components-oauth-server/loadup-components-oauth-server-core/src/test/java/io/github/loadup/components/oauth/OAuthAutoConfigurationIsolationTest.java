@@ -24,6 +24,7 @@ import io.github.loadup.components.oauth.autoconfigure.OAuthJdbcAutoConfiguratio
 import io.github.loadup.components.oauth.client.OAuthClientManager;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.resourceserver.ResourceServerAutoConfiguration;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;
 import javax.sql.DataSource;
@@ -71,6 +72,7 @@ class OAuthAutoConfigurationIsolationTest {
                 .withConfiguration(AutoConfigurations.of(
                         OAuthJdbcAutoConfiguration.class,
                         SasAuthServerAutoConfiguration.class,
+                        InternalApiAutoConfiguration.class,
                         ResourceServerAutoConfiguration.class))
                 .withUserConfiguration(ResourceSupport.class)
                 .withPropertyValues(

@@ -11,7 +11,7 @@ Core 包含授权端签发、资源端验证、标准 JDBC 持久化、配置绑
 
 - `loadup.security.auth-server.enabled=true`：启用 KMS 签发、JWKS/settings；缺省关闭。
 - `loadup.security.auth-server.protocol-endpoints-enabled=true`：在签发启用基础上提供通用 OAuth2/OIDC 协议链；关闭可由应用提供专用协议链，或只使用 encoder。
-- `loadup.security.resource-server.enabled=true`：只启用资源端 JWT 校验；不要求 KMS、客户端库或授权数据库。
+- `loadup.security.resource-server.enabled=true`：只启用资源端 JWT 校验；不要求 KMS、客户端库或授权数据库。认证/授权失败在普通 Web API 写 HTTP 200 `FailureResponse`，在 `/api/internal` 和共享 `loadup.internal-api.path-prefixes` 匹配的内部 API 写 HTTP 401/403 `ServiceResult`；前缀按路径段匹配，空项跳过，非法前缀启动失败。共享 `InternalApiPathMatcher` 由 runtime 的 `InternalApiAutoConfiguration` 提供，Resource Server 与 WebMVC 注入同一 Bean，保证安全过滤链和 MVC 错误/包装判断一致。
 - `loadup.security.oauth.persistence.enabled=true`：存在同源 JDBC/事务管理器及共享 Clock 时提供客户端、授权、同意记录存储；缺省关闭。
 
 Core 直接依赖 Spring Security OAuth2 库，不引入 Boot Authorization Server starter，避免仅引入组件就触发 Boot 默认授权服务装配。

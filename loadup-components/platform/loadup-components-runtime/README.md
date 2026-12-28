@@ -45,6 +45,21 @@ tenant 概念。
 ExecutionContext/ScopedValue。WebMVC 请求校验、内部命名 HTTP 客户端和非数据库资源命名空间按需读取该常量；业务用例和
 领域模型不依赖它选择数据。
 
+## 内部 API 路径判定
+
+`InternalApiAutoConfiguration` 注册共享的 `InternalApiPathMatcher`，供 WebMVC 与资源服务器一致判断内部服务路径。内置前缀为
+`/api/internal`，宿主可通过 `loadup.internal-api.path-prefixes` 追加不以 `/api/internal` 开头的内部路由：
+
+```yaml
+loadup:
+  internal-api:
+    path-prefixes:
+      - /api/orders/operations
+```
+
+前缀按路径段匹配（去除末尾 `/`，跳过空项），并按完整 context path 前缀剥离后比较；非法前缀（不以 `/` 开头、包含 `//`、
+`..` 或首尾空白）启动失败。该方法只识别路径，不改变认证、权限或协议标记。
+
 ## 调用截止时间上下文
 
 `io.github.loadup.components.runtime.deadline.DeadlineContext` 用 JDK 25 ScopedValue 绑定基于 `System.nanoTime()` 的单调

@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletRequestWrapper;
@@ -37,15 +38,16 @@ import org.springframework.web.bind.annotation.RestController;
 import tools.jackson.databind.json.JsonMapper;
 
 class RequestBodyLimitAdviceTest {
-    private final Controller controller = new Controller();
+    private final AtomicInteger calls = new AtomicInteger();
 
     private MockMvc mvc(int maxBytes, Integer reportedLength) {
         var json = JsonMapper.builder().build();
-        var builder = MockMvcBuilders.standaloneSetup(controller)
+        var builder = MockMvcBuilders.standaloneSetup(new InternalController(calls), new ExternalController(calls))
                 .setControllerAdvice(
                         new RequestBodyLimitAdvice(
                                 new RequestBodyLimitProperties("/api/internal/", DataSize.ofBytes(maxBytes))),
                         new ApiExceptionHandler(new ApiPathMatcher()),
+                        new InternalExceptionHandler(new ApiPathMatcher()),
                         new ApiResponseAdvice(
                                 new ApiPathMatcher(), new ApiMaskingJson(json), mock(ApiResultMetrics.class)))
                 .setMessageConverters(new JacksonJsonHttpMessageConverter(json));
@@ -78,7 +80,7 @@ class RequestBodyLimitAdviceTest {
                         .getResponse()
                         .getStatus())
                 .isEqualTo(200);
-        assertThat(controller.calls).hasValue(1);
+        assertThat(calls).hasValue(1);
         var oversized = mvc.perform(post("/api/internal/v1/accept")
                         .contentType("application/json")
                         .content("{\"value\":\"é\"} ".getBytes(StandardCharsets.UTF_8)))
@@ -86,7 +88,7 @@ class RequestBodyLimitAdviceTest {
                 .getResponse();
         assertThat(oversized.getStatus()).isEqualTo(413);
         assertThat(oversized.getContentAsString()).contains("PARAM_ILLEGAL");
-        assertThat(controller.calls).hasValue(1);
+        assertThat(calls).hasValue(1);
     }
 
     @Test
@@ -101,7 +103,7 @@ class RequestBodyLimitAdviceTest {
             assertThat(response.getStatus()).isEqualTo(413);
             assertThat(response.getContentAsString()).contains("PARAM_ILLEGAL").doesNotContain("private-secret");
         }
-        assertThat(controller.calls).hasValue(0);
+        assertThat(calls).hasValue(0);
     }
 
     @Test
@@ -122,7 +124,7 @@ class RequestBodyLimitAdviceTest {
                 .andReturn()
                 .getResponse();
         assertThat(external.getStatus()).isEqualTo(200);
-        assertThat(controller.calls).hasValue(1);
+        assertThat(calls).hasValue(1);
     }
 
     @Test
@@ -135,7 +137,7 @@ class RequestBodyLimitAdviceTest {
                 .getResponse();
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(response.getContentAsString()).contains("PARAM_ILLEGAL").doesNotContain("broken");
-        assertThat(controller.calls).hasValue(0);
+        assertThat(calls).hasValue(0);
     }
 
     @Test
@@ -155,10 +157,30 @@ class RequestBodyLimitAdviceTest {
     record Input(String value) {}
 
     @RestController
-    static class Controller {
-        final AtomicInteger calls = new AtomicInteger();
+    @InternalApi
+    static class InternalController {
+        private final AtomicInteger calls;
 
-        @PostMapping({"/api/internal/v1/accept", "/api/external/accept"})
+        InternalController(AtomicInteger calls) {
+            this.calls = calls;
+        }
+
+        @PostMapping("/api/internal/v1/accept")
+        ServiceResult<Input> accept(@RequestBody Input input) {
+            calls.incrementAndGet();
+            return ServiceResult.success(input);
+        }
+    }
+
+    @RestController
+    static class ExternalController {
+        private final AtomicInteger calls;
+
+        ExternalController(AtomicInteger calls) {
+            this.calls = calls;
+        }
+
+        @PostMapping("/api/external/accept")
         Input accept(@RequestBody Input input) {
             calls.incrementAndGet();
             return input;

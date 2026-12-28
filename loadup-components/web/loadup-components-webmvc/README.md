@@ -1,8 +1,11 @@
 # Web MVC
 
-统一 Spring MVC 业务 API 的 JSON 报文和错误处理，不依赖 UPMS。`/api/**` 的成功响应包含 `result`、`data`，分页另含 `pageInfo`
-；错误响应由 `result.code` 表示原因，HTTP 状态为 200。已返回 `IResponse` 的 Controller 不会重复包装，字符串响应也会转换为
-JSON 报文。
+统一 Spring MVC 业务 API 的 JSON 报文、宿主可配置的 HTTP 响应头策略和错误处理，不依赖 UPMS。Web 路径 `/api/**` 的成功响应包含
+`result`、`data`，分页另含 `pageInfo`；错误响应由 `result.code` 表示原因，HTTP 状态为 200。内部服务路径 `/api/internal/**`、
+共享配置 `loadup.internal-api.path-prefixes` 匹配的路径与标注 `@InternalApi` 的 Controller 使用 `ServiceResult`（分页为
+`ServiceResult<PageDTO<T>>`），不进入 Web 自动包装。内部路径判定和配置由 runtime 的 `InternalApiPathMatcher` 统一提供，
+Resource Server 与 WebMVC 共用同一 Bean。
+已返回 `IResponse` 的 Web Controller 不会重复包装，字符串响应也会转换为 JSON 报文；`@ProtocolResponse` 入口保持原生协议。
 
 ## 引入
 
@@ -32,6 +35,9 @@ Controller 不受此规则影响。组件使用 Spring Boot 4 的 `JsonMapperBui
 ## 自动装配
 
 - [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/LoadUpWebMvcAutoConfiguration.java)
+- [`InternalExceptionHandler`](src/main/java/io/github/loadup/components/webmvc/InternalExceptionHandler.java)：把 `@InternalApi` 异常映射为 `ServiceResult` 协议响应。
+- [`ApiErrorController`](src/main/java/io/github/loadup/components/webmvc/ApiErrorController.java)：区分 Web 与内部容器错误响应。
+- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/ResponseHeaderWebAutoConfiguration.java)：仅在 Servlet 应用注册 `ResponseHeaderFilter` 并绑定 `ResponseHeaderProperties`。
 
 设计边界与装配路径见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 
@@ -84,9 +90,47 @@ Micrometer snapshot 不会传播 ScopedValue。
 
 ## 失败响应契约
 
-`/api` 下的 CommonException 保留 ResultCode，并返回 HTTP 200 的 FailureResponse（result、data）；输入绑定和 Validation 错误返回
+Web 普通业务 Controller 直接返回 `SuccessResponse`/`PageResponse`，不写 try-catch；异常由 `ApiExceptionHandler` 统一处理。`/api`
+下的 CommonException 保留 ResultCode 并直接返回 HTTP 200 的 `FailureResponse<Void>`；输入绑定和 Validation 错误返回
 PARAM_ILLEGAL，未知异常返回 SYS_ERROR。异常日志只记录类型，不记录可能携带请求明文的消息或异常链。Spring Security
-异常交回认证/鉴权过滤器，非 API 协议端点保留原协议行为。
+异常交回认证/鉴权过滤器，非 API 协议端点保留原协议行为。HTTP 413 超限保留非 200 状态，Web 响应为 `FailureResponse`。
+
+内部服务 Controller 在类上标注 `@InternalApi`，直接返回 `ServiceResult` 或 `ServiceResult<PageDTO<T>>`，不写 try-catch。
+`InternalExceptionHandler` 以最高优先级处理内部入口：CommonException 的业务失败返回 HTTP 200 的 `ServiceResult` 失败态，
+`SYS_ERROR` 返回 HTTP 500，参数绑定、Validation 与报文读取错误返回 HTTP 200 `PARAM_ILLEGAL`，未知异常返回 HTTP 500
+`SYS_ERROR`；Spring Security 异常继续交回安全过滤链。内部请求超过大小限制返回 HTTP 413 + `ServiceResult` PARAM_ILLEGAL。
+`ApiErrorController` 接管容器错误时，内部路径的 400/405/415 映射 `PARAM_ILLEGAL`（HTTP 200），404 映射 `NOT_FOUND`
+（HTTP 200），401/403 保留 HTTP 状态并返回 UNAUTHENTICATED/ACCESS_DENIED，其他 5xx 保留 HTTP 状态并返回 `SYS_ERROR`；
+Web 路径继续映射 HTTP 200 的 FailureResponse。Resource Server 认证失败对 `/api/internal/**` 及
+`loadup.internal-api.path-prefixes` 匹配路径返回 HTTP 401/403 的 `ServiceResult`，对 Web `/api/**` 保持 HTTP 200 的
+`FailureResponse`。内部路径通过 runtime 的 `InternalApiPathMatcher` 判定，安全过滤链与 MVC 使用同一规则。
+
+内部 Advice 选择依赖类级 `@InternalApi`，同一 Controller 混合 Web 与内部接口时必须拆分；方法级 `@InternalApi` 只参与协议识别。
+业务拒绝、远端系统故障、传输/通信失败和协议/解码失败由服务调用方分别处理；超时或未收到响应表示结果未知，不能被转换为普通业务失败。
+
+## 响应头策略
+
+宿主可按实际接口路径为通用响应头配置规则，组件通过 `ResponseHeaderFilter` 在认证和业务处理前写入，并在错误与异步分派时重新应用：
+
+```yaml
+loadup:
+  webmvc:
+    response-headers:
+      rules:
+        - paths:
+            - /api/cashier/**
+          headers:
+            Cache-Control: no-store
+            Referrer-Policy: no-referrer
+        - paths:
+            - /api/admin/**
+          headers:
+            Cache-Control: no-store
+```
+
+`paths` 使用应用内 Ant 路径模式，匹配时去除 context path；同一请求匹配多条规则时按声明顺序应用，后面的规则覆盖同名头。规则同时覆盖正常响应、异常响应和匹配路径的认证失败响应。默认没有规则时过滤器不写入任何头，不影响其他宿主或静态资源；需要排除静态路径时按实际路径缩小规则范围。
+
+过滤器以 `Ordered.HIGHEST_PRECEDENCE + 4` 注册到 `/*`，支持 REQUEST/ASYNC/ERROR 分派，位于观测响应头之后、部署 code 校验和 Spring Security 过滤链（默认 -100）之前，因此配置的 `Cache-Control`、`Referrer-Policy` 不会被 Spring Security 默认 header writer 覆盖；ERROR 分派按原始请求 URI 匹配。配置在启动时校验：路径必须是绝对路径且不含 `//` 或 `..`，header 名必须是合法 HTTP token，值不得包含 CR、LF 或 NUL。
 
 ## 内部请求大小限制
 
@@ -106,20 +150,22 @@ RequestBodyLimitAdvice 在认证过滤器之后、MVC 请求转换之前对已�
 先检查声明长度，再最多读取 limit + 1 字节，完整检查未知长度、虚假长度与 JSON 尾随空白后才交给消息转换器。
 以 UTF-8 等实际传输字节计数，不按字符数；有界缓存会增加每个并发请求的内存，应用仍需约束并发、连接池和网络读取时间。
 
-超限是传输拒绝：HTTP 413 + PARAM_ILLEGAL FailureResponse，不执行控制器；ApiResponseAdvice 不把 413 改为 200。
+超限是传输拒绝：HTTP 413，Web 入口为 `FailureResponse` PARAM_ILLEGAL，`@InternalApi` 入口为 `ServiceResult` PARAM_ILLEGAL，
+不执行控制器；ApiResponseAdvice 不把 413 改为 200。
 其他小报文的参数/业务错误保持原 HTTP 200，前缀外的回调、文件流与认证入口保留原协议。
 这不是全站上传限制，也不代替容器、反向代理、网关的请求时间/并发/大小约束；无 @RequestBody 的直接 Servlet 流读取不在该 Advice
 范围。
-ConfigMap 更新不会自动更新此配置，默认重启生效。RequestBodyLimitAdviceTest 已补回归源码，未执行构建或测试。
+ConfigMap 更新不会自动更新此配置，默认重启生效。RequestBodyLimitAdviceTest 覆盖 Web 与内部入口的超限传输拒绝。
 
 ## 原生协议响应
 
 在 Controller 类或方法上标注 @ProtocolResponse，明确该入口负责原生正文、HTTP 状态和内容类型。
 ProtocolResponseInterceptor 在参数绑定/调用前记录已匹配协议入口，覆盖 direct sendError；
 API 包装器和业务异常信封不处理此类请求，协议判断保留到错误分派，不把渠道 failure/非 2xx 或 JSON 原文改为成功信封。
+协议入口优先于内部协议判断，即使路径位于 `/api/internal/**` 也不改写成 `ServiceResult`；不要在同一入口混用内部信封。
 标记只控制表示层，不修改 Resource Server、安全过滤链、签名、权限或租户来源；普通 /api 字符串接口继续统一包装。
 未匹配到 handler 的 URI 仍按原错误入口规则处理，标记不是按路径关闭全部错误处理的配置。
-ProtocolResponseTest 已补文本/JSON 原文、非 2xx、方法/类标记、普通 API 和错误分派回归源码，未执行。
+ProtocolResponseTest 覆盖文本/JSON 原文、非 2xx、方法/类标记、普通 API 和错误分派。
 
 ## MVC 线程模型
 

@@ -99,11 +99,20 @@ operation 表；声明式 Service Client 在首次创建时，如果同名客户
 显式配置优先于隐式客户端。刷新时保留仍然有效且未被显式配置接管的隐式客户端，重新解析默认端口并替换连接池；关闭模板时一并释放。
 隐式客户端与显式客户端使用相同的连接池、DNS 策略、指标注册和 origin 约束，不引入第二套传输。
 
-## 共享业务信封验证
+## 内部服务信封与失败分类
 
-HttpServiceResponses 复用 commons-dto 的标准信封，只有 SUCCESS/S 且非空 data 才返回业务数据。
-格式正确的失败仅保留受限 code 供消费方白名单处理；响应文案不进入异常，任意异常消息不参与码解析。
-不提供全局业务码重映射，也不把认证或传输失败降为业务拒绝。成功但空 data 的协议应另行显式定义，当前方法不接受。
+内部服务线协议使用 commons-dto 的 `ServiceResult<T>`，分页为 `ServiceResult<PageDTO<T>>`。消费方基础设施通过
+`ServiceInvoker.invoke/unwrap` 解包为 DTO；成功必须为 `SUCCESS/S` 且 data 非空，业务拒绝必须为非 `SUCCESS`、`status=F`、
+data 为空且符合稳定码格式。成功缺失 data 或其他组合均视为协议/解码错误，不以空值或默认值继续业务。
+
+四类失败保持独立：远端业务拒绝由 `RemoteBusinessException` 保留受限远端码和经 `RemoteErrorMapper` 或 fallback 得到的
+本地码；远端系统故障（HTTP 5xx）为 `HttpCallException.REMOTE_SYSTEM`；连接、通信和超时为
+CONNECTION/TIMEOUT/TRANSPORT，其中超时或无响应是未知结果；协议、JSON 和状态异常为 RESPONSE_DECODING 或
+SERIALIZATION，401/403 为 REMOTE_AUTH，413 为 SIZE_LIMIT。远端文案、响应正文与 cause 不进入异常，任意异常消息不参与
+码解析；不提供全局业务码重映射，也不把认证、系统或传输失败降为业务拒绝。
+
+`HttpServiceResponses.requiredData/resultCode` 仅用于兼容外部 Web `SuccessResponse` 消费，委托同一 ServiceResult
+校验与远端码受限规则；内部服务接口直接使用 ServiceInvoker。成功但空 data 的协议不支持。
 
 声明式路径通过标准 configureMessageConverters / JacksonJsonHttpMessageConverter 绑定原 JsonMapper；
 其余 Boot 定制与非 JSON 转换保留。共享 JSON 定制关闭 ACCEPT_FLOAT_AS_INT，阻止金额、版本、计数和序号的静默截断。

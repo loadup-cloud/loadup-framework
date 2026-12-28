@@ -16,6 +16,8 @@
 package io.github.loadup.components.webmvc;
 
 import io.github.loadup.components.observability.ApiResultMetrics;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
+import io.github.loadup.components.runtime.internalapi.InternalApiPathMatcher;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -39,7 +41,9 @@ import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
-@AutoConfiguration(beforeName = "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration")
+@AutoConfiguration(
+        beforeName = "org.springframework.boot.webmvc.autoconfigure.error.ErrorMvcAutoConfiguration",
+        after = InternalApiAutoConfiguration.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 /** Auto-configures LoadUp MVC response handling and request limits. */
 public class LoadUpWebMvcAutoConfiguration {
@@ -98,8 +102,8 @@ public class LoadUpWebMvcAutoConfiguration {
     }
 
     @Bean
-    public ApiPathMatcher loadUpApiPathMatcher() {
-        return new ApiPathMatcher();
+    public ApiPathMatcher loadUpApiPathMatcher(InternalApiPathMatcher internalApiPaths) {
+        return new ApiPathMatcher(internalApiPaths);
     }
 
     @Bean
@@ -125,6 +129,12 @@ public class LoadUpWebMvcAutoConfiguration {
     @ConditionalOnMissingBean(ApiExceptionHandler.class)
     public ApiExceptionHandler loadUpApiExceptionHandler(ApiPathMatcher matcher) {
         return new ApiExceptionHandler(matcher);
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(InternalExceptionHandler.class)
+    public InternalExceptionHandler loadUpInternalExceptionHandler(ApiPathMatcher matcher) {
+        return new InternalExceptionHandler(matcher);
     }
 
     @Bean

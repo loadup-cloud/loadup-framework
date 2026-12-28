@@ -19,6 +19,13 @@ JSON builder 定制复用 commons 的纯 Jackson 规则，mapper 实例由 Boot 
 
 Runtime 将 MapStruct 标记为 optional；只使用 Clock、日志或 JSON 装配的应用不因此传递引入 MapStruct。
 
+## 内部 API 路径判定
+
+`InternalApiAutoConfiguration` 绑定 `loadup.internal-api.path-prefixes` 并注册唯一的 `InternalApiPathMatcher`。内置
+`/api/internal` 前缀与宿主追加前缀按路径段匹配，处理 context path 时只剥离完整前缀；重复前缀去重，空项跳过，非法前缀在启动时
+失败。WebMVC 的 `ApiPathMatcher` 和 Resource Server 的认证失败响应都委托同一实例，避免安全过滤链与 MVC 对内部路由产生
+不一致的响应状态或信封。
+
 ## 部署标识
 
 `DeploymentAutoConfiguration` 通过 `DeploymentProperties` 读取唯一配置 `loadup.deployment.code`，装配不可变

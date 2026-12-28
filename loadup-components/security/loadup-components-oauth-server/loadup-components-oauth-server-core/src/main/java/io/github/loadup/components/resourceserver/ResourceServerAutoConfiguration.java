@@ -19,8 +19,12 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.result.FailureResponse;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.components.authserver.properties.LoadUpAuthServerProperties;
 import io.github.loadup.components.observability.ApiResultMetrics;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
+import io.github.loadup.components.runtime.internalapi.InternalApiPathMatcher;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.List;
@@ -33,6 +37,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.context.annotation.Bean;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.ResourceLoader;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.OAuth2AuthorizationServerConfiguration;
@@ -51,7 +56,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
-@AutoConfiguration
+@AutoConfiguration(after = InternalApiAutoConfiguration.class)
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @ConditionalOnProperty(prefix = "loadup.security.resource-server", name = "enabled", havingValue = "true")
 @EnableConfigurationProperties(ResourceServerProperties.class)
@@ -78,15 +83,22 @@ public class ResourceServerAutoConfiguration {
     }
 
     private static void writeError(
+            HttpServletRequest request,
             HttpServletResponse response,
             ObjectMapper objectMapper,
             ApiResultMetrics resultMetrics,
+            InternalApiPathMatcher internalApiPaths,
             CommonResultCodeEnum code)
             throws IOException {
-        response.setStatus(HttpServletResponse.SC_OK);
+        boolean internal = internalApiPaths.matches(request.getRequestURI(), request.getContextPath());
+        var status = internal
+                ? code == CommonResultCodeEnum.UNAUTHENTICATED ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN
+                : HttpStatus.OK;
+        Object body = internal ? ServiceResult.failure(code) : FailureResponse.of(code);
+        response.setStatus(status.value());
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
-        response.getOutputStream().write(objectMapper.writeValueAsBytes(FailureResponse.of(code)));
+        response.getOutputStream().write(objectMapper.writeValueAsBytes(body));
         resultMetrics.record(false);
     }
 
@@ -169,7 +181,8 @@ public class ResourceServerAutoConfiguration {
             LoadUpJwtAuthenticationConverter jwtAuthenticationConverter,
             ResourceServerProperties properties,
             ObjectMapper objectMapper,
-            ApiResultMetrics resultMetrics)
+            ApiResultMetrics resultMetrics,
+            InternalApiPathMatcher internalApiPaths)
             throws Exception {
         if (!StringUtils.hasText(properties.getIssuerUri()) || !StringUtils.hasText(properties.getAudience())) {
             throw new IllegalArgumentException("Resource server requires issuer-uri and audience");
@@ -196,14 +209,29 @@ public class ResourceServerAutoConfiguration {
                     authorize.anyRequest().authenticated();
                 })
                 .exceptionHandling(exceptions -> exceptions
-                        .authenticationEntryPoint((request, response, exception) ->
-                                writeError(response, objectMapper, resultMetrics, CommonResultCodeEnum.UNAUTHENTICATED))
-                        .accessDeniedHandler((request, response, exception) ->
-                                writeError(response, objectMapper, resultMetrics, CommonResultCodeEnum.ACCESS_DENIED)))
+                        .authenticationEntryPoint((request, response, exception) -> writeError(
+                                request,
+                                response,
+                                objectMapper,
+                                resultMetrics,
+                                internalApiPaths,
+                                CommonResultCodeEnum.UNAUTHENTICATED))
+                        .accessDeniedHandler((request, response, exception) -> writeError(
+                                request,
+                                response,
+                                objectMapper,
+                                resultMetrics,
+                                internalApiPaths,
+                                CommonResultCodeEnum.ACCESS_DENIED)))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt ->
                                 jwt.decoder(validatedDecoder).jwtAuthenticationConverter(jwtAuthenticationConverter))
                         .authenticationEntryPoint((request, response, exception) -> writeError(
-                                response, objectMapper, resultMetrics, CommonResultCodeEnum.UNAUTHENTICATED)));
+                                request,
+                                response,
+                                objectMapper,
+                                resultMetrics,
+                                internalApiPaths,
+                                CommonResultCodeEnum.UNAUTHENTICATED)));
         return http.build();
     }
 }

@@ -15,7 +15,9 @@
  */
 package io.github.loadup.components.webmvc;
 
+import io.github.loadup.components.runtime.internalapi.InternalApiPathMatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Objects;
 import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerMapping;
@@ -23,31 +25,71 @@ import org.springframework.web.servlet.HandlerMapping;
 final class ApiPathMatcher {
     private static final String API_PREFIX = "/api";
     private static final String PROTOCOL_ATTRIBUTE = ProtocolResponse.class.getName();
+    private static final String INTERNAL_ATTRIBUTE = InternalApi.class.getName();
+
+    private final InternalApiPathMatcher internalApis;
+
+    ApiPathMatcher() {
+        this(InternalApiPathMatcher.DEFAULT);
+    }
+
+    ApiPathMatcher(InternalApiPathMatcher internalApis) {
+        this.internalApis = Objects.requireNonNull(internalApis, "internalApis");
+    }
 
     boolean matches(HttpServletRequest request, String uri) {
-        if (Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))) {
+        if (isProtocolOrInternal(request)) {
             return false;
         }
         rememberProtocol(request, request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE));
-        if (Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))) {
+        if (isProtocolOrInternal(request)) {
             return false;
         }
-        if (uri == null) {
-            return false;
+        String path = path(request, uri);
+        return !internalApis.matchesPath(path) && (path.equals(API_PREFIX) || path.startsWith(API_PREFIX + "/"));
+    }
+
+    boolean isInternal(HttpServletRequest request, String uri) {
+        if (isProtocolOrInternal(request)) {
+            return isInternalAttribute(request);
         }
-        String contextPath = request.getContextPath();
-        String path = contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)
-                ? uri.substring(contextPath.length())
-                : uri;
-        return path.equals(API_PREFIX) || path.startsWith(API_PREFIX + "/");
+        rememberProtocol(request, request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE));
+        if (isProtocolOrInternal(request)) {
+            return isInternalAttribute(request);
+        }
+        return internalApis.matches(uri, request.getContextPath());
     }
 
     void rememberProtocol(HttpServletRequest request, Object candidate) {
-        if (candidate instanceof HandlerMethod handler
-                && (handler.hasMethodAnnotation(ProtocolResponse.class)
-                        || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), ProtocolResponse.class))) {
-            // Keep the decision for a subsequent error dispatch after MVC replaces the matched handler.
-            request.setAttribute(PROTOCOL_ATTRIBUTE, Boolean.TRUE);
+        if (candidate instanceof HandlerMethod handler) {
+            if (handler.hasMethodAnnotation(ProtocolResponse.class)
+                    || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), ProtocolResponse.class)) {
+                // Keep the decision for a subsequent error dispatch after MVC replaces the matched handler.
+                request.setAttribute(PROTOCOL_ATTRIBUTE, Boolean.TRUE);
+            } else if (handler.hasMethodAnnotation(InternalApi.class)
+                    || AnnotatedElementUtils.hasAnnotation(handler.getBeanType(), InternalApi.class)) {
+                request.setAttribute(INTERNAL_ATTRIBUTE, Boolean.TRUE);
+            }
         }
+    }
+
+    private boolean isProtocolOrInternal(HttpServletRequest request) {
+        return Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))
+                || Boolean.TRUE.equals(request.getAttribute(INTERNAL_ATTRIBUTE));
+    }
+
+    private boolean isInternalAttribute(HttpServletRequest request) {
+        return !Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))
+                && Boolean.TRUE.equals(request.getAttribute(INTERNAL_ATTRIBUTE));
+    }
+
+    private String path(HttpServletRequest request, String uri) {
+        if (uri == null) {
+            return "";
+        }
+        String contextPath = request.getContextPath();
+        return contextPath != null && !contextPath.isEmpty() && uri.startsWith(contextPath)
+                ? uri.substring(contextPath.length())
+                : uri;
     }
 }

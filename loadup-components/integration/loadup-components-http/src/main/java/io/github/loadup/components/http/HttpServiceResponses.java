@@ -16,10 +16,10 @@
 package io.github.loadup.components.http;
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
-import io.github.loadup.commons.enums.ResultStatusEnum;
+import io.github.loadup.commons.result.ServiceResult;
 import io.github.loadup.commons.result.SuccessResponse;
 
-/** Helpers for interpreting service-to-service HTTP responses. */
+/** Helpers for interpreting service-to-service web response envelopes. */
 public final class HttpServiceResponses {
     private HttpServiceResponses() {}
 
@@ -27,20 +27,10 @@ public final class HttpServiceResponses {
         if (response == null || response.result() == null) {
             throw new HttpCallException(HttpCallException.Kind.RESPONSE_DECODING);
         }
-        var result = response.result();
-        if (CommonResultCodeEnum.SUCCESS.getCode().equals(result.getCode())
-                && CommonResultCodeEnum.SUCCESS.getStatus().equals(result.getStatus())
-                && response.data() != null) {
-            return response.data();
-        }
-        if (ResultStatusEnum.FAIL.getCode().equals(result.getStatus())
-                && response.data() == null
-                && result.getCode() != null
-                && result.getCode().matches("[A-Z][A-Z0-9_]{0,63}")
-                && !CommonResultCodeEnum.SUCCESS.getCode().equals(result.getCode())) {
-            throw new RemoteFailure(result.getCode());
-        }
-        throw new HttpCallException(HttpCallException.Kind.RESPONSE_DECODING);
+        return ServiceInvoker.unwrap(
+                new ServiceResult<>(response.result(), response.data()),
+                RemoteErrorMapper.none(),
+                CommonResultCodeEnum.PROCESS_FAIL);
     }
 
     /**
@@ -48,15 +38,6 @@ public final class HttpServiceResponses {
      * code.
      */
     public static String resultCode(Throwable failure) {
-        return failure instanceof RemoteFailure remote ? remote.code : "";
-    }
-
-    private static final class RemoteFailure extends HttpCallException {
-        private final String code;
-
-        private RemoteFailure(String code) {
-            super(Kind.TRANSPORT);
-            this.code = code;
-        }
+        return failure instanceof RemoteBusinessException remote ? remote.getRemoteCode() : "";
     }
 }

@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import io.github.loadup.components.observability.ApiResultMetrics;
+import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.Test;
@@ -40,6 +41,7 @@ class LoadUpWebMvcAutoConfigurationTest {
                 .withConfiguration(AutoConfigurations.of(
                         JacksonAutoConfiguration.class,
                         HttpMessageConvertersAutoConfiguration.class,
+                        InternalApiAutoConfiguration.class,
                         LoadUpWebMvcAutoConfiguration.class,
                         WebMvcAutoConfiguration.class))
                 .withBean(ErrorAttributes.class, () -> mock(ErrorAttributes.class))
