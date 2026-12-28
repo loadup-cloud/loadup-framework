@@ -53,6 +53,8 @@ GuardedTaskHandler 在执行期间接收 TaskLeaseGuard。每次业务写事务�
 
 领取时，task_ready 按类型定位到期待处理任务，task_reclaim 按类型定位租约过期任务，task_lease 支持跨类型过期扫描。两类候选统一按 next_execute_at、id 排序。PostgreSQL 用语句开始时间筛选候选，写入和验权仍读取实时数据库时钟。MySQL 直接按 task_type 列的 utf8mb4_0900_bin 排序规则做区分大小写的匹配。
 
+`TaskExecution.requireLeaseBudget` 只按传入的时间计算预算，保留亚毫秒精度。它不读取时钟、不验证所有权、不续租。业务方仍要核对当前领取记录，在写入前按原有令牌和数据库时钟校验租约。
+
 ## 观测
 
 按 `pool` 标签（`shared` 或 `dedicated.<任务类型>`）查看 `loadup.task.pool.active` 活跃线程数和 `loadup.task.pool.queued` 排队请求数。`loadup.task.pool.wait` 记录请求入队到开始执行的时间，包含未领到记录的轮询。队列长度不代表数据库积压量。

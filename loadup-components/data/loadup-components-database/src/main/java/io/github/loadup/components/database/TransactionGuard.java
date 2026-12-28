@@ -30,19 +30,27 @@ public final class TransactionGuard {
         }
     }
 
+    /** Check transaction mode only. JDBC callers must also verify the bound data source. */
+    public static void requireWritable(ResultCode error) {
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || TransactionSynchronizationManager.isCurrentTransactionReadOnly()) {
+            throw new CommonException(error);
+        }
+    }
+
     public static void requireActive(NamedParameterJdbcTemplate jdbc, ResultCode error) {
-        requireBound(jdbc, false, error);
+        if (!TransactionSynchronizationManager.isActualTransactionActive()) {
+            throw new CommonException(error);
+        }
+        requireBound(jdbc, error);
     }
 
     public static void requireWritable(NamedParameterJdbcTemplate jdbc, ResultCode error) {
-        requireBound(jdbc, true, error);
+        requireWritable(error);
+        requireBound(jdbc, error);
     }
 
-    private static void requireBound(NamedParameterJdbcTemplate jdbc, boolean write, ResultCode error) {
-        if (!TransactionSynchronizationManager.isActualTransactionActive()
-                || (write && TransactionSynchronizationManager.isCurrentTransactionReadOnly())) {
-            throw new CommonException(error);
-        }
+    private static void requireBound(NamedParameterJdbcTemplate jdbc, ResultCode error) {
         var source = jdbc.getJdbcTemplate().getDataSource();
         if (source == null || !TransactionSynchronizationManager.hasResource(source)) {
             throw new CommonException(error);

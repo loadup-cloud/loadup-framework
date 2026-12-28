@@ -33,7 +33,7 @@ flowchart TD
 
 ## 事务
 
-`TransactionGuard` 仅检查当前线程的事务状态和 `NamedParameterJdbcTemplate` 数据源绑定，不创建、挂起或提交事务。要求严格只读时，调用方另行校验只读标志。
+`TransactionGuard` 的单参数 `requireWritable` 只检查当前线程存在活动且非只读的事务。带 `NamedParameterJdbcTemplate` 的重载还要求数据源绑定到该事务。所有检查均只读事务状态，不创建、挂起或提交事务。要求严格只读时，调用方另行校验只读标志。
 
 宿主按模块配置 Repository 扫描。两种访问路径共用 DataSource 和 Spring JDBC 事务管理器。Spring Data JDBC 聚合写入由自动审计维护创建和更新时间，业务 Gateway 显式设置 ID 和业务时间；手写 SQL 显式维护审计时间和业务时间。条件更新保持原子 SQL 和影响行数检查，不以自动审计替代。需要逻辑删除的表声明自己的业务状态和 SQL 条件。
 

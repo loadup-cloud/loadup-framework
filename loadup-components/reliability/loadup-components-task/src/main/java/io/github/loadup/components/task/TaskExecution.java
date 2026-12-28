@@ -15,8 +15,11 @@
  */
 package io.github.loadup.components.task;
 
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.json.ToStringAsJson;
+import io.github.loadup.commons.result.ResultCode;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 
@@ -80,6 +83,19 @@ public record TaskExecution(
                 task.payload(),
                 at,
                 trace);
+    }
+
+    /** Use the caller's verified lease expiry and clock, leaving time for the local commit. */
+    public static Duration requireLeaseBudget(
+            LocalDateTime now, LocalDateTime leaseUntil, Duration reserve, ResultCode exhausted) {
+        if (reserve.isNegative()) {
+            throw new IllegalArgumentException("Lease reserve must not be negative");
+        }
+        var remaining = Duration.between(now, leaseUntil);
+        if (remaining.compareTo(reserve) <= 0) {
+            throw new CommonException(exhausted);
+        }
+        return remaining.minus(reserve);
     }
 
     @Override

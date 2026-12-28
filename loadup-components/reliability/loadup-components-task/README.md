@@ -31,6 +31,8 @@ public class ExpireHandler implements TaskHandler {
 
 Handler 在领取事务提交后执行；自行调用业务事务并检查业务状态，外部调用设置超时。正常返回表示成功，异常触发技术重试。业务仍未完成时登记下一代任务，不把下一轮业务轮询视为本次技术失败。
 
+外部调用前可用 `TaskExecution.requireLeaseBudget(now, leaseUntil, reserve, errorCode)` 计算可用时长。传入已核验的租约截止时间和非负提交预留。剩余租约小于或等于预留时抛出指定错误码，调用方决定后续处理。
+
 ## 观测
 
 启用 Micrometer 时暴露全局 `loadup.task.pending`、`loadup.task.failed`、`loadup.task.oldest.age`，并为每个已注册

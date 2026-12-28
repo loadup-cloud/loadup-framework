@@ -28,6 +28,27 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 class TransactionGuardTest {
     @Test
+    void modeOnlyCheckDoesNotRequireAJdbcBinding() {
+        assertThatThrownBy(() -> TransactionGuard.requireWritable(INVALID_STATE))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure -> assertThat(failure.getResultCode()).isSameAs(INVALID_STATE));
+        TransactionSynchronizationManager.setActualTransactionActive(true);
+        try {
+            TransactionGuard.requireWritable(INVALID_STATE);
+            var unbound = new NamedParameterJdbcTemplate(mock(DataSource.class));
+            assertThatThrownBy(() -> TransactionGuard.requireWritable(unbound, INVALID_STATE))
+                    .isInstanceOf(CommonException.class);
+            TransactionSynchronizationManager.setCurrentTransactionReadOnly(true);
+            assertThatThrownBy(() -> TransactionGuard.requireWritable(INVALID_STATE))
+                    .isInstanceOf(CommonException.class);
+        } finally {
+            TransactionSynchronizationManager.setCurrentTransactionReadOnly(false);
+            TransactionSynchronizationManager.setActualTransactionActive(false);
+        }
+    }
+
+    @Test
     void checksTransactionModeAndResourceIdentity() {
         DataSource source = mock(DataSource.class);
         var jdbc = new NamedParameterJdbcTemplate(source);
