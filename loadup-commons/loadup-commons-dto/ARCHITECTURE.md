@@ -27,6 +27,8 @@
 
 ## 扩展契约
 
+`normalize` 将 OffsetDateTime 按同一瞬间转换到业务时区，保留目标偏移量，不经过无时区的本地时间。
+
 - [`DTO`](src/main/java/io/github/loadup/commons/dto/DTO.java)：由实现方或调用方按接口定义对接。
 - [`ResultCode`](../loadup-commons-error/src/main/java/io/github/loadup/commons/result/ResultCode.java)：由实现方或调用方按接口定义对接。
 - [`IEnum`](src/main/java/io/github/loadup/commons/enums/IEnum.java)：由实现方或调用方按接口定义对接。

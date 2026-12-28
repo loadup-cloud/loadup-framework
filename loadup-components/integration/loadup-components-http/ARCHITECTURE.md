@@ -11,6 +11,8 @@
 
 ## 调用流程
 
+`invokeLocal` 将远端拒绝映射为本地 `CommonException` 并保留 cause，原样传播技术异常和已有本地异常，其他运行时异常附带原因转为 fallback。预算、凭据和事务边界由调用方控制。
+
 ```mermaid
 flowchart TD
     Read["读取不可变客户端快照"] --> Target["解析操作并校验目标"]

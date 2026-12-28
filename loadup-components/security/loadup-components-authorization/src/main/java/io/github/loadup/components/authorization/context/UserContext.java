@@ -15,6 +15,8 @@
  */
 package io.github.loadup.components.authorization.context;
 
+import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.result.ResultCode;
 import io.github.loadup.components.authorization.model.LoadUpUser;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +36,18 @@ public final class UserContext {
 
     private UserContext() {
         // Utility class
+    }
+
+    /** Verify the supplied authentication without falling back to a thread-local principal. */
+    public static String requireUserId(Authentication authentication, ResultCode error) {
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || !(authentication.getPrincipal() instanceof LoadUpUser user)
+                || user.getUserId() == null
+                || user.getUserId().isBlank()) {
+            throw new CommonException(error);
+        }
+        return user.getUserId();
     }
 
     /**

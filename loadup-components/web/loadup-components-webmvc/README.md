@@ -9,6 +9,8 @@ Resource Server 与 WebMVC 共用同一 Bean。`@ProtocolResponse` 入口保持�
 
 内部接口检查异常链前 16 层。遇到 `TechnicalResultCode` 或 `SYS_ERROR` 时统一返回 HTTP 500 和 `SYS_ERROR`，避免上游将依赖超时判为业务拒绝。
 
+错误分派按原请求路径和已记录的处理器注解决定响应协议。内部入口的普通请求体和 multipart 超限均返回 HTTP 413。
+
 ## 引入
 
 ```xml

@@ -44,17 +44,12 @@ public final class InternalExceptionHandler {
         this.paths = paths;
     }
 
-    @ExceptionHandler(RequestBodyLimitException.class)
-    public ResponseEntity<ServiceResult<Void>> oversizedBody(HttpServletRequest request) throws Exception {
-        requireInternal(request);
-        return payloadTooLarge();
-    }
-
-    @ExceptionHandler(MaxUploadSizeExceededException.class)
-    public ResponseEntity<ServiceResult<Void>> oversizedMultipart(
-            MaxUploadSizeExceededException failure, HttpServletRequest request) throws Exception {
+    @ExceptionHandler({RequestBodyLimitException.class, MaxUploadSizeExceededException.class})
+    public ResponseEntity<ServiceResult<Void>> oversized(Exception failure, HttpServletRequest request)
+            throws Exception {
         requireInternal(request, failure);
-        return payloadTooLarge();
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
+                .body(ServiceResult.failure(CommonResultCodeEnum.PARAM_ILLEGAL));
     }
 
     @ExceptionHandler(CommonException.class)
@@ -97,36 +92,15 @@ public final class InternalExceptionHandler {
     private ResponseEntity<ServiceResult<Void>> businessResponse(CommonException failure) {
         ExceptionHandlerSupport.logCodedFailure(
                 InternalExceptionHandler.class, "Coded internal failure; code={}; causeType={}", failure);
-        if (isSystemFailure(failure)) {
+        if (ExceptionHandlerSupport.findCommonException(
+                        failure,
+                        code -> code instanceof TechnicalResultCode
+                                || CommonResultCodeEnum.SYS_ERROR.getCode().equals(code.getCode()))
+                != null) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ServiceResult.failure(CommonResultCodeEnum.SYS_ERROR));
         }
         return ResponseEntity.ok(ServiceResult.failure(failure.getResultCode()));
-    }
-
-    private static boolean isSystemFailure(CommonException failure) {
-        Throwable cause = failure;
-        for (int depth = 0; cause != null && depth < 16; depth++, cause = cause.getCause()) {
-            if (cause instanceof CommonException coded) {
-                var code = coded.getResultCode();
-                if (code instanceof TechnicalResultCode
-                        || CommonResultCodeEnum.SYS_ERROR.getCode().equals(code.getCode())) {
-                    return true;
-                }
-            }
-        }
-        return false;
-    }
-
-    private ResponseEntity<ServiceResult<Void>> payloadTooLarge() {
-        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE)
-                .body(ServiceResult.failure(CommonResultCodeEnum.PARAM_ILLEGAL));
-    }
-
-    private void requireInternal(HttpServletRequest request) throws Exception {
-        if (!paths.isInternal(request, request.getRequestURI())) {
-            throw new IllegalStateException("Not an internal request");
-        }
     }
 
     private void requireInternal(HttpServletRequest request, Exception failure) throws Exception {

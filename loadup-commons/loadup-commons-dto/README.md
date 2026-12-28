@@ -2,6 +2,8 @@
 
 提供通用响应、分页、金额值、事件信封和通用校验，不依赖 ORM、MapStruct 或 Spring 运行库。
 
+可选时间过滤条件使用 `BusinessTime.normalize(value)`，空值保持为空。
+
 ## 引入
 
 ```xml

@@ -47,10 +47,11 @@ public class ApiErrorController implements ErrorController {
     public ResponseEntity<?> error(HttpServletRequest request) {
         int status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer value ? value : 500;
         String originalUri = (String) request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
-        if (pathMatcher.matches(request, originalUri)) {
+        var protocol = pathMatcher.resolve(request, originalUri);
+        if (protocol == ApiPathMatcher.Protocol.WEB) {
             return webResponse(request, status);
         }
-        if (pathMatcher.isInternal(request, originalUri)) {
+        if (protocol == ApiPathMatcher.Protocol.INTERNAL) {
             return internalResponse(request, status);
         }
         return ResponseEntity.status(status)

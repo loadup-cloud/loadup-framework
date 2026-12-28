@@ -28,6 +28,10 @@ public final class BusinessTime {
         return ZoneId.systemDefault();
     }
 
+    public static OffsetDateTime normalize(OffsetDateTime value) {
+        return value == null ? null : value.atZoneSameInstant(zone()).toOffsetDateTime();
+    }
+
     public static LocalDateTime local(OffsetDateTime value) {
         return Objects.requireNonNull(value, "value").atZoneSameInstant(zone()).toLocalDateTime();
     }

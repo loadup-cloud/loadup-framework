@@ -16,7 +16,10 @@
 package io.github.loadup.components.authorization;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.loadup.commons.enums.CommonResultCodeEnum;
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.components.authorization.model.LoadUpUser;
 import java.security.Principal;
@@ -36,6 +39,23 @@ class UserContextTest {
     @AfterEach
     void tearDown() {
         UserContext.clear();
+    }
+
+    @Test
+    void requireUserIdOnlyAcceptsTheSuppliedAuthenticatedPrincipal() {
+        UserContext.set(LoadUpUser.builder().userId("ambient").build());
+        var code = CommonResultCodeEnum.UNAUTHENTICATED;
+        var user = LoadUpUser.builder().userId("caller").build();
+        var authenticated = UsernamePasswordAuthenticationToken.authenticated(user, null, List.of());
+        assertThat(UserContext.requireUserId(authenticated, code)).isEqualTo("caller");
+        assertThatThrownBy(() -> UserContext.requireUserId(null, code))
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        failure -> assertThat(failure.getResultCode()).isSameAs(code));
+        var pending = UsernamePasswordAuthenticationToken.unauthenticated(user, null);
+        assertThatThrownBy(() -> UserContext.requireUserId(pending, code)).isInstanceOf(CommonException.class);
+        user.setUserId(" ");
+        assertThatThrownBy(() -> UserContext.requireUserId(authenticated, code)).isInstanceOf(CommonException.class);
     }
 
     @Test

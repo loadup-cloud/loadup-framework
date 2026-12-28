@@ -4,6 +4,8 @@ WebMVC 通过 commons-error 的 `TechnicalResultCode` 识别依赖故障，无�
 
 ## 职责与边界
 
+`ApiPathMatcher.resolve` 优先识别原生协议，再判断内部标记和路径，最后区分普通 Web API 和其他路径。容器错误处理对一次分派只分类一次。
+
 提供 Spring MVC 响应、可配置 HTTP 响应头策略、错误处理和可选 HTTP 入口兜底策略的独立模块。
 
 ## Maven 依赖边界

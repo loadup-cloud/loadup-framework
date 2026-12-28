@@ -37,27 +37,33 @@ final class ApiPathMatcher {
         this.internalApis = Objects.requireNonNull(internalApis, "internalApis");
     }
 
+    enum Protocol {
+        WEB,
+        INTERNAL,
+        NATIVE,
+        OTHER
+    }
+
     boolean matches(HttpServletRequest request, String uri) {
-        if (isProtocolOrInternal(request)) {
-            return false;
-        }
-        rememberProtocol(request, request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE));
-        if (isProtocolOrInternal(request)) {
-            return false;
-        }
-        String path = path(request, uri);
-        return !internalApis.matchesPath(path) && (path.equals(API_PREFIX) || path.startsWith(API_PREFIX + "/"));
+        return resolve(request, uri) == Protocol.WEB;
     }
 
     boolean isInternal(HttpServletRequest request, String uri) {
-        if (isProtocolOrInternal(request)) {
-            return isInternalAttribute(request);
+        return resolve(request, uri) == Protocol.INTERNAL;
+    }
+
+    Protocol resolve(HttpServletRequest request, String uri) {
+        if (!isProtocolOrInternal(request)) {
+            rememberProtocol(request, request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE));
         }
-        rememberProtocol(request, request.getAttribute(HandlerMapping.BEST_MATCHING_HANDLER_ATTRIBUTE));
-        if (isProtocolOrInternal(request)) {
-            return isInternalAttribute(request);
+        if (Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))) {
+            return Protocol.NATIVE;
         }
-        return internalApis.matches(uri, request.getContextPath());
+        String path = RequestPaths.withinApplication(uri, request.getContextPath());
+        if (Boolean.TRUE.equals(request.getAttribute(INTERNAL_ATTRIBUTE)) || internalApis.matchesPath(path)) {
+            return Protocol.INTERNAL;
+        }
+        return path.equals(API_PREFIX) || path.startsWith(API_PREFIX + "/") ? Protocol.WEB : Protocol.OTHER;
     }
 
     void rememberProtocol(HttpServletRequest request, Object candidate) {
@@ -76,14 +82,5 @@ final class ApiPathMatcher {
     private boolean isProtocolOrInternal(HttpServletRequest request) {
         return Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))
                 || Boolean.TRUE.equals(request.getAttribute(INTERNAL_ATTRIBUTE));
-    }
-
-    private boolean isInternalAttribute(HttpServletRequest request) {
-        return !Boolean.TRUE.equals(request.getAttribute(PROTOCOL_ATTRIBUTE))
-                && Boolean.TRUE.equals(request.getAttribute(INTERNAL_ATTRIBUTE));
-    }
-
-    private String path(HttpServletRequest request, String uri) {
-        return RequestPaths.withinApplication(uri, request.getContextPath());
     }
 }

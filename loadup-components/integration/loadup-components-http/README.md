@@ -5,6 +5,8 @@ Boot 的 RestClient 定制、Jackson 配置及 HTTP Observation。
 
 `HttpCallException.Kind` 实现 `TechnicalResultCode`。本地保留超时等具体分类，内部 HTTP 边界统一返回 500 和 `SYS_ERROR`。
 
+消费方只需本地错误码时，使用 `ServiceInvoker.invokeLocal(call, mapper, fallback)`。需要按远端码分支时保留 `invoke`。
+
 ## 引入
 
 ```xml

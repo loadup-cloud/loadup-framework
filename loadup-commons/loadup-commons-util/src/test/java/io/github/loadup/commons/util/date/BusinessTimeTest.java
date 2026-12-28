@@ -16,10 +16,12 @@
 package io.github.loadup.commons.util.date;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.loadup.commons.time.BusinessTime;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.Isolated;
@@ -36,6 +38,8 @@ class BusinessTimeTest {
                 var zone = ZoneId.systemDefault();
                 var value = instant.atZone(zone).toOffsetDateTime();
                 assertEquals(zone, BusinessTime.zone());
+                assertEquals(value, BusinessTime.normalize(instant.atOffset(ZoneOffset.UTC)));
+                assertNull(BusinessTime.normalize(null));
                 assertEquals(value.toLocalDateTime(), BusinessTime.local(value));
                 assertEquals(
                         instant,

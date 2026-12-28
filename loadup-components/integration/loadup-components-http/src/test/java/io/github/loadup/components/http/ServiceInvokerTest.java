@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.ResultCode;
 import io.github.loadup.commons.result.ServiceResult;
@@ -29,6 +30,36 @@ import org.junit.jupiter.api.Test;
 class ServiceInvokerTest {
     private static final RemoteErrorMapper MAPPER =
             RemoteErrorMapper.of(Map.of("PAYMENT_EXPIRED", CommonResultCodeEnum.CONFLICT));
+
+    @Test
+    void localInvocationPreservesTechnicalFailuresAndTranslatesOnlyRemoteRejections() {
+        var fallback = CommonResultCodeEnum.PROCESS_FAIL;
+        var timeout = new HttpCallException(HttpCallException.Kind.TIMEOUT);
+        assertThatThrownBy(() -> ServiceInvoker.invokeLocal(
+                        () -> {
+                            throw timeout;
+                        },
+                        MAPPER,
+                        fallback))
+                .isSameAs(timeout);
+        assertThatThrownBy(() -> ServiceInvoker.invokeLocal(() -> remoteFailure("PAYMENT_EXPIRED"), MAPPER, fallback))
+                .isExactlyInstanceOf(CommonException.class)
+                .hasCauseInstanceOf(RemoteBusinessException.class)
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        error -> assertThat(error.getResultCode()).isEqualTo(CommonResultCodeEnum.CONFLICT));
+        var unexpected = new IllegalStateException();
+        assertThatThrownBy(() -> ServiceInvoker.invokeLocal(
+                        () -> {
+                            throw unexpected;
+                        },
+                        MAPPER,
+                        fallback))
+                .hasCause(unexpected)
+                .isInstanceOfSatisfying(
+                        CommonException.class,
+                        error -> assertThat(error.getResultCode()).isEqualTo(fallback));
+    }
 
     @Test
     void returnsPayloadForSuccessfulServiceResult() {

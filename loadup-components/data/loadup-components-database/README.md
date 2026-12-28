@@ -2,6 +2,8 @@
 
 提供 Spring Data JDBC 和 Spring JDBC 集成、PostgreSQL / MySQL 固定库、事务及业务 ID 分配。每个部署选择一种数据库，宿主负责数据源、驱动和业务迁移。
 
+用 `TransactionGuard.requireWritable(jdbc, error)` 检查写事务，`requireActive(jdbc, error)` 检查读写均可的事务，`requireAbsent(error)` 限制事务外调用。
+
 ## Maven 依赖
 
 导入 Framework BOM 后添加运行时组件。

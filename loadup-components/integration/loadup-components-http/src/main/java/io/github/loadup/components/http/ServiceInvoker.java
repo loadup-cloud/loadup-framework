@@ -17,6 +17,7 @@ package io.github.loadup.components.http;
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.enums.ResultStatusEnum;
+import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.result.Result;
 import io.github.loadup.commons.result.ResultCode;
 import io.github.loadup.commons.result.ServiceResult;
@@ -30,6 +31,19 @@ public final class ServiceInvoker {
     public static <T> T invoke(Supplier<ServiceResult<T>> call, RemoteErrorMapper mapper, ResultCode fallback) {
         Objects.requireNonNull(call, "call");
         return unwrap(call.get(), mapper, fallback);
+    }
+
+    /** Translate remote refusals to local errors while preserving technical failures and causes. */
+    public static <T> T invokeLocal(Supplier<ServiceResult<T>> call, RemoteErrorMapper mapper, ResultCode fallback) {
+        try {
+            return invoke(call, mapper, fallback);
+        } catch (RemoteBusinessException failure) {
+            throw new CommonException(failure.getResultCode(), failure);
+        } catch (CommonException failure) {
+            throw failure;
+        } catch (RuntimeException failure) {
+            throw new CommonException(fallback, failure);
+        }
     }
 
     public static <T> T unwrap(ServiceResult<T> response, RemoteErrorMapper mapper, ResultCode fallback) {

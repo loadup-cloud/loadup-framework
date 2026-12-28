@@ -18,14 +18,20 @@ package io.github.loadup.components.webmvc;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.LogUtil;
+import io.github.loadup.commons.result.ResultCode;
+import java.util.function.Predicate;
 
 final class ExceptionHandlerSupport {
     private ExceptionHandlerSupport() {}
 
     static CommonException findCommonException(Throwable failure) {
+        return findCommonException(failure, code -> true);
+    }
+
+    static CommonException findCommonException(Throwable failure, Predicate<ResultCode> match) {
         Throwable cause = failure;
         for (int depth = 0; cause != null && depth < 16; depth++, cause = cause.getCause()) {
-            if (cause instanceof CommonException business) {
+            if (cause instanceof CommonException business && match.test(business.getResultCode())) {
                 return business;
             }
         }
