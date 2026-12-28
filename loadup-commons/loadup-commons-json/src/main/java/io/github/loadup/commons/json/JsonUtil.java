@@ -119,11 +119,7 @@ public class JsonUtil {
         try {
             return objectMapper.writeValueAsString(object);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "toJson",
-                    e.getClass().getSimpleName());
+            logFailure("toJson", e);
             return null;
         }
     }
@@ -139,11 +135,7 @@ public class JsonUtil {
         try {
             return objectMapper.writerWithDefaultPrettyPrinter().writeValueAsString(obj);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "toJsonStringPretty",
-                    e.getClass().getSimpleName());
+            logFailure("toJsonStringPretty", e);
             return null;
         }
     }
@@ -160,11 +152,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(jsonString, valueType);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "fromJson",
-                    e.getClass().getSimpleName());
+            logFailure("fromJson", e);
             return null;
         }
     }
@@ -185,11 +173,7 @@ public class JsonUtil {
             }
             return objectMapper.readValue(str, typeReference);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "fromJson",
-                    e.getClass().getSimpleName());
+            logFailure("fromJson", e);
             return null;
         }
     }
@@ -213,11 +197,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(str, javaType);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "fromJson",
-                    e.getClass().getSimpleName());
+            logFailure("fromJson", e);
             return null;
         }
     }
@@ -237,11 +217,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(inputStream, valueType);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "fromJson",
-                    e.getClass().getSimpleName());
+            logFailure("fromJson", e);
             return null;
         }
     }
@@ -293,11 +269,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(jsonString, javaType);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "mapToObject",
-                    e.getClass().getSimpleName());
+            logFailure("mapToObject", e);
             return null;
         }
     }
@@ -309,11 +281,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(jsonString, new TypeReference<>() {});
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "toJsonMap",
-                    e.getClass().getSimpleName());
+            logFailure("toJsonMap", e);
             return new HashMap<>();
         }
     }
@@ -325,11 +293,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(jsonString, new TypeReference<>() {});
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "toStringMap",
-                    e.getClass().getSimpleName());
+            logFailure("toStringMap", e);
             return new HashMap<>();
         }
     }
@@ -350,11 +314,7 @@ public class JsonUtil {
         try {
             return objectMapper.readValue(file, valueType);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "fromJson",
-                    e.getClass().getSimpleName());
+            logFailure("fromJson", e);
             throw new CommonException(CommonResultCodeEnum.SYS_ERROR, e);
         }
     }
@@ -374,11 +334,7 @@ public class JsonUtil {
         try {
             objectMapper.writeValue(file, object);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "toFile",
-                    e.getClass().getSimpleName());
+            logFailure("toFile", e);
             throw new CommonException(CommonResultCodeEnum.SYS_ERROR, e);
         }
     }
@@ -396,11 +352,7 @@ public class JsonUtil {
             JsonNode rootNode = objectMapper.readTree(jsonString);
             return rootNode.at(path);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "getSubNode",
-                    e.getClass().getSimpleName());
+            logFailure("getSubNode", e);
             return null;
         }
     }
@@ -413,11 +365,7 @@ public class JsonUtil {
         try {
             return objectMapper.readTree(jsonString);
         } catch (JacksonException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "toJsonNodeTree",
-                    e.getClass().getSimpleName());
+            logFailure("toJsonNodeTree", e);
             return null;
         }
     }
@@ -442,11 +390,7 @@ public class JsonUtil {
             JsonNode jsonNode = objectMapper.valueToTree(element);
             arrayNode.add(jsonNode);
         } catch (IllegalArgumentException e) {
-            LogUtil.error(
-                    JsonUtil.class,
-                    "JSON operation failed; operation={}; failureType={}",
-                    "addElementToJsonArray",
-                    e.getClass().getSimpleName());
+            logFailure("addElementToJsonArray", e);
         }
     }
 
@@ -547,5 +491,13 @@ public class JsonUtil {
 
     public static JsonNode readTree(String text) {
         return objectMapper.readTree(text);
+    }
+
+    private static void logFailure(String operation, Exception failure) {
+        LogUtil.error(
+                JsonUtil.class,
+                "JSON operation failed; operation={}; failureType={}",
+                operation,
+                failure.getClass().getSimpleName());
     }
 }

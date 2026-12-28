@@ -48,31 +48,25 @@ public class ApiErrorController implements ErrorController {
         int status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE) instanceof Integer value ? value : 500;
         String originalUri = (String) request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI);
         var protocol = pathMatcher.resolve(request, originalUri);
-        if (protocol == ApiPathMatcher.Protocol.WEB) {
-            return webResponse(request, status);
+        if (protocol != ApiPathMatcher.Protocol.WEB && protocol != ApiPathMatcher.Protocol.INTERNAL) {
+            return ResponseEntity.status(status)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(errorAttributes.getErrorAttributes(
+                            new ServletWebRequest(request), ErrorAttributeOptions.defaults()));
         }
-        if (protocol == ApiPathMatcher.Protocol.INTERNAL) {
-            return internalResponse(request, status);
-        }
-        return ResponseEntity.status(status)
-                .contentType(MediaType.APPLICATION_JSON)
-                .body(errorAttributes.getErrorAttributes(
-                        new ServletWebRequest(request), ErrorAttributeOptions.defaults()));
-    }
-
-    private ResponseEntity<?> webResponse(HttpServletRequest request, int status) {
         if (status >= 500) {
             logFailure(request);
         }
+        return protocol == ApiPathMatcher.Protocol.INTERNAL ? internalResponse(status) : webResponse(status);
+    }
+
+    private ResponseEntity<?> webResponse(int status) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_JSON)
                 .body(FailureResponse.of(resultCode(status, false)));
     }
 
-    private ResponseEntity<?> internalResponse(HttpServletRequest request, int status) {
-        if (status >= 500) {
-            logFailure(request);
-        }
+    private ResponseEntity<?> internalResponse(int status) {
         CommonResultCodeEnum code = resultCode(status, true);
         HttpStatus httpStatus = switch (status) {
             case 401 -> HttpStatus.UNAUTHORIZED;

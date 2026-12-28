@@ -58,8 +58,7 @@ public final class ServiceInvoker {
         if (successCode && successStatus && response.data() != null) {
             return response.data();
         }
-        if (!successCode
-                && ResultStatusEnum.FAIL.getCode().equals(result.getStatus())
+        if (ResultStatusEnum.FAIL.getCode().equals(result.getStatus())
                 && response.data() == null
                 && RemoteResultCodes.isValidFailure(result.getCode())) {
             String remoteCode = result.getCode();
