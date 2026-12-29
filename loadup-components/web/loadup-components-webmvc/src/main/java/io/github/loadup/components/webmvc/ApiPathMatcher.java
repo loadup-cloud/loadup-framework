@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.webmvc;
 
+import io.github.loadup.components.runtime.http.RequestPaths;
 import io.github.loadup.components.runtime.internalapi.InternalApiPathMatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Objects;

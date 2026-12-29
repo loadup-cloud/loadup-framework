@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.runtime.internalapi;
 
+import io.github.loadup.components.runtime.http.RequestPaths;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -41,19 +42,7 @@ public final class InternalApiPathMatcher {
     }
 
     public boolean matches(String requestUri, String contextPath) {
-        if (requestUri == null) {
-            return false;
-        }
-        String path = requestUri;
-        if (contextPath != null && !contextPath.isEmpty() && !"/".equals(contextPath)) {
-            if (path.equals(contextPath)) {
-                return false;
-            }
-            if (path.startsWith(contextPath + "/")) {
-                path = path.substring(contextPath.length());
-            }
-        }
-        return matchesPath(path);
+        return matchesPath(RequestPaths.withinApplication(requestUri, contextPath));
     }
 
     public boolean matchesPath(String path) {

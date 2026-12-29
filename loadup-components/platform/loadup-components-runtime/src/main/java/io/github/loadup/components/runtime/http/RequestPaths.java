@@ -13,12 +13,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.loadup.components.webmvc;
+package io.github.loadup.components.runtime.http;
 
-final class RequestPaths {
+/** Extracts application-relative request paths without decoding the URI. */
+public final class RequestPaths {
     private RequestPaths() {}
 
-    static String withinApplication(String uri, String contextPath) {
+    public static String withinApplication(String uri, String contextPath) {
         if (uri == null || uri.isEmpty()) {
             return "/";
         }

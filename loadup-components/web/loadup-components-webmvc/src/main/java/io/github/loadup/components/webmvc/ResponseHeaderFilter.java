@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.webmvc;
 
+import io.github.loadup.components.runtime.http.RequestPaths;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.RequestDispatcher;
