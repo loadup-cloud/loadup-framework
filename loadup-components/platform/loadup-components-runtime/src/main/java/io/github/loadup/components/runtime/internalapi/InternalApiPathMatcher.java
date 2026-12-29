@@ -15,7 +15,6 @@
  */
 package io.github.loadup.components.runtime.internalapi;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -38,7 +37,7 @@ public final class InternalApiPathMatcher {
                 normalized.add(normalize(prefix));
             }
         }
-        this.prefixes = List.copyOf(new ArrayList<>(normalized));
+        this.prefixes = List.copyOf(normalized);
     }
 
     public boolean matches(String requestUri, String contextPath) {

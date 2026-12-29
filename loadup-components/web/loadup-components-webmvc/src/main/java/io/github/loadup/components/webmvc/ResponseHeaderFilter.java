@@ -40,7 +40,7 @@ public final class ResponseHeaderFilter extends OncePerRequestFilter {
     private final AntPathMatcher matcher = new AntPathMatcher();
 
     public ResponseHeaderFilter(ResponseHeaderProperties properties) {
-        this.rules = List.copyOf(properties.rules());
+        this.rules = properties.rules();
     }
 
     @Override
