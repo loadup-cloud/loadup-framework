@@ -2,9 +2,9 @@
 
 ## 目标与边界
 
-业务侧通过 `KmsTemplate` 引用密钥。local binder 从应用 Bean 或资源加载 KeyStore，database binder 从 PostgreSQL 加载受密码保护的 PKCS#12 文件，两者分别加载和装配，共用独立的 [KeyStore 模块](loadup-components-kms-keystore/ARCHITECTURE.md) 执行 JCA 密码操作。文件生命周期见 [Database binder 架构](loadup-components-kms-binder-database/ARCHITECTURE.md)。
+业务侧通过 `KmsTemplate` 引用密钥。local binder 从应用 Bean 或资源加载 KeyStore，database binder 从 PostgreSQL 加载受密码保护的 PKCS#12 文件，两者分别加载和装配，共用独立的 [KeyStore 模块](#loadup-components-kms-keystore-实现) 执行 JCA 密码操作。文件生命周期见 [Database binder 架构](#loadup-components-kms-binder-database-实现)。
 
-Aliyun binder 通过阿里云 KMS OpenAPI 执行密码操作，按业务 alias 使用当前密钥，历史操作支持可信保存的云端密钥版本引用。见 [Aliyun binder 架构](loadup-components-kms-binder-aliyun/ARCHITECTURE.md)。
+Aliyun binder 通过阿里云 KMS OpenAPI 执行密码操作，按业务 alias 使用当前密钥，历史操作支持可信保存的云端密钥版本引用。见 [Aliyun binder 架构](#loadup-components-kms-binder-aliyun-实现)。
 
 ## OpenBao Transit 后端
 
@@ -94,3 +94,66 @@ ACL、TLS、持久化或解封流程。真实服务的轮换、历史数据、BY
 
 协议参考：[OpenBao Transit API](https://openbao.org/docs/api/secret/transit/)
 ；真实服务验收还需覆盖轮换、历史数据、BYOK、公钥导入、封印/重启、ACL、续租和故障恢复。
+
+## 工件边界与实现
+
+### loadup-components-kms-api 实现
+
+API 与实现按 Maven 模块分开，业务只依赖 API；binder 负责算法、密钥存储/网络和自动装配。
+KmsKeyManager 是独立管理契约，不表示所有 binder 都提供管理 Bean；本地 binder 当前仅提供运行操作。
+
+统一契约与边界见 [KMS 架构](ARCHITECTURE.md)。本文按当前源码整理，不代表构建或运行验收。
+
+### loadup-components-kms-binder-aliyun 实现
+
+`AliyunKmsAutoConfiguration` 通过 `loadup.kms.enabled` 和 `loadup.kms.binder=aliyun` 装配 `AliyunKmsTemplate`。应用提供自己的
+`KmsTemplate` 时，默认装配退让。默认 SDK 客户端通过 KMS Java SDK V2.0 的 `Config.setCredential` 接收显式配置的凭据客户端。ECS/ECI
+实例角色由凭据客户端获取并刷新临时凭据，AK/SK 在创建 SDK 客户端时从部署环境读取。消费者依赖 KMS API。
+
+业务 alias 直接进入 `DescribeKey`、`ListKeyVersions` 和密码操作的 `KeyId` 字段。RSA 的版本来自云端查询，版本结果存在歧义或请求期间
+alias 改绑时，binder 拒绝不一致的响应。AES 的实际版本取自 `Encrypt` 响应，允许同一 CMK 在请求期间轮换。
+
+签名与密文携带实际 CMK 和版本标识。验签按调用方指定的可信 alias 查找具有对应标签的已启用密钥，并校验指纹和真实密钥版本。公钥列举使用同一标签范围。解密将密文与相同的加密上下文传给
+KMS，检查响应密钥身份后返回明文。请求使用 HTTPS、配置化超时和关闭自动重试的 SDK 调用。
+
+协议参见阿里云 [AsymmetricSign](https://www.alibabacloud.com/help/en/kms/key-management-service/developer-reference/api-kms-2016-01-20-asymmetricsign)、[Encrypt](https://www.alibabacloud.com/help/en/kms/key-management-service/developer-reference/api-kms-2016-01-20-encrypt)
+和 [Decrypt](https://www.alibabacloud.com/help/en/kms/key-management-service/developer-reference/api-kms-2016-01-20-decrypt)。
+
+### loadup-components-kms-binder-database 实现
+
+PostgreSQL 的 `kms_key_file` 表保存受密码保护的 PKCS#12 原始文件、文件 ID、审计时间和停用时间。文件 ID 由部署方分配。主键与单条插入语句保证并发导入同一 ID 时只有一次成功；停用保留记录和 ID。部署通过数据源选择固定 schema。
+
+`DatabaseKmsAutoConfiguration` 在启用 KMS 并选择 database 时加载。已有业务 `KmsTemplate` Bean 时跳过文件和密码读取。默认只创建业务模板。启用管理开关后可注入 `DatabaseKmsKeyFiles`，首次部署也可用独立管理数据源构造该对象。
+
+启动时按 ID 查询有效文件，在内存中用部署提供的密码打开 KeyStore 并校验密钥条目，再交给 [共享 KeyStore 模块](#loadup-components-kms-keystore-实现) 执行密码操作。文件不写入磁盘，数据库不保存密码。读取或导入产生的临时文件字节数组在使用后清零。数据库和 JCA 失败使用 KMS 错误分类，异常不带 SQL 参数或文件内容。
+
+每个应用实例持有启动时的快照。后续密码操作不查询数据库。文件切换和停用的生效时机、历史别名保留要求见 [接入说明](README.md#loadup-components-kms-binder-database)。
+
+### loadup-components-kms-binder-local 实现
+
+LocalKmsAutoConfiguration 在显式启用 KMS 后装配，已有 KmsTemplate 时整套退让；各本地 Bean 仅在选择 local 时创建。
+LocalKmsProperties 绑定 loadup.kms.local，默认 PKCS12，通过 ResourceLoader 只读加载既有 KeyStore。
+密码从指定的 Spring Environment 属性名获取；临时 char[] 在加载结束时清空，LocalKmsKeyStore 保留自身的防御性副本。
+应用自定义 LocalKmsKeyStore 时跳过文件与密码读取。无配置或加载失败时终止装配，不生成临时替代密钥。
+
+LocalKmsTemplate 在 Local binder 中装配，密码操作由 [共享 KeyStore 模块](#loadup-components-kms-keystore-实现) 实现。
+不提供轮换或管理 Bean。local:v1: 密文保留原后端格式；不导出私钥。
+AuthServer 仅通过 kms-api 使用本组件，由集成应用选择 local binder；SAS 不依赖 local 的实现类。
+
+统一契约与边界见 [KMS 架构](ARCHITECTURE.md)。待验收：KeyStore 装载、密钥版本选择、重放及轮换。
+
+### loadup-components-kms-binder-openbao 实现
+
+OpenBaoKmsTemplate 将标准 API 转为 Transit 请求，私钥和对称密钥留在远端后端；组件不提供密钥导出。
+独立连接池共享 LoadUp HTTP 的地址策略、TLS、大小限制和观测；无自动重试/重定向。凭证按请求读取。
+OpenBao 密文与 local 密文不可交换；切换后端前明确历史密文和签名的保留方案。
+
+统一契约与边界见 [KMS 架构](ARCHITECTURE.md)。本文按当前源码整理，不代表构建或运行验收。
+
+### loadup-components-kms-keystore 实现
+
+`KeyStoreKmsTemplate` 使用 JCA 完成密钥条目查找、RSA 签名验签、AES-GCM 加解密及元数据查询。依赖方向为 Local 或 Database
+binder → KeyStore 模块 → KMS API。
+
+两个 binder 分别装配自己的 `KmsTemplate`。Local 从 Spring Resource 或应用提供的 KeyStore Bean 取得密钥，Database 从
+PostgreSQL 读取并校验 PKCS#12。共享实现接收已打开的 KeyStore，并持有条目密码的防御性副本。各 binder 管理自己的配置、凭证来源和加载生命周期。

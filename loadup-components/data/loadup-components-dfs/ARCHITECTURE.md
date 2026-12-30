@@ -47,3 +47,76 @@ loadup-components-dfs
 `<key-prefix>/resources/<reference-type>/<reference-id>/<token>`。保留源对象直到其上传会话过期并经过清理缓冲。
 
 普通上传由 binder 分配对象 ID，在写入前调用 `reserve(provider, fileId)`。回调失败必须停止写入。File 模块用该回调独立保存上传意图。自定义 binder 必须实现双参数 upload 并与宿主一同升级。
+
+## 工件边界与实现
+
+### loadup-components-dfs-api 实现
+
+[`DfsTemplate`](loadup-components-dfs-api/src/main/java/io/github/loadup/components/dfs/DfsTemplate.java) 是业务调用与 binder 实现共用的接口。基础契约包含上传、下载、删除、存在性查询和元数据读取。预签名和分片上传由支持该能力的 binder 实现，默认抛出 `UnsupportedOperationException`。
+
+#### 装配规则
+
+新增 binder 在自己的 `AutoConfiguration.imports` 注册配置，以 `loadup.dfs.binder-type` 匹配自己的标识，并在应用尚未提供 `DfsTemplate` 时创建一个 Bean。binder auto-configuration 声明 `before = DfsAutoConfiguration.class`。
+
+[`DfsAutoConfiguration`](loadup-components-dfs-api/src/main/java/io/github/loadup/components/dfs/autoconfigure/DfsAutoConfiguration.java) 提供公共排序点。File 等可选消费者在此之后判断 `DfsTemplate` 是否存在。业务模块和 API 均可以通过 `DfsTemplate` 接入新增 binder。
+
+集成方式见 [README.md](README.md#loadup-components-dfs-api)。
+
+### loadup-components-dfs-binder-database 实现
+
+- [ `DatabaseDfsAutoConfiguration`](loadup-components-dfs-binder-database/src/main/java/io/github/loadup/components/dfs/database/autoconfigure/DatabaseDfsAutoConfiguration.java)
+- [`DatabaseDfsTemplate`](loadup-components-dfs-binder-database/src/main/java/io/github/loadup/components/dfs/database/DatabaseDfsTemplate.java)
+
+`DatabaseDfsTemplate` 直接实现 `DfsTemplate`，通过 PostgreSQL 读写文件内容和元数据。
+
+#### 装配规则
+
+- `DatabaseDfsAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnClass({NamedParameterJdbcTemplate.class, ObjectMapper.class})`
+    - `@ConditionalOnProperty(prefix = "loadup.dfs", name = "binder-type", havingValue = "database")`
+    - `@ConditionalOnMissingBean(DfsTemplate.class)`
+
+#### 扩展契约
+
+- `DatabaseDfsTemplate` 通过参数化 SQL 读取和写入 `dfs_file`，删除操作直接删除记录。
+
+#### 默认时区
+
+日期默认使用 JVM 系统本地时区；无偏移日期按本地时区解释，显式偏移和 epoch 时间保持绝对时间语义。
+
+### loadup-components-dfs-binder-local 实现
+
+- [ `LocalDfsAutoConfiguration`](loadup-components-dfs-binder-local/src/main/java/io/github/loadup/components/dfs/local/autoconfigure/LocalDfsAutoConfiguration.java)
+- [`LocalDfsTemplate`](loadup-components-dfs-binder-local/src/main/java/io/github/loadup/components/dfs/local/LocalDfsTemplate.java)
+
+`LocalDfsTemplate` 直接实现 `DfsTemplate`，处理本地文件和元数据。
+
+#### 装配规则
+
+- `LocalDfsAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnProperty(prefix = "loadup.dfs", name = "binder-type", havingValue = "local", matchIfMissing = true)`
+    - `@ConditionalOnMissingBean(DfsTemplate.class)`
+
+#### 配置归属
+
+- [`LocalDfsProperties`](loadup-components-dfs-binder-local/src/main/java/io/github/loadup/components/dfs/local/LocalDfsProperties.java) 绑定
+  `loadup.dfs.binder.local`。
+
+### loadup-components-dfs-binder-s3 实现
+
+- [`S3DfsAutoConfiguration`](loadup-components-dfs-binder-s3/src/main/java/io/github/loadup/components/dfs/s3/autoconfigure/S3DfsAutoConfiguration.java)
+- [`S3DfsTemplate`](loadup-components-dfs-binder-s3/src/main/java/io/github/loadup/components/dfs/s3/S3DfsTemplate.java)
+
+`S3DfsTemplate` 直接实现 `DfsTemplate`，通过 S3 客户端提供对象操作、预签名和分片上传。
+
+#### 装配规则
+
+- `S3DfsAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnClass(S3Client.class)`
+    - `@ConditionalOnProperty(prefix = "loadup.dfs", name = "binder-type", havingValue = "s3")`
+    - `@ConditionalOnMissingBean(DfsTemplate.class)`
+
+#### 配置归属
+
+- [`S3DfsProperties`](loadup-components-dfs-binder-s3/src/main/java/io/github/loadup/components/dfs/s3/S3DfsProperties.java) 绑定
+  `loadup.dfs.binder.s3`。

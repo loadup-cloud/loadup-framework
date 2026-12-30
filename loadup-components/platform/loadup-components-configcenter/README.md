@@ -59,4 +59,52 @@ public class FeatureFlags {
 
 ## 迁移原 Local binder
 
-将依赖换为 `loadup-components-configcenter-binder-xxl-conf`，设置 `binder-type: xxl-conf`，按应用和环境在 XXL-Conf 管理台录入配置键及初始值。原 Local binder 的进程内写入需要改由管理台完成，或使用支持程序化发布的 Nacos 或 Apollo。可用模块包括 [XXL-Conf](loadup-components-configcenter-binder-xxl-conf/README.md)、[Nacos](loadup-components-configcenter-binder-nacos/README.md) 和 [Apollo](loadup-components-configcenter-binder-apollo/README.md)。
+将依赖换为 `loadup-components-configcenter-binder-xxl-conf`，设置 `binder-type: xxl-conf`，按应用和环境在 XXL-Conf 管理台录入配置键及初始值。原 Local binder 的进程内写入需要改由管理台完成，或使用支持程序化发布的 Nacos 或 Apollo。可用模块包括 [XXL-Conf](#loadup-components-configcenter-binder-xxl-conf)、[Nacos](#loadup-components-configcenter-binder-nacos) 和 [Apollo](#loadup-components-configcenter-binder-apollo)。
+
+## 按工件接入
+
+[api](#loadup-components-configcenter-api) · [binder-apollo](#loadup-components-configcenter-binder-apollo) · [binder-nacos](#loadup-components-configcenter-binder-nacos) · [binder-xxl-conf](#loadup-components-configcenter-binder-xxl-conf)
+
+### loadup-components-configcenter-api
+
+业务库依赖 `loadup-components-configcenter-api`，通过 `ConfigCenterTemplate` 操作配置或用 `@DynamicConfig` 绑定字段和回调。应用通过 binder 依赖和 `loadup.configcenter.binder-type` 选择 `xxl-conf`、`nacos` 或 `apollo`。
+
+使用方式、回调约定和能力矩阵见 [ConfigCenter](README.md)。
+
+### loadup-components-configcenter-binder-apollo
+
+使用 `loadup-components-configcenter-binder-apollo` 和 `loadup.configcenter.binder-type: apollo`。在 `loadup.configcenter.binder.apollo` 配置 `meta`、`app-id`、`env`、`cluster` 和 `namespace`。默认环境、集群和 namespace 分别为 `DEV`、`default` 和 `application`。
+
+| 能力 | 支持 |
+|---|---|
+| 查值、列出键 | Apollo SDK 已发布的 namespace |
+| 注解或程序化监听 | Apollo SDK namespace 监听 |
+| 写入和删除 | 可选。配置 `portal-url`、`portal-token` 和 `portal-operator` 后启用，token 需要目标 namespace 的编辑和发布权限 |
+
+Portal 发布以 namespace 为单位，发布时会一并提交该 namespace 下的其他待发布变更。建议为程序化发布配置专用 namespace。编辑成功后发布仍可能失败，此时方法返回 `false`，编辑内容可能保留在 Portal 草稿中。
+
+### loadup-components-configcenter-binder-nacos
+
+使用 `loadup-components-configcenter-binder-nacos` 和 `loadup.configcenter.binder-type: nacos`。在 `loadup.configcenter.binder.nacos` 配置 `server-addr`、`namespace`、`data-id`、`group`、`file-extension`、毫秒级 `timeout` 和可选的 `username`、`password`。文档格式支持 `properties`、`yaml` 和 `yml`。
+
+| 能力 | 支持 |
+|---|---|
+| 查值、列出键 | SDK 文档快照 |
+| 注解或程序化监听 | SDK 文档监听，按键对比变更 |
+| 写入和删除 | 读取最新完整文档后携带 MD5 原子比较并发布，冲突时返回 `false` |
+
+变更通过 SDK 推送后进入本地快照。每次写入会重新渲染整个配置文档，适合将配置单独放在应用专用的 `data-id`。
+
+### loadup-components-configcenter-binder-xxl-conf
+
+使用 `loadup-components-configcenter-binder-xxl-conf` 和 `loadup.configcenter.binder-type: xxl-conf`。在
+`loadup.configcenter.binder.xxl-conf` 配置 `address`（含部署的 context path）、`access-token`、`app-name` 和 `env`。
+
+| 能力             | 支持                                                                      |
+|------------------|---------------------------------------------------------------------------|
+| 查值、列出键     | `queryData`、`queryKey`                                                   |
+| 注解或程序化监听 | `monitor` 长轮询收到信号后批量重查订阅键                                  |
+| 程序化写入和删除 | 返回 `false`。XXL-Conf 2.2.1 通过管理台写入和删除，修改仍会触发客户端监听 |
+
+协议以 [XXL-Conf 2.2.1 的 OpenAPI 路由](https://github.com/xuxueli/xxl-conf/blob/2.2.1/xxl-conf-admin/src/main/java/com/xxl/conf/admin/business/openapi/OpenApiController.java)
+为准。

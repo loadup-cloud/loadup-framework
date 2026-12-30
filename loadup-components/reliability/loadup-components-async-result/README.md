@@ -141,3 +141,17 @@ loadup.async_result.read_failures；不把订单号、租户或 correlationId �
 测试位于 Local 与 Redis binder，包括 Local 并发、Redis 两客户端、Kafka
 request/reply 和真实 PostgreSQL Task 提交顺序。测试编写不代表已执行；运行时应记录所执行的测试、环境及结果。内部设计见
 [ARCHITECTURE.md](ARCHITECTURE.md)。
+
+## 按工件接入
+
+### loadup-components-async-result-api
+
+业务仅依赖本模块，通过 AsyncResultTemplate 使用同步/异步等待；AsyncResultProvider 是单后端 SPI。
+
+### loadup-components-async-result-binder-local
+
+Caffeine 保留结果，支持同进程异步回调；进程退出不保留结果。
+
+### loadup-components-async-result-binder-redis
+
+复用 RedissonClient，以单键 Lua 写结果并通过实例通道提示等待方，轮询兜底通知丢失。

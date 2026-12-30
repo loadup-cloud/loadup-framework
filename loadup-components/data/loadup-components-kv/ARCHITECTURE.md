@@ -90,3 +90,97 @@ JetCache 用每次写入的 `expire` 参数，保证同一配置在不同底层�
 - `CaffeineCacheIT` / `RedisCacheIT`（Testcontainers Redis）/ `JetCacheLocalCacheIT` /
   `JetCacheBothCacheIT`（Testcontainers Redis，BOTH 多级）。
 - `RandomExpirationTest`：抖动边界与语义。
+
+## 工件边界与实现
+
+### loadup-components-kv-api 实现
+
+- [ `LoadupCacheAutoConfiguration`](loadup-components-kv-api/src/main/java/io/github/loadup/components/cache/autoconfigure/LoadupCacheAutoConfiguration.java)
+
+Spring Cache 调用进入当前 `CacheManager`，由选中的 binder 处理缓存读写；切换后端不改变业务调用。
+
+```text
+业务调用 → CacheManager → SPI/领域契约 → 运行时实现
+```
+
+接口模块固定业务侧依赖方向；实现与基础设施通过独立模块接入。
+
+#### 装配规则
+
+- `LoadupCacheAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnClass(CacheManager.class)`
+
+#### 配置归属
+
+- [`LoadupCacheProperties`](loadup-components-kv-api/src/main/java/io/github/loadup/components/cache/LoadupCacheProperties.java) 绑定
+  `loadup.cache`。
+
+### loadup-components-kv-binder-caffeine 实现
+
+- [ `CaffeineCacheAutoConfiguration`](loadup-components-kv-binder-caffeine/src/main/java/io/github/loadup/components/cache/caffeine/autoconfigure/CaffeineCacheAutoConfiguration.java)
+
+Spring Cache 调用进入当前 `CacheManager`，由选中的 binder 处理缓存读写；切换后端不改变业务调用。
+
+#### 装配规则
+
+- `CaffeineCacheAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnClass(Caffeine.class)`
+    - `@ConditionalOnProperty( prefix = "loadup.cache", name = "type", havingValue = CacheBackendType.CAFFEINE, matchIfMissing = true)`
+    - `@ConditionalOnMissingBean(CacheManager.class)`
+
+#### 配置归属
+
+- [`CaffeineCacheProperties`](loadup-components-kv-binder-caffeine/src/main/java/io/github/loadup/components/cache/caffeine/CaffeineCacheProperties.java) 绑定
+  `loadup.cache.binder.caffeine`。
+
+### loadup-components-kv-binder-jetcache 实现
+
+- [ `JetCacheCacheAutoConfiguration`](loadup-components-kv-binder-jetcache/src/main/java/io/github/loadup/components/cache/jetcache/autoconfigure/JetCacheCacheAutoConfiguration.java)
+
+Spring Cache 调用进入当前 `CacheManager`，由选中的 binder 处理缓存读写；切换后端不改变业务调用。
+
+#### 装配规则
+
+- `JetCacheCacheAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnClass({SimpleCacheManager.class, CacheBuilderTemplate.class})`
+    - `@ConditionalOnProperty(prefix = "loadup.cache", name = "type", havingValue = CacheBackendType.JETCACHE)`
+    - `@ConditionalOnMissingBean(com.alicp.jetcache.CacheManager.class)`
+    - `@ConditionalOnMissingBean(CacheManager.class)`
+
+#### 配置归属
+
+- [`JetCacheCacheProperties`](loadup-components-kv-binder-jetcache/src/main/java/io/github/loadup/components/cache/jetcache/JetCacheCacheProperties.java) 绑定
+  `loadup.cache.binder.jetcache`。
+
+#### Spring Cache 加载与生命周期
+
+配置的缓存名称在 Spring CacheManager 初始化阶段注册，避免提前预热后被初始化流程覆盖。显式预热遵循同一缓存创建规则。
+
+带 loader 的读取将 JetCache 包装的 Spring `Cache.ValueRetrievalException` 恢复为原异常，保留 loader 和原始 cause；其他
+JetCache 异常继续按后端异常传播。真实 Redis 与本地缓存集成测试分别验证加载、过期及预热行为。
+
+### loadup-components-kv-binder-redis 实现
+
+`RedisCacheAutoConfiguration` 在 `loadup.cache.type=redis` 且 Redis 类可用时创建 Spring Data Redis `RedisCacheManager`
+。它复用应用现有 `RedisConnectionFactory`，不自行创建第二套连接配置，因此旧的 `loadup.cache.redis.host/port` 配置不生效。
+
+值序列化使用基于共享 Jackson 配置的 JSON codec，key 使用字符串序列化；默认 key 前缀由
+`loadup.cache.binder.redis.key-prefix` 控制。公共 `LoadupCacheProperties` 决定默认 TTL、每个 cache 的 TTL、随机过期范围与空值策略。其他
+binder 由不同模块实现，应用选择一个与 `loadup.cache.type` 匹配的 binder。
+
+缓存连接和可用性由消费应用负责；Redis 服务异常会按 Spring Data Redis 的异常语义向调用方传播。上层业务通过标准 Spring Cache
+API 使用，不依赖本模块类型。
+
+Spring Cache 调用进入当前 `CacheManager`，由选中的 binder 处理缓存读写；切换后端不改变业务调用。
+
+#### 装配规则
+
+- `RedisCacheAutoConfiguration` 在以下条件下生效
+    - `@ConditionalOnClass({RedisCacheManager.class, RedisConnectionFactory.class})`
+    - `@ConditionalOnProperty(prefix = "loadup.cache", name = "type", havingValue = CacheBackendType.REDIS)`
+    - `@ConditionalOnMissingBean(CacheManager.class)`
+
+#### 配置归属
+
+- [`RedisCacheProperties`](loadup-components-kv-binder-redis/src/main/java/io/github/loadup/components/cache/redis/RedisCacheProperties.java) 绑定
+  `loadup.cache.binder.redis`。

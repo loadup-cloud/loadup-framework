@@ -48,3 +48,20 @@ provider filter 把 `CommonException` 转换为 `RpcException(BIZ_EXCEPTION, "lo
 依赖型 binder 的静态检查包括聚合入口、父 POM 相对路径、BOM 声明和依赖版本来源。运行验收由真实消费工程
 覆盖客户端与服务端、JWT 透传、protobuf 编解码、异常、超时和资源关闭。未运行的检查不得视为通过。
 Dubbo 3.3.6 与 Spring Boot 4.2.0 的运行时兼容性仍需真实启动验收。
+
+## 工件边界与实现
+
+### loadup-components-rpc-binder-dubbo 实现
+
+本模块封装可选 Triple 运行装配、令牌 attachment 和业务错误码映射，不替代默认 HTTP 客户端。
+IDL/DTO/mapper 由选用该协议的集成方契约模块拥有；app 保持纯业务 Facade，适配器负责转换与委托。
+
+详细配置与信任边界集中在 [README](README.md#身份与错误)。其内部 exp-only 解析依赖已验证入口与受控网络，
+不能用于公开入口，也不能沿用到 HTTP Resource Server。Pay 已移除本协议，示例不代表 Pay 当前源码。
+选择 binder 不授权部署注册中心或执行金融请求；运行验收独立完成。
+
+### loadup-components-rpc-proto 实现
+
+模块直接依赖 protobuf-java-util，与 Dubbo 运行 binder 分开。IDL mapper 在契约适配层使用标量 helper，
+业务 app/domain 不依赖生成消息。不能用该模块替代 HTTP JSON 的类型、时间或 presence 约束。
+选用协议的完整边界见 [RPC 模块](README.md)，本模块不承诺运行平台或服务发现能力。

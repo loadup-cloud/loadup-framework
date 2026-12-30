@@ -73,9 +73,15 @@ def module_directories(repo: str) -> list[Path]:
         module = pom.parent
         if module != root or include_root:
             missing = [name for name in DOC_NAMES if not (module / name).is_file()]
-            if missing:
+            # A technical JAR may share its nearest documented parent's page.
+            # Still visit its children and reject partially maintained pairs.
+            if len(missing) == len(DOC_NAMES) and is_technical(repo, module):
+                if not any(parent in modules for parent in module.parents):
+                    raise ValueError(f"No documentation owner for {relative}")
+            elif missing:
                 raise ValueError(f"{module.relative_to(WORKSPACE)} lacks {', '.join(missing)}")
-            modules.append(module)
+            else:
+                modules.append(module)
         for entry in model.findall("m:modules/m:module", namespace):
             declared = (entry.text or "").strip()
             if not declared or "${" in declared:

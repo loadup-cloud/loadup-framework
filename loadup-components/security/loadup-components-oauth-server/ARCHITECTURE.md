@@ -69,3 +69,23 @@ Pay 特定的旧 settings 清理由 Pay 自身迁移负责。
 创建时尚无可锁定的行，因此在 PostgreSQL 事务内分别锁定 client ID 与注册 ID（按固定顺序的标识级 advisory lock），防止标准仓储 upsert 覆盖并发创建；唯一索引继续作为最终约束。修改已有记录使用行锁。这些锁只覆盖单次管理操作，不存在启动目录同步或全局注册锁。
 
 版本 0 的签名始终按 alias 选择当前密钥。动态 JWKS 通过 `KmsTemplate.verificationKeys(alias)` 读取仍受信任的版本，公钥指纹组成 JWT 的 `kid`。
+
+## 工件边界与实现
+
+### loadup-components-oauth-server-api 实现
+
+#### 契约边界
+
+`LoadUpSubject` 统一主体标识，`OAuthClientSettings` 定义客户端启用状态等元数据键。`OAuthClientManagementPaths` 与管理请求、授权视图和凭证响应定义适配层可复用的协议契约。API 发布独立轻量 JAR，签发、认证、事务、密码编码与存储实现归 Core 和宿主应用。
+
+管理适配器用授权视图返回标准客户端信息。创建和轮换时通过专用凭证响应交付新 secret，调用方按敏感字段处理该结果。宿主负责管理入口的认证、授权和审计。
+
+[API 接入](README.md#loadup-components-oauth-server-api) · [OAuth Server 总体设计](ARCHITECTURE.md) · [Core 实现](#loadup-components-oauth-server-core-实现)
+
+### loadup-components-oauth-server-core 实现
+
+实现签发、资源端验证、可选 JDBC 存储和数据库客户端生命周期管理；按角色分包和独立自动配置，详见[组件架构](ARCHITECTURE.md)。
+
+`OAuthClientManager` 使用标准 `RegisteredClient` 字段作为输入。它生成并仅一次返回明文凭证，存储端只收到密码散列。授权更新保留注册 ID、client ID 和凭证；停用及凭证到期由协议仓储在查找时执行过滤。每次签发还会核对当前 grant、scope 与凭证。管理写入使用单条记录的 JDBC 行锁和本地事务；自动装配要求单一 `DataSourceTransactionManager`（包括 `JdbcTransactionManager`）、同库 JDBC 与共享 Clock。没有新增数据库列或公开 HTTP 管理 API。
+
+资源服务器在过滤层处理认证和授权失败：普通 Web API 返回 HTTP 200 `FailureResponse`，`/api/internal` 及共享配置 `loadup.internal-api.path-prefixes` 返回 HTTP 401/403 `ServiceResult`，响应不包含 decoder 细节。内部路径由 runtime 的 `InternalApiPathMatcher` 统一判定，WebMVC 使用同一 Bean。
