@@ -85,13 +85,13 @@ client.error，HTTP 报文由 commons-dto/WebMVC 装配。
 
 文档站默认位于兄弟目录 `../docs`，其他位置可传入 `--site /path/to/docs`。
 
-`doc-sync-agent.py` 按根 `pom.xml` 的 `<modules>` 逐层发现模块，使用分类后的真实组件路径；不会扫描或创建旧的组件源码目录。每个模块的
+`../tools/doc-sync-agent.py` 按根 `pom.xml` 的 `<modules>` 逐层发现模块，使用分类后的真实组件路径；不会扫描或创建旧的组件源码目录。每个模块的
 README 和 ARCHITECTURE 合并为一页，文档站首页与文档入口页手工维护。
 
 ```bash
-python3 doc-sync-agent.py --module loadup-components/data/loadup-components-database
-python3 doc-sync-agent.py --module loadup-components/data/loadup-components-database --apply
-python3 doc-sync-agent.py --module loadup-components/data/loadup-components-database --check
+python3 ../tools/doc-sync-agent.py --module loadup-components/data/loadup-components-database
+python3 ../tools/doc-sync-agent.py --module loadup-components/data/loadup-components-database --apply
+python3 ../tools/doc-sync-agent.py --module loadup-components/data/loadup-components-database --check
 ```
 
 依次预览、更新和核对同一模块。多个模块可重复传入 `--module`。在与 Modules、Testify
