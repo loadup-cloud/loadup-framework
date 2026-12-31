@@ -165,7 +165,7 @@ class ApiMaskingMvcTest {
                                 .hasSingleBean(ApiExceptionHandler.class)
                                 .hasSingleBean(ApiErrorController.class);
                         var filter = application.getBean("loadUpExecutionContextFilter", FilterRegistrationBean.class);
-                        assertThat(filter.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE);
+                        assertThat(filter.getOrder()).isEqualTo(Ordered.HIGHEST_PRECEDENCE + 3);
                         assertThat(filter.isAsyncSupported()).isTrue();
                         var mvc = MockMvcBuilders.webAppContextSetup(application.getSourceApplicationContext())
                                 .build();

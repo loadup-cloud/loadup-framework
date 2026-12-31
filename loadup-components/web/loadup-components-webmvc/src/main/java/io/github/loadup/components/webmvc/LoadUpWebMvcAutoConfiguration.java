@@ -81,7 +81,7 @@ public class LoadUpWebMvcAutoConfiguration {
     @Bean
     public FilterRegistrationBean<ExecutionContextFilter> loadUpExecutionContextFilter() {
         var registration = new FilterRegistrationBean<>(new ExecutionContextFilter());
-        registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 3);
         registration.setAsyncSupported(true);
         registration.setDispatcherTypes(DispatcherType.REQUEST, DispatcherType.ASYNC, DispatcherType.ERROR);
         return registration;

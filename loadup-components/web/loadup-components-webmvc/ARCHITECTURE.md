@@ -99,7 +99,7 @@ JSON 和 Map 内无注解的值不在自动处理范围。没有 KMS RPC、权�
 
 ## 业务执行上下文生命周期
 
-`ExecutionContextFilter` 在 Boot HTTP Observation 和 Security 之前通过 ServiceTemplate 绑定不可变 ExecutionContext，作用域由
+`ExecutionContextFilter` 在 Boot HTTP Observation 之后、Security 之前通过 ServiceTemplate 绑定不可变 ExecutionContext，作用域由
 JDK 25 ScopedValue 自动结束；Servlet 重新分派通过 `ExecutionContext.class.getName()` 请求属性恢复显式绑定。可信租户适配器使用相同属性并包裹自己的
 FilterChain；临时覆盖不回写父请求。嵌套 error 分派沿用当前作用域。业务数据不会写到 MDC、响应或指标中；Filter 不承担认证、授权或租户解析。
 

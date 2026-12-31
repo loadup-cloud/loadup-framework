@@ -74,7 +74,7 @@ DTO，不能替代数据库加密。避免先用全局 Mapper 将 DTO 变成字�
 ## 请求共享上下文
 
 传递引入 [commons-context](../../../loadup-commons/loadup-commons-context/README.md)，使用 JDK 25 ScopedValue。
-`ExecutionContextFilter` 以最高优先级通过 ServiceTemplate 在每次分派的 FilterChain
+`ExecutionContextFilter` 以 `Ordered.HIGHEST_PRECEDENCE + 3` 在 HTTP Observation 作用域内记录访问摘要，通过 ServiceTemplate 在每次分派的 FilterChain
 执行期间绑定不可变上下文，返回/异常后自动恢复。REQUEST/ASYNC/ERROR 从请求属性 `ExecutionContext.class.getName()`
 获取显式元数据，默认空 context；下游临时覆盖不会写回父请求。
 
