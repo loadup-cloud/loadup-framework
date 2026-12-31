@@ -64,7 +64,7 @@ public final class ExecutionContextFilter extends OncePerRequestFilter {
                                     request.getAttribute(
                                             "org.springframework.web.servlet.HandlerMapping.bestMatchingPattern"));
                     log.result(
-                            response.isAsyncStarted()
+                            request.isAsyncStarted()
                                     ? "UNKNOWN"
                                     : status >= 500 ? "SYS_FAILURE" : status >= 400 ? "BIZ_FAILURE" : "SUCCESS",
                             "HTTP_" + status);
