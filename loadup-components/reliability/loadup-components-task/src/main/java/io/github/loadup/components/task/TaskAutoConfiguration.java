@@ -47,8 +47,13 @@ public class TaskAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public JdbcTaskRepository taskTemplate(
-            DataSource source, PlatformTransactionManager manager, TaskProperties properties, IdGenerator ids) {
-        return new JdbcTaskRepository(source, manager, properties, ids);
+            DataSource source,
+            PlatformTransactionManager manager,
+            TaskProperties properties,
+            IdGenerator ids,
+            ObjectProvider<ObservationRegistry> observations) {
+        return new JdbcTaskRepository(
+                source, manager, properties, ids, observations.getIfAvailable(() -> ObservationRegistry.NOOP));
     }
 
     @Bean

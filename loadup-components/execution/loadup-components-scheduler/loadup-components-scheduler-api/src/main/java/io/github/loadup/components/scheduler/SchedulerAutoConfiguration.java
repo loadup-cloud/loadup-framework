@@ -16,7 +16,9 @@
 package io.github.loadup.components.scheduler;
 
 import io.github.loadup.components.scheduler.config.SchedulerProperties;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.AnyNestedCondition;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -50,14 +52,21 @@ public class SchedulerAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     public SchedulerTemplate schedulerTemplate(
-            List<SchedulerProvider> providers, List<ScheduledTask> tasks, SchedulerProperties properties) {
+            List<SchedulerProvider> providers,
+            List<ScheduledTask> tasks,
+            SchedulerProperties properties,
+            ObjectProvider<ObservationRegistry> observations) {
         if (providers.size() != 1) {
             throw new IllegalStateException("Expected one scheduler binder for loadup.scheduler.binder-type="
                     + properties.binderType()
                     + ", found "
                     + providers.size());
         }
-        return new SchedulerTemplate(providers.getFirst(), tasks, properties.tasks());
+        return new SchedulerTemplate(
+                providers.getFirst(),
+                tasks,
+                properties.tasks(),
+                observations.getIfAvailable(() -> ObservationRegistry.NOOP));
     }
 
     static class SchedulerRequested extends AnyNestedCondition {

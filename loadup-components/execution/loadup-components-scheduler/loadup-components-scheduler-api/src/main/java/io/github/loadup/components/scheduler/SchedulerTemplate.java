@@ -18,6 +18,8 @@ package io.github.loadup.components.scheduler;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.DigestLog;
+import io.micrometer.observation.Observation;
+import io.micrometer.observation.ObservationRegistry;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,6 +37,7 @@ import org.springframework.context.SmartLifecycle;
  * previous run is still active, so at most one execution per task is in flight per instance.
  */
 public final class SchedulerTemplate implements SmartLifecycle {
+    private final ObservationRegistry observations;
     private final SchedulerProvider provider;
     private final Map<String, ScheduledTask> tasks;
     private final List<TaskSchedule> schedules;
@@ -64,6 +67,15 @@ public final class SchedulerTemplate implements SmartLifecycle {
      * @throws CommonException when a task name is invalid or duplicated
      */
     public SchedulerTemplate(SchedulerProvider provider, List<ScheduledTask> tasks, List<TaskSchedule> schedules) {
+        this(provider, tasks, schedules, ObservationRegistry.NOOP);
+    }
+
+    SchedulerTemplate(
+            SchedulerProvider provider,
+            List<ScheduledTask> tasks,
+            List<TaskSchedule> schedules,
+            ObservationRegistry observations) {
+        this.observations = observations;
         this.provider = provider;
         var registry = new LinkedHashMap<String, ScheduledTask>();
         for (var task : tasks) {
@@ -116,7 +128,9 @@ public final class SchedulerTemplate implements SmartLifecycle {
             throw new CommonException(CommonResultCodeEnum.NOT_FOUND);
         }
         var guard = active.computeIfAbsent(name, ignored -> new AtomicBoolean());
-        try (var log = DigestLog.open(SchedulerTemplate.class, "scheduler", "EXECUTE")) {
+        var observation = Observation.start("loadup.scheduler.execute", observations);
+        try (var scope = observation.openScope();
+                var log = DigestLog.open(SchedulerTemplate.class, "scheduler", "EXECUTE")) {
             log.field("taskName", name)
                     .field("provider", provider.getClass().getSimpleName())
                     .field("executionId", java.util.UUID.randomUUID());
@@ -128,11 +142,14 @@ public final class SchedulerTemplate implements SmartLifecycle {
                 task.execute();
                 log.success();
             } catch (Exception | Error failure) {
+                observation.error(new IllegalStateException(failure.getClass().getSimpleName()));
                 log.field("exceptionType", failure.getClass().getSimpleName());
                 throw failure;
             } finally {
                 guard.set(false);
             }
+        } finally {
+            observation.stop();
         }
     }
 

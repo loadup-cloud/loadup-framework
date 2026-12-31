@@ -19,6 +19,7 @@ import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.database.id.IdGenerator;
 import io.github.loadup.components.database.jdbc.JdbcDialect;
 import io.github.loadup.components.task.TaskSql.Query;
+import io.micrometer.observation.ObservationRegistry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDateTime;
@@ -29,7 +30,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import javax.sql.DataSource;
-import org.slf4j.MDC;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
@@ -41,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /** JDBC-backed task repository. */
 public class JdbcTaskRepository implements TaskTemplate {
+    private final ObservationRegistry observations;
     private final DataSource dataSource;
     private final IdGenerator ids;
     private final JdbcTemplate jdbc;
@@ -52,6 +53,16 @@ public class JdbcTaskRepository implements TaskTemplate {
 
     public JdbcTaskRepository(
             DataSource dataSource, PlatformTransactionManager manager, TaskProperties properties, IdGenerator ids) {
+        this(dataSource, manager, properties, ids, ObservationRegistry.NOOP);
+    }
+
+    public JdbcTaskRepository(
+            DataSource dataSource,
+            PlatformTransactionManager manager,
+            TaskProperties properties,
+            IdGenerator ids,
+            ObservationRegistry observations) {
+        this.observations = observations;
         this.dataSource = dataSource;
         this.ids = ids;
         this.jdbc = new JdbcTemplate(dataSource);
@@ -104,7 +115,7 @@ public class JdbcTaskRepository implements TaskTemplate {
                 rs.getString("last_error"),
                 rs.getString("payload"),
                 rs.getTimestamp("created_at").toInstant(),
-                rs.getString("trace_id"));
+                TaskTrace.traceId(rs.getString("trace_id")));
     }
 
     private static TaskExecution record(ResultSet rs, int ignored) throws SQLException {
@@ -120,10 +131,7 @@ public class JdbcTaskRepository implements TaskTemplate {
         var policy = properties.policy(task.taskType());
         policy.validate();
         String id = ids.generate();
-        String trace = MDC.get("traceId");
-        if (trace != null && !trace.matches("[a-fA-F0-9]{16,32}")) {
-            trace = null;
-        }
+        String trace = TaskTrace.capture(observations);
         jdbc.update(
                 sql.get(Query.UPSERT),
                 id,
@@ -173,12 +181,13 @@ public class JdbcTaskRepository implements TaskTemplate {
         if (taskTypes.isEmpty()) {
             return Optional.empty();
         }
-        record Candidate(String id, String type) {}
+        record Candidate(String id, String type, String parent) {}
         return transactions.execute(status -> {
             var candidates = namedJdbc.query(
                     sql.get(Query.CLAIM_CANDIDATE),
                     Map.of("taskTypes", taskTypes),
-                    (row, index) -> new Candidate(row.getString("id"), row.getString("task_type")));
+                    (row, index) ->
+                            new Candidate(row.getString("id"), row.getString("task_type"), row.getString("trace_id")));
             if (candidates.isEmpty()) {
                 return Optional.empty();
             }
@@ -195,7 +204,7 @@ public class JdbcTaskRepository implements TaskTemplate {
                 }
                 claimed = find(id).orElseThrow();
             }
-            return Optional.of(new Claim(claimed, token, claimed.attempts()));
+            return Optional.of(new Claim(claimed, token, claimed.attempts(), candidate.parent()));
         });
     }
 
@@ -362,5 +371,9 @@ public class JdbcTaskRepository implements TaskTemplate {
      * @param token lease token
      * @param attempt attempt number
      */
-    public record Claim(TaskExecution event, String token, int attempt) {}
+    public record Claim(TaskExecution event, String token, int attempt, String traceParent) {
+        public Claim(TaskExecution event, String token, int attempt) {
+            this(event, token, attempt, null);
+        }
+    }
 }

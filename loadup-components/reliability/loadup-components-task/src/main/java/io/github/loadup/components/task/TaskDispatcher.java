@@ -15,8 +15,6 @@
  */
 package io.github.loadup.components.task;
 
-import io.github.loadup.commons.enums.CommonResultCodeEnum;
-import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.log.LogUtil;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -324,52 +322,48 @@ public final class TaskDispatcher implements AutoCloseable {
         Map<String, String> previous = MDC.getCopyOfContextMap();
         long started = System.nanoTime();
         String outcome = "failure";
-        Observation observation = Observation.createNotStarted("loadup.task.handle", observations);
-        var digest = DigestLog.open(TaskDispatcher.class, "task", "HANDLE")
-                .field("eventId", claim.event().id())
-                .field("taskType", claim.event().taskType())
-                .field("attempt", claim.attempt())
-                .field("handler", handler.getClass().getSimpleName());
+        Observation observation = TaskTrace.receive(claim.traceParent(), observations);
         try {
             MDC.clear();
             if (claim.event().traceId() != null) {
                 MDC.put("originTraceId", claim.event().traceId());
             }
             observation.start();
-            try (Observation.Scope unusedScope = observation.openScope()) {
-                digest.field("traceId", MDC.get("traceId")).field("spanId", MDC.get("spanId"));
+            try (Observation.Scope unusedScope = observation.openScope();
+                    var digest = DigestLog.open(TaskDispatcher.class, "task", "HANDLE")
+                            .field("eventId", claim.event().id())
+                            .field("taskType", claim.event().taskType())
+                            .field("attempt", claim.attempt())
+                            .field("handler", handler.getClass().getSimpleName())) {
                 try {
                     if (handler instanceof GuardedTaskHandler guarded) {
                         guarded.handle(claim.event(), () -> repository.requireOwner(claim));
                     } else {
                         handler.handle(claim.event());
                     }
-                } catch (Exception exception) {
-                    throw new HandlerFailure(exception);
+                    outcome = repository.complete(claim) ? "success" : "lease_lost";
+                } catch (Exception failure) {
+                    digest.field("exceptionType", failure.getClass().getSimpleName());
+                    observation.error(new IllegalStateException(
+                            "Task handler failed: " + failure.getClass().getSimpleName()));
+                    outcome = repository.fail(claim, failure) ? "failure" : "lease_lost";
+                    LogUtil.warn(
+                            TaskDispatcher.class,
+                            "Task delivery failed eventId={} attempt={} errorType={}",
+                            claim.event().id(),
+                            claim.attempt(),
+                            failure.getClass().getSimpleName());
+                    if (failure instanceof InterruptedException) {
+                        Thread.currentThread().interrupt();
+                    }
+                } finally {
+                    if ("success".equals(outcome)) digest.success();
+                    else if ("lease_lost".equals(outcome)) digest.result("UNKNOWN", "LEASE_LOST");
+                    else digest.result("SYS_FAILURE", "DELIVERY_FAILED");
                 }
-                outcome = repository.complete(claim) ? "success" : "lease_lost";
-            }
-        } catch (Exception exception) {
-            Exception failure = exception instanceof HandlerFailure wrapper ? wrapper.failure : exception;
-            digest.field("exceptionType", failure.getClass().getSimpleName());
-            observation.error(new IllegalStateException(
-                    "Task handler failed: " + failure.getClass().getSimpleName()));
-            outcome = repository.fail(claim, failure) ? "failure" : "lease_lost";
-            LogUtil.warn(
-                    TaskDispatcher.class,
-                    "Task delivery failed eventId={} attempt={} errorType={}",
-                    claim.event().id(),
-                    claim.attempt(),
-                    failure.getClass().getSimpleName());
-            if (failure instanceof InterruptedException) {
-                Thread.currentThread().interrupt();
             }
         } finally {
             try {
-                if ("success".equals(outcome)) digest.success();
-                else if ("lease_lost".equals(outcome)) digest.result("UNKNOWN", "LEASE_LOST");
-                else digest.result("SYS_FAILURE", "DELIVERY_FAILED");
-                digest.close();
                 observation.stop();
                 if (metrics != null) {
                     metrics.timer("loadup.task.delivery", "outcome", outcome)
@@ -382,15 +376,6 @@ public final class TaskDispatcher implements AutoCloseable {
                     MDC.setContextMap(previous);
                 }
             }
-        }
-    }
-
-    private static final class HandlerFailure extends CommonException {
-        private final Exception failure;
-
-        HandlerFailure(Exception failure) {
-            super(CommonResultCodeEnum.SYS_ERROR, failure);
-            this.failure = failure;
         }
     }
 }

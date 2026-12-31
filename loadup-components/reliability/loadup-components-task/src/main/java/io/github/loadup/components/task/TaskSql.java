@@ -56,13 +56,13 @@ final class TaskSql {
                 WHERE id IN (:ids) AND status = 'RUNNING' AND attempts >= max_attempts
                 """),
         CLAIM_CANDIDATE("""
-            SELECT id, task_type FROM loadup_task
+            SELECT id, task_type, trace_id FROM loadup_task
             WHERE task_type IN (:taskTypes) AND attempts < max_attempts
               AND ((status = 'PENDING' AND next_execute_at <= statement_timestamp()::timestamp)
                 OR (status = 'RUNNING' AND lease_until <= statement_timestamp()::timestamp))
             ORDER BY next_execute_at, id LIMIT 1 FOR UPDATE SKIP LOCKED
             """, """
-                SELECT id, task_type FROM loadup_task
+                SELECT id, task_type, trace_id FROM loadup_task
                 WHERE task_type IN (:taskTypes) AND attempts < max_attempts
                   AND ((status = 'PENDING' AND next_execute_at <= CURRENT_TIMESTAMP(6))
                     OR (status = 'RUNNING' AND lease_until <= CURRENT_TIMESTAMP(6)))

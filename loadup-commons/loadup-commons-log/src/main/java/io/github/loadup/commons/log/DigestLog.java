@@ -19,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
+import org.slf4j.MDC;
 import org.slf4j.event.Level;
 
 /** A synchronous execution scope. Only explicitly selected scalar values cross the logging boundary. */
@@ -27,6 +28,8 @@ public final class DigestLog implements AutoCloseable {
     private static final Pattern NAME = Pattern.compile("[a-zA-Z][a-zA-Z0-9_]{0,63}");
     private static final Pattern PRIVATE = Pattern.compile(
             "(?i).*?(password|passwd|token|secret|credential|authorization|cookie|key|signature|codeValue|otp|captcha|verificationCode|paymentCode|authCode|smsCode|verifyCode|securityCode|accessCode|inputRef|accountScopeHash|card|cvv|pin|payload|body|originalMessage|rawMessage|interaction|raw|phone|mobile|email|identityNumber).*");
+    private static final Pattern BUSINESS_ID = Pattern.compile("[a-zA-Z0-9_.:-]{1,64}");
+    private final Map<String, String> saved = new LinkedHashMap<>();
     private final DigestLog previous = CURRENT.get();
     private final Map<String, Object> fields = new LinkedHashMap<>();
     private final Map<String, Object> request = new LinkedHashMap<>();
@@ -83,6 +86,13 @@ public final class DigestLog implements AutoCloseable {
             return;
         }
         target.put(key, value);
+        if (("orderId".equals(key) || "paymentId".equals(key))
+                && value instanceof String id
+                && BUSINESS_ID.matcher(id).matches()) {
+            if (!saved.containsKey(key)) saved.put(key, MDC.get(key));
+            MDC.put(key, id);
+            fields.put(key, id);
+        }
     }
 
     public DigestLog field(String key, Object value) {
@@ -120,6 +130,15 @@ public final class DigestLog implements AutoCloseable {
             event.log("Execution summary");
         } catch (RuntimeException ignored) {
             // Diagnostics must never replace a business result or exception.
+        } finally {
+            saved.forEach((key, value) -> {
+                if (value == null) MDC.remove(key);
+                else MDC.put(key, value);
+                // Only the enclosing request summary may inherit a completed service's business IDs.
+                if (previous != null && "web".equals(previous.fields.get("component"))) {
+                    previous.field(key, fields.get(key));
+                }
+            });
         }
     }
 }

@@ -302,6 +302,27 @@ class ServiceDigestTest {
     public record Sample(String orderId, @DiagnosticHidden String internal, String password) {}
 
     @Test
+    void orderAndPaymentCorrelationAreScopedWithoutChangingTrace() {
+        try (var trace = MDC.putCloseable("traceId", "test-trace");
+                var order = MDC.putCloseable("orderId", "before")) {
+            try (var task = DigestLog.open(ServiceDigestInterceptor.class, "task", "HANDLE")) {
+                DigestLog.request("orderId", "ORD01");
+                DigestLog.request("paymentId", "PAY01");
+                try (var channel = DigestLog.open(ServiceDigestInterceptor.class, "channel", "submit")) {
+                    assertThat(MDC.get("orderId")).isEqualTo("ORD01");
+                    assertThat(MDC.get("paymentId")).isEqualTo("PAY01");
+                    assertThat(MDC.get("traceId")).isEqualTo("test-trace");
+                    channel.success();
+                }
+                task.success();
+            }
+            assertThat(MDC.get("orderId")).isEqualTo("before");
+            assertThat(MDC.get("paymentId")).isNull();
+            assertThat(MDC.get("traceId")).isEqualTo("test-trace");
+        }
+    }
+
+    @Test
     void nestedSummariesRestoreTheOuterScope() {
         try (var outer = DigestLog.open(ServiceDigestInterceptor.class, "scheduler", "RUN")) {
             DigestLog.request("taskName", "refresh");

@@ -16,9 +16,13 @@
 package io.github.loadup.components.observability;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.tracing.Tracer;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 
 /** Auto-configures observability support. */
 @AutoConfiguration
@@ -27,6 +31,12 @@ public class ObservabilityAutoConfiguration {
     @ConditionalOnMissingBean(LoadUpContextTaskDecorator.class)
     public LoadUpContextTaskDecorator loadUpContextTaskDecorator() {
         return new LoadUpContextTaskDecorator();
+    }
+
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    ExecutionTracingHandler executionTracingHandler(ObjectProvider<Tracer> tracer) {
+        return new ExecutionTracingHandler(tracer.getIfAvailable(() -> Tracer.NOOP));
     }
 
     @Bean

@@ -180,3 +180,5 @@ GuardedTaskHandler 在执行期间接收 TaskLeaseGuard。每次业务写事务�
 ## 组件日志
 
 TaskDispatcher 每次领取执行写 task/task-digest.log，关联 eventId、taskType、attempt 和可用的 originTraceId。完成确认丢失租约记 UNKNOWN / LEASE_LOST，失败记 DELIVERY_FAILED，不能据此推断已重试。 目录、阈值及归档见 [Observability](../../platform/loadup-components-observability/README.md#组件日志)。
+
+排障优先按 `traceId` 检索。接入 Observability 并启用 W3C 后，每次消费和重试各自创建根 Trace，通过 Span Link 指向首次发布该任务的 Span。使用 originTraceId 找到各次执行，再按各自的 traceId 展开。直接查询数据库时注意 `trace_id` 保存的是 traceparent 或历史裸 ID，应用读取使用 `TaskExecution.traceId()`。

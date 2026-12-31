@@ -61,3 +61,9 @@ GuardedTaskHandler 在执行期间接收 TaskLeaseGuard。每次业务写事务�
 
 `TaskAutoConfiguration` 在共享 `MeterRegistry` 上注册全局积压与失败计数、最老 pending 年龄，并为已注册的每个任务类型注册
 `loadup.task.type.*` 且携带 `task_type` 标签的对应指标。指标只读任务表，不改变领取、重试或租约语义。
+
+## 任务传播
+
+提交时用 Micrometer PRODUCER 注入 W3C traceparent。现有 trace_id 列宽 64，足以容纳 55 字符的版本 00 载体。只写这一项，不存 baggage、令牌或请求头。TaskExecution.traceId() 始终返回解析后的标识。领取时在数据库锁内取原载体，Observability 的 ExecutionTracingHandler 为每次尝试建立独立 CONSUMER 根 Span，使用 Span Link 链接该任务的发布 Span，处理、结果持久化、失败告警和摘要在该作用域内完成，退出恢复原 MDC。新任务不会因为重试而覆盖首次提交的链接目标。
+
+旧数据只有裸 TraceId 时保留 originTraceId 供检索，缺少父 Span 时不伪造父子关系。无可用传播器时仍可执行任务。跨线程与跨进程完整关联需部署端启用 Micrometer Tracing 及 W3C 传播。

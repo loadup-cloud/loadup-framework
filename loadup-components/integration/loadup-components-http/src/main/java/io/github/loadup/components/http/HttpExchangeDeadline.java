@@ -15,6 +15,8 @@
  */
 package io.github.loadup.components.http;
 
+import io.micrometer.context.ContextSnapshotFactory;
+import io.micrometer.observation.contextpropagation.ObservationThreadLocalAccessor;
 import java.time.Duration;
 import java.util.OptionalLong;
 import java.util.concurrent.ExecutionException;
@@ -29,6 +31,11 @@ import org.apache.hc.core5.http.ClassicHttpRequest;
 
 /** A caller's budget covers signing, pool acquisition, and reading the complete response. */
 final class HttpExchangeDeadline {
+    // Carry the real parent observation into RestClient; never copy security credentials or a live digest.
+    private static final ContextSnapshotFactory TRACING = ContextSnapshotFactory.builder()
+            .captureKeyPredicate(
+                    key -> ObservationThreadLocalAccessor.KEY.equals(key) || "micrometer.tracing".equals(key))
+            .build();
     private static final ScopedValue<HttpExchangeDeadline> ACTIVE = ScopedValue.newInstance();
 
     private final long deadlineNanos;
@@ -59,6 +66,7 @@ final class HttpExchangeDeadline {
     }
 
     <T> T run(Semaphore slots, Duration acquireTimeout, HttpPoolMetrics.State metrics, Supplier<T> exchange) {
+        var parent = TRACING.captureAll();
         long start = metrics.start();
         long waitNanos;
         try {
@@ -77,8 +85,10 @@ final class HttpExchangeDeadline {
             throw timeout();
         }
         var work = new FutureTask<T>(() -> ScopedValue.where(ACTIVE, this).call(() -> {
-            check();
-            return exchange.get();
+            try (var ignored = parent.setThreadLocals()) {
+                check();
+                return exchange.get();
+            }
         }));
         try {
             Thread.ofVirtual()

@@ -72,7 +72,7 @@ public final class LoadUpEncoder extends EncoderBase<ILoggingEvent> {
             data.put("thread", safe(String.valueOf(event.getThreadName())));
             String logger = event.getLoggerName();
             data.put("logger", logger.substring(logger.lastIndexOf('.') + 1));
-            for (String key : List.of("traceId", "spanId", "originTraceId", "requestId")) {
+            for (String key : List.of("traceId", "spanId", "originTraceId", "requestId", "orderId", "paymentId")) {
                 put(data, key, event.getMDCPropertyMap().get(key));
             }
             data.put("message", safe(String.valueOf(event.getFormattedMessage())));
