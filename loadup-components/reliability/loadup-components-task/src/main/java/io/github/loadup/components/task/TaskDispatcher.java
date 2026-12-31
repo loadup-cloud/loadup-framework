@@ -17,6 +17,7 @@ package io.github.loadup.components.task;
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.log.LogUtil;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Tags;
@@ -324,6 +325,11 @@ public final class TaskDispatcher implements AutoCloseable {
         long started = System.nanoTime();
         String outcome = "failure";
         Observation observation = Observation.createNotStarted("loadup.task.handle", observations);
+        var digest = DigestLog.open(TaskDispatcher.class, "task", "HANDLE")
+                .field("eventId", claim.event().id())
+                .field("taskType", claim.event().taskType())
+                .field("attempt", claim.attempt())
+                .field("handler", handler.getClass().getSimpleName());
         try {
             MDC.clear();
             if (claim.event().traceId() != null) {
@@ -331,6 +337,7 @@ public final class TaskDispatcher implements AutoCloseable {
             }
             observation.start();
             try (Observation.Scope unusedScope = observation.openScope()) {
+                digest.field("traceId", MDC.get("traceId")).field("spanId", MDC.get("spanId"));
                 try {
                     if (handler instanceof GuardedTaskHandler guarded) {
                         guarded.handle(claim.event(), () -> repository.requireOwner(claim));
@@ -344,6 +351,7 @@ public final class TaskDispatcher implements AutoCloseable {
             }
         } catch (Exception exception) {
             Exception failure = exception instanceof HandlerFailure wrapper ? wrapper.failure : exception;
+            digest.field("exceptionType", failure.getClass().getSimpleName());
             observation.error(new IllegalStateException(
                     "Task handler failed: " + failure.getClass().getSimpleName()));
             outcome = repository.fail(claim, failure) ? "failure" : "lease_lost";
@@ -358,6 +366,10 @@ public final class TaskDispatcher implements AutoCloseable {
             }
         } finally {
             try {
+                if ("success".equals(outcome)) digest.success();
+                else if ("lease_lost".equals(outcome)) digest.result("UNKNOWN", "LEASE_LOST");
+                else digest.result("SYS_FAILURE", "DELIVERY_FAILED");
+                digest.close();
                 observation.stop();
                 if (metrics != null) {
                     metrics.timer("loadup.task.delivery", "outcome", outcome)

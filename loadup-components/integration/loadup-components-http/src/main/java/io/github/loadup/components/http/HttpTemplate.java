@@ -15,6 +15,7 @@
  */
 package io.github.loadup.components.http;
 
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.runtime.deadline.DeadlineContext;
 import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -335,6 +336,7 @@ public final class HttpTemplate implements AutoCloseable {
         RuntimeClient runtime = acquireClient(name);
         long started = System.nanoTime();
         String outcome = "failure";
+        var digest = DigestLog.open(HttpTemplate.class, "http", operation).field("target", name);
         try {
             Supplier<T> invocation = () -> action.apply(binding.target(version, runtime::createServiceProxy));
             var deadline = DeadlineContext.currentDeadlineNanos();
@@ -367,6 +369,8 @@ public final class HttpTemplate implements AutoCloseable {
                 }
             } finally {
                 lock.readLock().unlock();
+                if ("success".equals(outcome)) digest.success();
+                digest.close();
             }
         }
     }
@@ -483,6 +487,7 @@ public final class HttpTemplate implements AutoCloseable {
         }
         long started = System.nanoTime();
         String outcome = "failure";
+        DigestLog digest = null;
         boolean configured = false;
         try {
             if (closed) {
@@ -497,6 +502,7 @@ public final class HttpTemplate implements AutoCloseable {
                 throw new IllegalArgumentException("Unknown HTTP operation");
             }
             configured = true;
+            digest = DigestLog.open(HttpTemplate.class, "http", operation).field("target", name);
             if (call == null) {
                 throw new IllegalArgumentException("call is required");
             }
@@ -507,7 +513,11 @@ public final class HttpTemplate implements AutoCloseable {
                             runtime.config().acquireTimeout(),
                             runtime.poolMetrics(),
                             () -> exchangeLocked(runtime, definition, call, signer, reader, deadline));
+            digest.field("httpStatus", result.getStatusCode().value());
             outcome = result.getStatusCode().is2xxSuccessful() ? "success" : "failure";
+            digest.result(
+                    "success".equals(outcome) ? "SUCCESS" : "SYS_FAILURE",
+                    "HTTP_" + result.getStatusCode().value());
             return result;
         } catch (ResourceAccessException failure) {
             throw classify(failure);
@@ -519,6 +529,7 @@ public final class HttpTemplate implements AutoCloseable {
                 }
             } finally {
                 lock.readLock().unlock();
+                if (digest != null) digest.close();
             }
         }
     }

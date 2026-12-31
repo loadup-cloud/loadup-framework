@@ -48,7 +48,7 @@ traceId 加入指标标签。
 | HTTP Span、MDC 与传播                         | Micrometer Tracing + OpenTelemetry |
 | `traceId` 响应头                              | 本组件                             |
 | `loadup.api.responses` 业务结果计数           | 本组件与 Web MVC / Resource Server |
-| `@ServiceDigest` 类/方法摘要与 Stopwatch 耗时 | 本组件与 commons-log               |
+| `@ServiceDigest` 类/方法摘要与 单调时钟计时 | 本组件与 commons-log               |
 | Prometheus 或 OTLP 指标导出                   | 应用选择相应 Micrometer Registry   |
 
 内部边界见 [ARCHITECTURE.md](ARCHITECTURE.md)。
@@ -133,24 +133,24 @@ public class MerchantService {
 
 `approve` 生成摘要，`isReady` 不生成。未标记的 Service 不受拦截；构造函数、static、Object 方法及非 public 方法不生成摘要。支持继承及组合注解。
 
-每次经过 Spring 代理的方法调用输出一条 INFO 日志，来源为
-`io.github.loadup.components.observability.digest.ServiceDigestInterceptor`：
+每次代理调用完成时输出一条结构化事件。默认只记录调用元数据。用方法注解选择字段，例如：
 
-```text
-service_digest service=com.example.OrderService method=public void com.example.OrderService.confirm() outcome=success code=SUCCESS elapsedMs=3 exceptionType=none
+```java
+@ServiceDigest(service = "Payment")
+public interface PaymentFacade {
+    @ServiceDigest(operation = "start", request = {"p0.orderId", "amountMinor=p0.money.minor"},
+            response = {"paymentId", "state"})
+    PaymentResult startPayment(PaymentCommand command);
+}
 ```
 
-| 字段          | 含义                                                       |
-|---------------|------------------------------------------------------------|
-| service       | 实际目标类名，不使用代理类名                               |
-| method        | 完整方法签名，区分重载                                     |
-| outcome       | success / failure                                          |
-| code          | SUCCESS、CommonException 的 ResultCode 或 SYS_ERROR        |
-| elapsedMs     | Guava Stopwatch 测量的调用耗时，单位毫秒，向下取整，可为 0 |
-| exceptionType | 异常类名；成功时为 none                                    |
+```json
+{"component":"service","logType":"digest","service":"Payment","method":"start","operation":"start","elapsedMs":12,"outcome":"SUCCESS","code":"SUCCESS","request":{"orderId":"O1","amountMinor":100},"response":{"paymentId":"P1","state":"INIT"}}
+```
 
-traceId/spanId 沿用 commons-log 的 MDC 格式，由 Micrometer 管理。摘要不访问或序列化入参、返回值、异常消息和异常链；失败摘要仍使用
-INFO，由业务异常处理层负责需要的错误诊断。日志后端抛出 RuntimeException 时保留原始业务结果及异常。
+上例省略公共字段。方法别名优先于类或接口配置，默认取接口或实现类短名并去掉 Facade、Service、Impl 后缀。重载方法可指定不同 operation。方法上的注解替换类型级字段清单。参数名需要编译保留参数信息，也可以用 p0、p1。响应从返回对象起读。只支持公开 Record 访问器、具有同名后备字段的 Bean getter 和标量值，不执行表达式。每段检查敏感名称和 `@DiagnosticHidden`。缺失、禁止或读取失败的字段省略，不回退到整个对象。仅选择无副作用、无需延迟加载的属性。
+
+成功和 CommonException 分别记 INFO 的 SUCCESS、BIZ_FAILURE，其他抛出记 ERROR 的 SYS_FAILURE。失败包含异常短名，摘要不附异常消息或堆栈。调用成功不代表支付已完成。每侧最多 20 项，路径最多 5 段，字符串最多 256 字符；摘要超 8 KiB 时丢弃业务字段并标记 truncated。
 
 默认启用注解支持，可整体关闭：
 
@@ -181,3 +181,21 @@ loadup:
 LoadUpContextTaskDecorator 捕获不可变 ExecutionContext；Boot 4.1 的 spring.task.execution.propagate-context=true 添加原生 Micrometer 传播。
 LoadUpContextPropagationTest 已扩展平台/虚拟 applicationTaskExecutor、原生 ThreadLocal 捕获及空上下文/异常恢复回归源码，未执行。
 自建执行器须显式装配所需 decorator；认证上下文和后台任务身份仍由安全集成及业务负责，不以元数据传播代替授权或传播数据库事务。
+
+## 组件日志
+
+宿主引入本组件，配置 `logging.config=classpath:logging/loadup-logback-spring.xml` 和 `logging.file.path`。Pay、Boot 默认写入工作目录下的 `logs/<应用名>`，可用 `LOADUP_LOG_PATH` 指定绝对路径。每条事件为一行 UTF-8 JSON。公共字段为 timestamp、level、application、component、logType、thread、logger、message，有上下文时增加 traceId、spanId、originTraceId。
+
+| 用途 | 相对路径 | 记录边界 |
+| --- | --- | --- |
+| 普通运行日志 | application/app.log、组件名/组件名.log | LogUtil 来源包匹配，未匹配归应用 |
+| 全局错误 | application/error.log | ERROR 本地副本，控制台不重复 |
+| 服务和渠道 | service/service-digest.log、channel/channel-digest.log | 显式注解的代理调用 |
+| 任务和调度 | task/task-digest.log、scheduler/scheduler-digest.log | 每次领取执行和同名重叠跳过 |
+| HTTP 和 RPC | http/http-digest.log、rpc/rpc-digest.log | HttpTemplate 调用和 Dubbo 提供端同步返回 |
+| Web | web/access.log | 初次 REQUEST 分派，异步未完成记 UNKNOWN，忽略探针、指标及常用静态资源 |
+| JDBC | database/slow-sql.log | Spring 代理 JdbcTemplate 的查询、更新、批次及执行耗时，含取连接和映射，不读取 SQL 或绑定值 |
+
+任务可在同步处理方法内调用 `DigestLog.response("processed", count)` 补充摘要。直接传递的值仍须由调用者先检查敏感性。禁止传入凭证、原始报文、扫码串和验证码。关闭慢调用可设置 `loadup.observability.slow-jdbc.enabled=false`，阈值 `loadup.observability.slow-jdbc.threshold=500ms`。手工创建的 JDBC 客户端及代理外调用不在此范围。
+
+Logback 按需创建组件文件，按天及大小切割，归档到 `archive/<组件>/`。每文件 10 MB，归档 3 天。app 以及 service、task、http、channel 摘要各 100 MB，scheduler、rpc 摘要及 access、slow-sql 各 50 MB，其他运行路由各 30 MB。用 `loadup.observability.logging.components.task.total-size-cap=100MB` 覆盖任务摘要配额，其他专用路由将 task 换成对应组件名（app 使用 application）。用 `logging.logback.rollingpolicy.max-file-size`、`max-history`、`total-size-cap` 覆盖分卷大小、保留天数和其他运行路由的默认配额。全局错误单独按 20 MB、7 天、100 MB 管理。容量上限不含活动文件及压缩临时空间。

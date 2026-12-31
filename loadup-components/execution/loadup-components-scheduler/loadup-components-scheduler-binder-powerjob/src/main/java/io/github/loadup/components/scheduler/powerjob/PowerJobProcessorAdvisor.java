@@ -18,6 +18,7 @@ package io.github.loadup.components.scheduler.powerjob;
 import io.github.loadup.commons.context.ContextHolder;
 import io.github.loadup.commons.context.ExecutionContext;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import java.lang.reflect.Method;
@@ -60,12 +61,28 @@ public final class PowerJobProcessorAdvisor extends StaticMethodMatcherPointcutA
                             "processor",
                             AopUtils.getTargetClass(invocation.getThis()).getName())
                     .start();
-            try (var _ = observation.openScope()) {
+            // SchedulerTemplate already records every configured scheduler execution.
+            try (var _ = observation.openScope();
+                    var digest = invocation.getThis() instanceof PowerJobSchedulerProvider
+                            ? null
+                            : DigestLog.open(PowerJobProcessorAdvisor.class, "scheduler", "PROCESS")
+                                    .field("provider", "PowerJob")
+                                    .field(
+                                            "processor",
+                                            AopUtils.getTargetClass(invocation.getThis())
+                                                    .getSimpleName())
+                                    .field("jobId", task.getJobId())
+                                    .field("instanceId", task.getInstanceId())
+                                    .field("retryTimes", task.getCurrentRetryTimes())) {
                 ProcessResult result = (ProcessResult) invocation.proceed();
                 if (result == null) {
                     throw new CommonException(PowerJobResultCodeEnum.INVALID_PROCESSOR_RESULT);
                 }
                 observation.lowCardinalityKeyValue("outcome", result.isSuccess() ? "success" : "failure");
+                if (digest != null) {
+                    if (result.isSuccess()) digest.success();
+                    else digest.result("SYS_FAILURE", "PROCESSOR_FAILED");
+                }
                 if (!result.isSuccess()) {
                     observation.error(new CommonException(PowerJobResultCodeEnum.PROCESSOR_FAILED));
                 }

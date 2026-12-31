@@ -15,50 +15,44 @@
  */
 package io.github.loadup.components.observability.digest;
 
-import com.google.common.base.Stopwatch;
-import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
-import io.github.loadup.commons.log.LogUtil;
-import java.util.concurrent.TimeUnit;
+import io.github.loadup.commons.log.DigestLog;
+import java.lang.reflect.Method;
+import java.util.concurrent.ConcurrentHashMap;
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.springframework.util.ClassUtils;
 
 final class ServiceDigestInterceptor implements MethodInterceptor {
-    private static void writeSummary(MethodInvocation invocation, long elapsedMs, Throwable failure) {
-        try {
-            Class<?> serviceClass = ClassUtils.getUserClass(invocation.getThis());
-            String code = failure instanceof CommonException business
-                    ? business.getResultCode().getCode()
-                    : failure == null
-                            ? CommonResultCodeEnum.SUCCESS.getCode()
-                            : CommonResultCodeEnum.SYS_ERROR.getCode();
-            LogUtil.info(
-                    ServiceDigestInterceptor.class,
-                    "service_digest service={} method={} outcome={} code={} elapsedMs={} exceptionType={}",
-                    serviceClass.getName(),
-                    invocation.getMethod().toGenericString(),
-                    failure == null ? "success" : "failure",
-                    code,
-                    elapsedMs,
-                    failure == null ? "none" : failure.getClass().getName());
-        } catch (RuntimeException ignored) {
-            // A broken logging backend must not replace a business result or exception.
-        }
-    }
+    private record Key(Class<?> type, Method method) {}
+
+    private final ConcurrentHashMap<Key, DigestMetadata> cache = new ConcurrentHashMap<>();
 
     @Override
     public Object invoke(MethodInvocation invocation) throws Throwable {
-        Stopwatch stopwatch = Stopwatch.createStarted();
-        Throwable failure = null;
+        DigestMetadata metadata;
         try {
+            var key = new Key(ClassUtils.getUserClass(invocation.getThis()), invocation.getMethod());
+            metadata = cache.computeIfAbsent(key, k -> DigestMetadata.resolve(k.type(), k.method()));
+        } catch (RuntimeException ignored) {
             return invocation.proceed();
-        } catch (Throwable thrown) {
-            failure = thrown;
-            throw thrown;
-        } finally {
-            stopwatch.stop();
-            writeSummary(invocation, stopwatch.elapsed(TimeUnit.MILLISECONDS), failure);
+        }
+        try (var log = DigestLog.open(ServiceDigestInterceptor.class, metadata.component(), metadata.operation())) {
+            log.field("service", metadata.service()).field("method", metadata.operation());
+            Object[] args = invocation.getArguments();
+            metadata.inputs().forEach(item -> item.capture(args, null));
+            try {
+                Object result = invocation.proceed();
+                log.success();
+                metadata.outputs().forEach(item -> item.capture(args, result));
+                return result;
+            } catch (Throwable failure) {
+                log.field("exceptionType", failure.getClass().getSimpleName());
+                if (failure instanceof CommonException business && business.getResultCode() != null) {
+                    log.result("BIZ_FAILURE", business.getResultCode().getCode());
+                }
+                throw failure;
+            }
         }
     }
 }

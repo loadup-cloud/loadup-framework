@@ -25,6 +25,8 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.AppenderBase;
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.json.DiagnosticHidden;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.log.annotation.ServiceDigest;
 import java.io.IOException;
@@ -90,13 +92,9 @@ class ServiceDigestTest {
             assertThat(appender.events).hasSize(3);
             assertThat(appender.events.peek().getMDCPropertyMap()).containsEntry("traceId", "synthetic-trace");
             for (var event : appender.events) {
-                assertThat(event.getFormattedMessage())
-                        .contains(
-                                "service_digest service=",
-                                "WholeService",
-                                "outcome=success code=SUCCESS",
-                                "exceptionType=none")
-                        .containsPattern("elapsedMs=\\d+");
+                assertThat(event.getKeyValuePairs().toString())
+                        .contains("service=\"Whole\"", "outcome=\"SUCCESS\"", "elapsedMs=")
+                        .doesNotContain("request=", "response=", "exceptionType=");
                 assertThat(event.getThrowableProxy()).isNull();
             }
         });
@@ -129,10 +127,9 @@ class ServiceDigestTest {
             assertThatThrownBy(() -> service.fail(fatal)).isSameAs(fatal);
             assertThat(appender.events).hasSize(3);
             List<ILoggingEvent> events = new ArrayList<>(appender.events);
-            assertThat(events.getFirst().getFormattedMessage()).contains("outcome=failure code=CONFLICT");
-            assertThat(events.get(1).getFormattedMessage())
-                    .contains("code=SYS_ERROR", "exceptionType=java.io.IOException");
-            assertThat(events.getLast().getFormattedMessage()).contains("exceptionType=java.lang.AssertionError");
+            assertThat(events.getFirst().getKeyValuePairs().toString()).contains("BIZ_FAILURE", "CONFLICT");
+            assertThat(events.get(1).getKeyValuePairs().toString()).contains("SYS_ERROR", "IOException");
+            assertThat(events.getLast().getKeyValuePairs().toString()).contains("AssertionError");
             for (var event : events) {
                 assertThat(event.getFormattedMessage()).doesNotContain("synthetic-private-payload");
                 assertThat(event.getThrowableProxy()).isNull();
@@ -200,7 +197,7 @@ class ServiceDigestTest {
     }
 
     @Test
-    void stopwatchAndTraceMetadataRemainIndependentOnVirtualThreads() {
+    void durationAndTraceMetadataRemainIndependentOnVirtualThreads() {
         runner.run(context -> {
             var service = context.getBean(WholeService.class);
             try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
@@ -302,7 +299,51 @@ class ServiceDigestTest {
         private void hidden() {}
     }
 
+    public record Sample(String orderId, @DiagnosticHidden String internal, String password) {}
+
+    @Test
+    void nestedSummariesRestoreTheOuterScope() {
+        try (var outer = DigestLog.open(ServiceDigestInterceptor.class, "scheduler", "RUN")) {
+            DigestLog.request("taskName", "refresh");
+            try (var inner = DigestLog.open(ServiceDigestInterceptor.class, "task", "HANDLE")) {
+                DigestLog.response("eventId", "EVT01");
+                inner.success();
+            }
+            DigestLog.response("processed", 3);
+            outer.success();
+        }
+        var events = List.copyOf(appender.events);
+        assertThat(events).hasSize(2);
+        assertThat(events.getFirst().getKeyValuePairs().toString())
+                .contains("EVT01")
+                .doesNotContain("refresh");
+        assertThat(events.getLast().getKeyValuePairs().toString())
+                .contains("refresh", "processed=3")
+                .doesNotContain("EVT01");
+    }
+
+    @Test
+    void fieldsRespectAliasesAndHiddenParents() {
+        runner.run(context -> {
+            var service = context.getBean(MethodService.class);
+            var sample = new Sample("ORD01", "hidden-value", "password-value");
+            assertThat(service.inspect(sample)).isSameAs(sample);
+            var fields = appender.events.peek().getKeyValuePairs().toString();
+            assertThat(fields)
+                    .contains("order=ORD01", "orderId=ORD01", "Inspect")
+                    .doesNotContain("hidden-value", "password-value");
+        });
+    }
+
     public static class MethodService {
+        @ServiceDigest(
+                service = "Inspect",
+                request = {"order=p0.orderId", "alias=p0.internal", "bad=p0.password"},
+                response = {"orderId", "internal", "password"})
+        public Sample inspect(Sample sample) {
+            return sample;
+        }
+
         @ServiceDigest
         public String tracked() {
             return "tracked";

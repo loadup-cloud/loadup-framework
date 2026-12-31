@@ -27,4 +27,14 @@ import java.lang.annotation.Target;
 @Inherited
 @Retention(RetentionPolicy.RUNTIME)
 @Target({ElementType.TYPE, ElementType.METHOD, ElementType.ANNOTATION_TYPE})
-public @interface ServiceDigest {}
+public @interface ServiceDigest {
+    String component() default "";
+
+    String service() default "";
+
+    String operation() default "";
+
+    String[] request() default {};
+
+    String[] response() default {};
+}

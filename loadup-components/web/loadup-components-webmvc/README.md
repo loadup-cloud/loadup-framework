@@ -206,3 +206,7 @@ loadup:
 ```
 
 应用显式引入 `spring-boot-starter-security`。已有全局兜底安全链的应用可继续使用自有配置。
+
+## 组件日志
+
+ExecutionContextFilter 在初次分派记录 web/access.log。仅选取匹配模板和状态码，异步未完成记 UNKNOWN，过滤 Actuator、assets 和 favicon。 目录、阈值及归档见 [Observability](../../platform/loadup-components-observability/README.md#组件日志)。

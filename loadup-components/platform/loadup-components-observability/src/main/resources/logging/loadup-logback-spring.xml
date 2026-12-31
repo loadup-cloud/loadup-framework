@@ -1,0 +1,58 @@
+<configuration>
+    <springProperty scope="context" name="app" source="spring.application.name" defaultValue="unknown"/>
+    <springProperty scope="context" name="rootPath" source="logging.file.path" defaultValue="./logs"/>
+    <springProperty scope="context" name="fileSize" source="logging.logback.rollingpolicy.max-file-size" defaultValue="10MB"/>
+    <springProperty scope="context" name="history" source="logging.logback.rollingpolicy.max-history" defaultValue="3"/>
+    <springProperty scope="context" name="cap" source="logging.logback.rollingpolicy.total-size-cap" defaultValue="30MB"/>
+    <springProperty scope="context" name="budget.application/app" source="loadup.observability.logging.components.application.total-size-cap" defaultValue="100MB"/>
+    <springProperty scope="context" name="budget.service/service-digest" source="loadup.observability.logging.components.service.total-size-cap" defaultValue="100MB"/>
+    <springProperty scope="context" name="budget.task/task-digest" source="loadup.observability.logging.components.task.total-size-cap" defaultValue="100MB"/>
+    <springProperty scope="context" name="budget.scheduler/scheduler-digest" source="loadup.observability.logging.components.scheduler.total-size-cap" defaultValue="50MB"/>
+    <springProperty scope="context" name="budget.http/http-digest" source="loadup.observability.logging.components.http.total-size-cap" defaultValue="100MB"/>
+    <springProperty scope="context" name="budget.rpc/rpc-digest" source="loadup.observability.logging.components.rpc.total-size-cap" defaultValue="50MB"/>
+    <springProperty scope="context" name="budget.channel/channel-digest" source="loadup.observability.logging.components.channel.total-size-cap" defaultValue="100MB"/>
+    <springProperty scope="context" name="budget.web/access" source="loadup.observability.logging.components.web.total-size-cap" defaultValue="50MB"/>
+    <springProperty scope="context" name="budget.database/slow-sql" source="loadup.observability.logging.components.database.total-size-cap" defaultValue="50MB"/>
+    <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
+        <encoder class="io.github.loadup.components.observability.logging.LoadUpEncoder">
+            <application>${app}</application>
+        </encoder>
+    </appender>
+    <appender name="COMPONENTS" class="ch.qos.logback.classic.sift.SiftingAppender">
+        <discriminator class="io.github.loadup.components.observability.logging.LogRoute"/>
+        <sift>
+            <appender name="FILE-${route}" class="ch.qos.logback.core.rolling.RollingFileAppender">
+                <file>${rootPath}/${route}.log</file>
+                <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+                    <fileNamePattern>${rootPath}/archive/${route}.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+                    <maxFileSize>${fileSize}</maxFileSize>
+                    <maxHistory>${history}</maxHistory>
+                    <totalSizeCap>${budget.${route}:-${cap}}</totalSizeCap>
+                    <cleanHistoryOnStart>true</cleanHistoryOnStart>
+                </rollingPolicy>
+                <encoder class="io.github.loadup.components.observability.logging.LoadUpEncoder">
+                    <application>${app}</application>
+                </encoder>
+            </appender>
+        </sift>
+    </appender>
+    <appender name="ERRORS" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <filter class="ch.qos.logback.classic.filter.ThresholdFilter"><level>ERROR</level></filter>
+        <file>${rootPath}/application/error.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${rootPath}/archive/application/error.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
+            <maxFileSize>20MB</maxFileSize>
+            <maxHistory>7</maxHistory>
+            <totalSizeCap>100MB</totalSizeCap>
+            <cleanHistoryOnStart>true</cleanHistoryOnStart>
+        </rollingPolicy>
+        <encoder class="io.github.loadup.components.observability.logging.LoadUpEncoder">
+            <application>${app}</application>
+        </encoder>
+    </appender>
+    <root level="INFO">
+        <appender-ref ref="CONSOLE"/>
+        <appender-ref ref="COMPONENTS"/>
+        <appender-ref ref="ERRORS"/>
+    </root>
+</configuration>

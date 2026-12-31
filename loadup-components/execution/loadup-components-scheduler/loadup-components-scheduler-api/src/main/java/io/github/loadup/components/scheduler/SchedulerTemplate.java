@@ -17,6 +17,7 @@ package io.github.loadup.components.scheduler;
 
 import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -115,13 +116,23 @@ public final class SchedulerTemplate implements SmartLifecycle {
             throw new CommonException(CommonResultCodeEnum.NOT_FOUND);
         }
         var guard = active.computeIfAbsent(name, ignored -> new AtomicBoolean());
-        if (!guard.compareAndSet(false, true)) {
-            return;
-        }
-        try {
-            task.execute();
-        } finally {
-            guard.set(false);
+        try (var log = DigestLog.open(SchedulerTemplate.class, "scheduler", "EXECUTE")) {
+            log.field("taskName", name)
+                    .field("provider", provider.getClass().getSimpleName())
+                    .field("executionId", java.util.UUID.randomUUID());
+            if (!guard.compareAndSet(false, true)) {
+                log.result("SKIPPED", "OVERLAP_SKIPPED");
+                return;
+            }
+            try {
+                task.execute();
+                log.success();
+            } catch (Exception | Error failure) {
+                log.field("exceptionType", failure.getClass().getSimpleName());
+                throw failure;
+            } finally {
+                guard.set(false);
+            }
         }
     }
 

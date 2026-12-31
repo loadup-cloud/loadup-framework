@@ -58,31 +58,20 @@ Registry 或新的导出 API。
 Micrometer snapshot 不会传播 LoadUp 业务数据。身份和 Trace 权威来源不变。测试覆盖异常恢复、空绑定、虚拟线程和 Boot
 原生装饰器组合，未执行运行验证。
 
-## 显式 Service 摘要
+## 组件日志与显式 Service 摘要
 
-`@ServiceDigest` 是 commons-log 中的 JDK 元注解契约，运行逻辑位于本组件的 `digest` 包。未标记的 Bean 不生成代理摘要；不通过类名、包名或
-Spring `@Service` 自动匹配业务。
+commons-log 持有轻量 DigestLog 和注解，Task、Scheduler、HTTP 与 Dubbo 不依赖 Logback。Observability 通过 Spring Advisor 处理显式标记的代理调用。每个目标类型和方法只解析一次选择路径。拦截器包围默认事务边界，外层事务仍可能回滚。单调时钟测量同步耗时，嵌套执行恢复外层摘要，结束后清除线程局部引用。异步工作单独建摘要，MDC 与 Micrometer 负责关联。慢 JDBC Advisor 仅在 JDBC 可见且开关开启时注册。
 
-```text
-Spring proxy
-  → ServiceDigestInterceptor（Guava Stopwatch，局部变量）
-    → 方法授权 / TransactionInterceptor（默认顺序）
-      → 目标方法
-    → 提交或抛出异常
-  → LogUtil.info（固定元数据与耗时，复用当前 MDC）
+```mermaid
+flowchart LR
+  Components[组件与业务] --> Events[SLF4J 结构化事件]
+  Events --> Console[NDJSON 标准输出]
+  Events --> Route[LogRoute 有限目录映射]
+  Route --> Files[按组件滚动归档]
+  Events --> Errors[全局错误副本]
 ```
 
-`ServiceDigestPointcut` 复用 Spring AnnotationClassFilter/AnnotationMethodMatcher 识别类、方法、继承与组合注解，只拦截
-public 实例业务方法。Boot 标准 AOP 自动配置拥有代理创建，组件仅注册 infrastructure Advisor，不新增 BeanPostProcessor
-或第二套代理创建器。依赖 `spring-boot-starter-aspectj` 兼容 Boot 标准 JDK/CGLIB 选择，版本由 Boot BOM 管理；Guava 版本由框架
-BOM 管理。
-
-Stopwatch 按每次调用创建与停止，使用单调时钟测量耗时，不使用共享计时器或 ThreadLocal。finally
-生成一条摘要，返回值及异常对象保持原样；日志不访问参数或返回对象，避免序列化副作用与敏感信息披露。摘要记录失败类型和规范
-ResultCode，不附带异常消息或堆栈；日志 RuntimeException 被隔离。
-
-该摘要是调用完成日志，不额外创建 Span、Timer 或注册表。同步业务调用、线程传播、事务最终结果和异步完成分别遵循其负责层契约；自调用、final
-方法及异步返回值边界见 README。
+LogRoute 只允许固定组件和用途，拒绝把业务值、MDC 或任意路径用于文件名。LoadUpEncoder 保留嵌套标量、白名单追踪上下文及异常栈帧。普通日志在源头省略敏感值，编码器的掩码仅为补充。文本格式的 Runtime 默认配置不参与这份显式 XML 的编码。
 
 ## 两种线程模型的任务传播
 

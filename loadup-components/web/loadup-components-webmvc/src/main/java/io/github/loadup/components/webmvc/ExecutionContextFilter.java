@@ -17,6 +17,7 @@ package io.github.loadup.components.webmvc;
 
 import io.github.loadup.commons.context.ExecutionContext;
 import io.github.loadup.commons.context.ServiceTemplate;
+import io.github.loadup.commons.log.DigestLog;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -45,8 +46,30 @@ public final class ExecutionContextFilter extends OncePerRequestFilter {
         request.setAttribute(attribute, context);
         try {
             ServiceTemplate.execute(context, () -> {
-                chain.doFilter(request, response);
-                return null;
+                String path = request.getRequestURI();
+                if (request.getDispatcherType() != jakarta.servlet.DispatcherType.REQUEST
+                        || path != null
+                                && (path.startsWith("/actuator/")
+                                        || path.startsWith("/assets/")
+                                        || path.equals("/favicon.ico"))) {
+                    chain.doFilter(request, response);
+                    return null;
+                }
+                try (var log = DigestLog.open(ExecutionContextFilter.class, "web", request.getMethod())) {
+                    chain.doFilter(request, response);
+                    int status = response.getStatus();
+                    log.field("httpStatus", status)
+                            .field(
+                                    "path",
+                                    request.getAttribute(
+                                            "org.springframework.web.servlet.HandlerMapping.bestMatchingPattern"));
+                    log.result(
+                            response.isAsyncStarted()
+                                    ? "UNKNOWN"
+                                    : status >= 500 ? "SYS_FAILURE" : status >= 400 ? "BIZ_FAILURE" : "SUCCESS",
+                            "HTTP_" + status);
+                    return null;
+                }
             });
         } catch (IOException | ServletException | RuntimeException failure) {
             throw failure;

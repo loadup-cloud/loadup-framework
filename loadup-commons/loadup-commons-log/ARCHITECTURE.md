@@ -17,6 +17,6 @@ Runtime 中的 `LoadupLogEnvironmentPostProcessor` 为 console/file 添加最低
 Spring Boot Micrometer Tracing 为当前追踪写入标准 MDC 键，日志格式读取这些值。业务日志的 trace 和 span 生命周期由追踪组件负责。
 
 `@ServiceDigest` 是可用于类、方法和组合注解的运行期标记。Observability 负责注册
-advisor、计时和调用摘要；摘要契约仅记录调用状态等元数据，参数和返回值留在业务代码。代理拦截与异步完成语义见 [Observability 接入](../../loadup-components/platform/loadup-components-observability/README.md)。
+advisor、计时和调用摘要；DigestLog 使用 SLF4J 键值事件，默认只记录元数据，显式白名单可选择入参与响应的标量字段。代理拦截与异步完成语义见 [Observability 接入](../../loadup-components/platform/loadup-components-observability/README.md)。
 
 [日志使用方式](README.md) · [Runtime 架构](../../loadup-components/platform/loadup-components-runtime/ARCHITECTURE.md)

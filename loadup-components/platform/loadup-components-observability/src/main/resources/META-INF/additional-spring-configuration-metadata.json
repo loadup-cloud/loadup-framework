@@ -5,6 +5,18 @@
       "type": "java.lang.Boolean",
       "defaultValue": true,
       "description": "Whether to log invocation summaries for managed service methods."
+    },
+    {
+      "name": "loadup.observability.slow-jdbc.enabled",
+      "type": "java.lang.Boolean",
+      "defaultValue": true,
+      "description": "Time proxied JdbcTemplate operations."
+    },
+    {
+      "name": "loadup.observability.slow-jdbc.threshold",
+      "type": "java.time.Duration",
+      "defaultValue": "500ms",
+      "description": "Minimum duration for a slow JDBC event."
     }
   ]
 }

@@ -71,7 +71,7 @@ class ServiceDigestIT {
             assertThat(transactions.commits).isEqualTo(1);
             assertThat(appender.events).hasSize(1);
             var success = appender.events.peek();
-            assertThat(success.getFormattedMessage()).contains("outcome=success code=SUCCESS");
+            assertThat(success.getKeyValuePairs().toString()).contains("outcome=\"SUCCESS\"", "code=\"SUCCESS\"");
             assertThat(success.getMDCPropertyMap())
                     .containsEntry("traceId", span.context().traceId())
                     .containsEntry("spanId", span.context().spanId());
@@ -80,8 +80,8 @@ class ServiceDigestIT {
             assertThat(transactions.commits).isEqualTo(2);
             assertThat(appender.events).hasSize(2);
             var failure = appender.events.stream().toList().getLast();
-            assertThat(failure.getFormattedMessage())
-                    .contains("outcome=failure code=CONFLICT")
+            assertThat(failure.getKeyValuePairs().toString())
+                    .contains("BIZ_FAILURE", "CONFLICT")
                     .doesNotContain("synthetic-commit-secret");
             assertThat(failure.getThrowableProxy()).isNull();
         } finally {

@@ -16,6 +16,7 @@
 package io.github.loadup.components.rpc.dubbo;
 
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.components.resourceserver.LoadUpJwtAuthenticationConverter;
 import jakarta.validation.Validator;
 import org.apache.dubbo.common.constants.CommonConstants;
@@ -58,6 +59,7 @@ public final class RpcIdentityProviderFilter implements Filter {
     @Override
     public Result invoke(Invoker<?> invoker, Invocation invocation) throws RpcException {
         SecurityContext previous = SecurityContextHolder.getContext();
+        var digest = DigestLog.open(RpcIdentityProviderFilter.class, "rpc", invocation.getMethodName());
         try {
             SecurityContextHolder.setContext(authenticate(invocation));
             validate(invocation);
@@ -65,14 +67,19 @@ public final class RpcIdentityProviderFilter implements Filter {
             try {
                 result = invoker.invoke(invocation);
             } catch (CommonException failure) {
+                digest.result("BIZ_FAILURE", failure.getResultCode().getCode());
                 throw RpcExceptionCodes.business(failure);
             }
             if (result.hasException() && result.getException() instanceof CommonException failure) {
                 result.setException(RpcExceptionCodes.business(failure));
+                digest.result("BIZ_FAILURE", failure.getResultCode().getCode());
+            } else if (!result.hasException()) {
+                digest.success();
             }
             return result;
         } finally {
             SecurityContextHolder.setContext(previous);
+            digest.close();
         }
     }
 

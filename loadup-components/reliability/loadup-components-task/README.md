@@ -176,3 +176,7 @@ Controller。成功确认后直接删除任务，查询不再返回该行，提�
 本次重构未运行构建、测试或部署验收。
 
 GuardedTaskHandler 在执行期间接收 TaskLeaseGuard。每次业务写事务先调用 guard.lock()，使用同一数据源锁定当前队列行并检查令牌和数据库时钟。令牌不公开，校验失败回滚。本机制不提供自动续租。
+
+## 组件日志
+
+TaskDispatcher 每次领取执行写 task/task-digest.log，关联 eventId、taskType、attempt 和可用的 originTraceId。完成确认丢失租约记 UNKNOWN / LEASE_LOST，失败记 DELIVERY_FAILED，不能据此推断已重试。 目录、阈值及归档见 [Observability](../../platform/loadup-components-observability/README.md#组件日志)。
