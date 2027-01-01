@@ -39,6 +39,7 @@ import io.github.loadup.components.testcontainers.messaging.AbstractKafkaContain
 import io.github.loadup.components.testcontainers.messaging.SharedKafkaContainer;
 import io.github.loadup.components.testcontainers.search.AbstractElasticsearchContainerTest;
 import io.github.loadup.components.testcontainers.search.SharedElasticsearchContainer;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.net.URI;
 import java.net.URL;
@@ -101,6 +102,17 @@ class ContainerLifecycleTest {
                         .isInstanceOf(InvocationTargetException.class)
                         .hasCauseInstanceOf(IllegalStateException.class);
             }
+        }
+    }
+
+    @Test
+    @ResourceLock(Resources.SYSTEM_PROPERTIES)
+    void reusableRedisStartsOnceInAnIsolatedLoader() throws ReflectiveOperationException, IOException {
+        try (var loader = newContainerClassLoader()) {
+            var check =
+                    loader.loadClass(ContainerLifecycleChecks.class.getName()).getDeclaredMethod("reusableRedis");
+            check.setAccessible(true);
+            check.invoke(null);
         }
     }
 
@@ -317,6 +329,23 @@ final class ContainerLifecycleChecks {
             assertThat(SharedMongoDBContainer.getInstance()).isSameAs(container);
             assertThat(SharedMongoDBContainer.getProperties()).containsEntry("spring.data.mongodb.port", "27017");
             new MongoFixture().check();
+        }
+    }
+
+    static void reusableRedis() {
+        try (var containers = mockConstruction(
+                GenericContainer.class, withSettings().defaultAnswer(Answers.RETURNS_SELF), (container, context) -> {
+                    when(container.getHost()).thenReturn("localhost");
+                    when(container.getMappedPort(6379)).thenReturn(16379);
+                })) {
+            var reusable = config("redis:7-alpine");
+            reusable.setReusable(true);
+            SharedRedisContainer.startContainer(reusable);
+            SharedRedisContainer.startContainer(reusable);
+            assertThat(containers.constructed()).hasSize(1);
+            verify(containers.constructed().getFirst()).withReuse(true);
+            verify(containers.constructed().getFirst()).start();
+            assertThat(SharedRedisContainer.getProperties()).containsEntry("spring.data.redis.port", "16379");
         }
     }
 

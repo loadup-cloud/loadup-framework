@@ -247,8 +247,8 @@
                         <phase>verify</phase>
                         <configuration>
                             <dataFileIncludes>
-                                <dataFileInclude>jacoco-unit.exec</dataFileInclude>
-                                <dataFileInclude>jacoco-it.exec</dataFileInclude>
+                                <dataFileInclude>target/jacoco-unit.exec</dataFileInclude>
+                                <dataFileInclude>target/jacoco-it.exec</dataFileInclude>
                             </dataFileIncludes>
                             <outputDirectory>${project.reporting.outputDirectory}/jacoco-aggregate</outputDirectory>
                             <formats>

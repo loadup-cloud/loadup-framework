@@ -50,6 +50,7 @@ class ExtensionDiscoveryTest {
 
             try (var child = new AnnotationConfigApplicationContext()) {
                 child.setParent(context);
+                child.register(ExtensionAutoConfiguration.class);
                 child.registerBean(InheritedGreeting.class);
                 child.refresh();
                 assertThat(executor.collect(Greeting.class, "retail", Greeting::greet))
@@ -71,7 +72,10 @@ class ExtensionDiscoveryTest {
     }
 
     @Extension(bizCode = "retail")
-    public static class BaseGreeting implements Greeting {
+    public static class BaseGreeting implements Greeting, Runnable {
+        @Override
+        public void run() {}
+
         @Override
         @io.github.loadup.components.extension.annotation.BizScenario(bizCode = "retail")
         public String greet() {
