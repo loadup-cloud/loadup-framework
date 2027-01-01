@@ -57,4 +57,18 @@ class RpcExceptionCodesTest {
         assertEquals("", RpcExceptionCodes.resultCode(failure));
         assertSame(failure.getMessage(), "loadup-result-code=");
     }
+
+    @Test
+    void stopsOnSelfReferencesMissingMessagesAndDeepChains() {
+        assertEquals("", RpcExceptionCodes.resultCode(new RpcException((String) null)));
+        assertEquals("", RpcExceptionCodes.resultCode(new RuntimeException() {
+            @Override
+            public Throwable getCause() {
+                return this;
+            }
+        }));
+        Throwable nested = RpcExceptionCodes.business(new CommonException(CommonResultCodeEnum.CONFLICT));
+        for (int i = 0; i < 11; i++) nested = new RuntimeException(nested);
+        assertEquals("", RpcExceptionCodes.resultCode(nested));
+    }
 }

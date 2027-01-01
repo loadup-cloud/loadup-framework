@@ -33,13 +33,16 @@ import jakarta.validation.Validator;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.List;
 import java.util.Set;
 import org.apache.dubbo.rpc.Invocation;
 import org.apache.dubbo.rpc.Invoker;
 import org.apache.dubbo.rpc.Result;
+import org.apache.dubbo.rpc.RpcContext;
 import org.apache.dubbo.rpc.RpcException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -140,6 +143,60 @@ class RpcIdentityProviderFilterTest {
         var failure = assertThrows(RpcException.class, () -> filter.invoke(invoker, invocation));
 
         assertEquals(RpcException.VALIDATION_EXCEPTION, failure.getCode());
+        verifyNoInteractions(invoker);
+    }
+
+    @Test
+    void validatesTimestampShapesAndRejectsMalformedClaims() {
+        for (String invalid :
+                List.of("bad", "%.%.x", claims("{}"), claims("{\"exp\":\" \"}"), claims("{\"exp\":\"invalid\"}"))) {
+            assertThrows(IllegalArgumentException.class, () -> RpcJwtClaims.parse(invalid));
+        }
+        var jwt = RpcJwtClaims.parse(claims("{\"iat\":\"1700000000\",\"exp\":\"4102444800\"}"));
+        assertEquals(Instant.ofEpochSecond(1700000000), jwt.getIssuedAt());
+    }
+
+    private static String claims(String json) {
+        return encode("{\"alg\":\"RS256\"}") + "." + encode(json) + ".c2ln";
+    }
+
+    @Test
+    void clientClearsCredentialAfterFailureAndRejectsMissingValues() {
+        var token = token(Instant.now().plusSeconds(60));
+        assertThrows(IllegalArgumentException.class, () -> RpcTokenContext.call(null, () -> true));
+        assertThrows(IllegalArgumentException.class, () -> RpcTokenContext.call("bad", () -> true));
+        assertEquals(
+                "Bearer " + token,
+                RpcTokenContext.call(
+                        token, () -> RpcContext.getClientAttachment().getAttachment(RpcTokenContext.AUTHORIZATION)));
+        assertThrows(
+                IllegalStateException.class,
+                () -> RpcTokenContext.call(token, () -> {
+                    throw new IllegalStateException();
+                }));
+        assertEquals(null, RpcContext.getClientAttachment().getAttachment(RpcTokenContext.AUTHORIZATION));
+    }
+
+    @Test
+    void handlesResultExceptionsAndSkipsNullArguments() {
+        when(invocation.getAttachment(RpcTokenContext.AUTHORIZATION))
+                .thenReturn("Bearer " + token(Instant.now().plusSeconds(60)));
+        when(invocation.getArguments()).thenReturn(new Object[] {null, "valid"});
+        filter.setValidator(mock(Validator.class));
+        var result = mock(Result.class);
+        when(invoker.invoke(invocation)).thenReturn(result);
+        when(result.hasException()).thenReturn(true);
+        when(result.getException())
+                .thenReturn(new CommonException(CommonResultCodeEnum.CONFLICT), new IllegalStateException());
+        assertSame(result, filter.invoke(invoker, invocation));
+        assertSame(result, filter.invoke(invoker, invocation));
+        Mockito.verify(result).setException(any(RpcException.class));
+    }
+
+    @Test
+    void rejectsOtherAuthorizationSchemes() {
+        when(invocation.getAttachment(RpcTokenContext.AUTHORIZATION)).thenReturn("Basic ignored");
+        assertThrows(RpcException.class, () -> filter.invoke(invoker, invocation));
         verifyNoInteractions(invoker);
     }
 }

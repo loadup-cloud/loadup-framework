@@ -26,7 +26,10 @@ import io.micrometer.tracing.Link;
 import io.micrometer.tracing.Span;
 import io.micrometer.tracing.TraceContext;
 import io.micrometer.tracing.Tracer;
+import java.util.List;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentMatchers;
 
 class ExecutionTracingHandlerTest {
     @Test
@@ -51,5 +54,29 @@ class ExecutionTracingHandlerTest {
         verify(contexts, times(2)).spanId("1234567890abcdef");
         verify(spans, times(2)).addLink(new Link(source));
         verify(spans, times(2)).start();
+    }
+
+    @Test
+    void linksSchedulerTriggersAndEndsRootSpans() {
+        var tracer = mock(Tracer.class);
+        var builder = mock(Span.Builder.class, RETURNS_SELF);
+        var span = mock(Span.class, RETURNS_SELF);
+        when(tracer.spanBuilder()).thenReturn(builder);
+        when(builder.start()).thenReturn(span);
+        var handler = new ExecutionTracingHandler(tracer);
+        Assertions.assertSame(tracer, handler.getTracer());
+        Assertions.assertFalse(handler.supportsContext(new Observation.Context()));
+        var trigger = mock(Span.class);
+        when(trigger.context()).thenReturn(mock(TraceContext.class));
+        when(tracer.currentSpan()).thenReturn(null, trigger);
+        for (String name : List.of("loadup.task.handle", "loadup.scheduler.execute", "loadup.scheduler.execute")) {
+            var ctx = new Observation.Context();
+            ctx.setName(name);
+            Assertions.assertTrue(handler.supportsContext(ctx));
+            handler.onStart(ctx);
+            handler.onStop(ctx);
+        }
+        verify(builder).addLink(ArgumentMatchers.any(Link.class));
+        verify(span, times(3)).end();
     }
 }

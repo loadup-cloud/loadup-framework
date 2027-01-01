@@ -336,7 +336,12 @@ final class ContainerLifecycleChecks {
         try (var containers = mockConstruction(
                 GenericContainer.class, withSettings().defaultAnswer(Answers.RETURNS_SELF), (container, context) -> {
                     when(container.getHost()).thenReturn("localhost");
-                    when(container.getMappedPort(6379)).thenReturn(16379);
+                    when(container.getMappedPort(6379))
+                            .thenAnswer(call -> {
+                                assertThat(SharedRedisContainer.isStarted()).isFalse();
+                                return 16379;
+                            })
+                            .thenReturn(16379);
                 })) {
             var reusable = config("redis:7-alpine");
             reusable.setReusable(true);

@@ -28,17 +28,24 @@ import io.github.loadup.components.configcenter.autoconfigure.ConfigCenterAutoCo
 import io.github.loadup.components.configcenter.xxlconf.autoconfigure.XxlConfConfigCenterAutoConfiguration;
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class XxlConfConfigCenterTest {
     private final AtomicReference<String> value = new AtomicReference<>("true");
@@ -174,6 +181,110 @@ class XxlConfConfigCenterTest {
         @DynamicConfig(value = "feature.enabled", defaultValue = "")
         void flagChanged(String updated) {
             events.add(updated);
+        }
+    }
+
+    @Test
+    void validatesBaseUrlAndHidesTheAccessToken() {
+        for (String url : Arrays.asList(
+                null,
+                "/base",
+                "ftp://service",
+                "https://user@service",
+                "https://service?q=1",
+                "https://service#fragment")) {
+            assertThatThrownBy(() -> new XxlConfConfigCenterProperties(
+                            url == null ? null : URI.create(url), "sample", "app", "env"))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+        var p = new XxlConfConfigCenterProperties(URI.create("https://service"), "sample", "app", "env");
+        assertThat(p.toString()).contains("app", "env").doesNotContain("sample");
+    }
+
+    @Test
+    void rejectsEmptyAndInvalidMonitorAndQueryResponses() {
+        var reply = new AtomicReference<>("");
+        server.createContext("/invalid/openapi/confdata/", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                var bytes = reply.get().getBytes(StandardCharsets.UTF_8);
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, bytes.length);
+                exchange.getResponseBody().write(bytes);
+            }
+        });
+        var properties = new XxlConfConfigCenterProperties(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/invalid"), "test", "app", "env");
+        try (var api = new XxlConfOpenApi(properties)) {
+            for (String body :
+                    List.of("", "{\"code\":401}", "{\"code\":500}", "{\"code\":500,\"msg\":\"unexpected\"}")) {
+                reply.set(body);
+                assertThatThrownBy(api::monitor).isInstanceOf(IllegalStateException.class);
+                assertThatThrownBy(api::queryKeys).isInstanceOf(IllegalStateException.class);
+            }
+            reply.set("{\"code\":200}");
+            api.monitor();
+            assertThatThrownBy(api::queryKeys).isInstanceOf(IllegalStateException.class);
+            reply.set("{\"code\":500,\"msg\":\"Monitor key update: k\"}");
+            api.monitor();
+        }
+    }
+
+    @Test
+    void removingOneSubscriptionPreservesTheOther() {
+        var p = new XxlConfConfigCenterProperties(
+                URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/xxl-conf"),
+                "test-token",
+                "payments",
+                "test");
+        try (var provider = new XxlConfConfigCenterProvider(p)) {
+            assertThat(provider.getBinderType()).isEqualTo("xxl-conf");
+            var one = provider.subscribe("feature.enabled", v -> {});
+            var two = provider.subscribe("feature.enabled", v -> {});
+            one.run();
+            two.run();
+            assertThat(provider.getConfig("feature.enabled")).isEqualTo("true");
+        }
+    }
+
+    @Test
+    void dropsStaleRefreshAndStopsPollingAfterClose() throws Exception {
+        var props = new XxlConfConfigCenterProperties(URI.create("https://service"), "sample", "app", "env");
+        try (var mocks = Mockito.mockConstruction(XxlConfOpenApi.class);
+                var provider = new XxlConfConfigCenterProvider(props)) {
+            var api = mocks.constructed().getFirst();
+            var executor = (ScheduledExecutorService) ReflectionTestUtils.getField(provider, "monitor");
+            var events = new CopyOnWriteArrayList<String>();
+            executor.submit(() -> {
+                        Runnable cancel = provider.subscribe("key", events::add);
+                        Runnable poll = () -> ReflectionTestUtils.invokeMethod(provider, "observe");
+                        poll.run();
+                        Mockito.when(api.queryValues(List.of("key"))).thenAnswer(call -> {
+                            cancel.run();
+                            return Map.of();
+                        });
+                        poll.run();
+                        Mockito.reset(api);
+                        Runnable remove = provider.subscribe("key", events::add);
+                        Mockito.doAnswer(call -> {
+                                    remove.run();
+                                    return null;
+                                })
+                                .when(api)
+                                .monitor();
+                        poll.run();
+                        provider.subscribe("key", events::add);
+                        Mockito.doAnswer(call -> {
+                                    provider.close();
+                                    throw new IllegalStateException();
+                                })
+                                .when(api)
+                                .monitor();
+                        poll.run();
+                    })
+                    .get(10, TimeUnit.SECONDS);
+            assertThat(events).isEmpty();
+            assertThat(executor.isShutdown()).isTrue();
         }
     }
 }

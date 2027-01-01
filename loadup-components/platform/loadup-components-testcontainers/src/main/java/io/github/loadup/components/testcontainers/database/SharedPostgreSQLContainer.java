@@ -69,57 +69,48 @@ public final class SharedPostgreSQLContainer {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    public static void startContainer(ContainerConfig config) {
+    public static synchronized void startContainer(ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
 
-        synchronized (SharedPostgreSQLContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
+        String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_POSTGRES_VERSION;
 
-            String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_POSTGRES_VERSION;
+        LogUtil.info(SharedPostgreSQLContainer.class, "🚀 Starting Shared PostgreSQL TestContainer: {}", imageName);
 
-            LogUtil.info(SharedPostgreSQLContainer.class, "🚀 Starting Shared PostgreSQL TestContainer: {}", imageName);
+        postgresContainer = new PostgreSQLContainer(DockerImageName.parse(imageName))
+                .withDatabaseName(getValue(config.getDatabase(), DEFAULT_DATABASE_NAME))
+                .withUsername(getValue(config.getUsername(), DEFAULT_USERNAME))
+                .withPassword(getValue(config.getPassword(), DEFAULT_PASSWORD))
+                .withReuse(config.isReusable());
 
-            postgresContainer = new PostgreSQLContainer(DockerImageName.parse(imageName))
-                    .withDatabaseName(getValue(config.getDatabase(), DEFAULT_DATABASE_NAME))
-                    .withUsername(getValue(config.getUsername(), DEFAULT_USERNAME))
-                    .withPassword(getValue(config.getPassword(), DEFAULT_PASSWORD))
-                    .withReuse(config.isReusable());
+        postgresContainer.start();
 
-            postgresContainer.start();
-            STARTED.set(true);
+        jdbcUrl = postgresContainer.getJdbcUrl();
+        username = postgresContainer.getUsername();
+        password = postgresContainer.getPassword();
+        databaseName = postgresContainer.getDatabaseName();
+        host = postgresContainer.getHost();
+        port = postgresContainer.getFirstMappedPort();
+        LogUtil.info(
+                SharedPostgreSQLContainer.class,
+                "✅ PostgreSQL Container started at: {}",
+                postgresContainer.getJdbcUrl());
 
-            jdbcUrl = postgresContainer.getJdbcUrl();
-            username = postgresContainer.getUsername();
-            password = postgresContainer.getPassword();
-            databaseName = postgresContainer.getDatabaseName();
-            host = postgresContainer.getHost();
-            port = postgresContainer.getFirstMappedPort();
+        // Register shutdown hook if reuse is disabled
+        if (config.isReusable()) {
             LogUtil.info(
-                    SharedPostgreSQLContainer.class,
-                    "✅ PostgreSQL Container started at: {}",
-                    postgresContainer.getJdbcUrl());
-
-            // Register shutdown hook if reuse is disabled
-            if (config.isReusable()) {
-                LogUtil.info(
-                        SharedPostgreSQLContainer.class,
-                        "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedPostgreSQLContainer.class,
-                        "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (postgresContainer != null) {
-                        LogUtil.info(SharedPostgreSQLContainer.class, "🛑 Stopping PostgreSQL TestContainer...");
-                        postgresContainer.stop();
-                    }
-                }));
-            }
+                    SharedPostgreSQLContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
+            LogUtil.info(
+                    SharedPostgreSQLContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = postgresContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedPostgreSQLContainer.class, "🛑 Stopping PostgreSQL TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     private static String getValue(String value, String defaultValue) {

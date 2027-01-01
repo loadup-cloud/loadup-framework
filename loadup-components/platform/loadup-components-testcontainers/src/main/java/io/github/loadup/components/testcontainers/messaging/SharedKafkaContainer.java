@@ -40,47 +40,36 @@ public final class SharedKafkaContainer {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    public static void startContainer(ContainerConfig config) {
+    public static synchronized void startContainer(ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
 
-        synchronized (SharedKafkaContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
+        String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_KAFKA_VERSION;
 
-            String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_KAFKA_VERSION;
+        LogUtil.info(SharedKafkaContainer.class, "🚀 Starting Shared Kafka TestContainer: {}", imageName);
 
-            LogUtil.info(SharedKafkaContainer.class, "🚀 Starting Shared Kafka TestContainer: {}", imageName);
+        kafkaContainer = new KafkaContainer(DockerImageName.parse(imageName)).withReuse(config.isReusable());
 
-            kafkaContainer = new KafkaContainer(DockerImageName.parse(imageName)).withReuse(config.isReusable());
+        kafkaContainer.start();
 
-            kafkaContainer.start();
-            STARTED.set(true);
+        bootstrapServers = kafkaContainer.getBootstrapServers();
 
-            bootstrapServers = kafkaContainer.getBootstrapServers();
+        LogUtil.info(
+                SharedKafkaContainer.class, "✅ Kafka Container started at: {}", kafkaContainer.getBootstrapServers());
 
-            LogUtil.info(
-                    SharedKafkaContainer.class,
-                    "✅ Kafka Container started at: {}",
-                    kafkaContainer.getBootstrapServers());
-
-            // Register shutdown hook if reuse is disabled
-            if (config.isReusable()) {
-                LogUtil.info(
-                        SharedKafkaContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedKafkaContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (kafkaContainer != null) {
-                        LogUtil.info(SharedKafkaContainer.class, "🛑 Stopping Kafka TestContainer...");
-                        kafkaContainer.stop();
-                    }
-                }));
-            }
+        // Register shutdown hook if reuse is disabled
+        if (config.isReusable()) {
+            LogUtil.info(SharedKafkaContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
+            LogUtil.info(SharedKafkaContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = kafkaContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedKafkaContainer.class, "🛑 Stopping Kafka TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     /**

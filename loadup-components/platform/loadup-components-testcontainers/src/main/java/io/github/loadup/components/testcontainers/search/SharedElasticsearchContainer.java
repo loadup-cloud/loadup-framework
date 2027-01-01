@@ -49,59 +49,49 @@ public final class SharedElasticsearchContainer {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    public static void startContainer(ContainerConfig config) {
+    public static synchronized void startContainer(ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
 
-        synchronized (SharedElasticsearchContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
+        String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_ELASTICSEARCH_VERSION;
 
-            String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_ELASTICSEARCH_VERSION;
+        LogUtil.info(
+                SharedElasticsearchContainer.class, "🚀 Starting Shared Elasticsearch TestContainer: {}", imageName);
 
+        elasticsearchContainer = new ElasticsearchContainer(DockerImageName.parse(imageName))
+                .withEnv("xpack.security.enabled", "false")
+                .withEnv("xpack.security.http.ssl.enabled", "false")
+                .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
+                .withStartupTimeout(Duration.ofMinutes(3))
+                .waitingFor(Wait.forHttp("/").forStatusCode(200))
+                .withReuse(config.isReusable());
+
+        elasticsearchContainer.start();
+
+        httpHostAddress = elasticsearchContainer.getHttpHostAddress();
+        host = elasticsearchContainer.getHost();
+        port = elasticsearchContainer.getFirstMappedPort();
+        LogUtil.info(
+                SharedElasticsearchContainer.class,
+                "✅ Elasticsearch Container started at: {}",
+                elasticsearchContainer.getHttpHostAddress());
+
+        // Register shutdown hook if reuse is disabled
+        if (config.isReusable()) {
+            LogUtil.info(
+                    SharedElasticsearchContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
             LogUtil.info(
                     SharedElasticsearchContainer.class,
-                    "🚀 Starting Shared Elasticsearch TestContainer: {}",
-                    imageName);
-
-            elasticsearchContainer = new ElasticsearchContainer(DockerImageName.parse(imageName))
-                    .withEnv("xpack.security.enabled", "false")
-                    .withEnv("xpack.security.http.ssl.enabled", "false")
-                    .withEnv("ES_JAVA_OPTS", "-Xms512m -Xmx512m")
-                    .withStartupTimeout(Duration.ofMinutes(3))
-                    .waitingFor(Wait.forHttp("/").forStatusCode(200))
-                    .withReuse(config.isReusable());
-
-            elasticsearchContainer.start();
-            STARTED.set(true);
-
-            httpHostAddress = elasticsearchContainer.getHttpHostAddress();
-            host = elasticsearchContainer.getHost();
-            port = elasticsearchContainer.getFirstMappedPort();
-            LogUtil.info(
-                    SharedElasticsearchContainer.class,
-                    "✅ Elasticsearch Container started at: {}",
-                    elasticsearchContainer.getHttpHostAddress());
-
-            // Register shutdown hook if reuse is disabled
-            if (config.isReusable()) {
-                LogUtil.info(
-                        SharedElasticsearchContainer.class,
-                        "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedElasticsearchContainer.class,
-                        "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (elasticsearchContainer != null) {
-                        LogUtil.info(SharedElasticsearchContainer.class, "🛑 Stopping Elasticsearch TestContainer...");
-                        elasticsearchContainer.stop();
-                    }
-                }));
-            }
+                    "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = elasticsearchContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedElasticsearchContainer.class, "🛑 Stopping Elasticsearch TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     /**

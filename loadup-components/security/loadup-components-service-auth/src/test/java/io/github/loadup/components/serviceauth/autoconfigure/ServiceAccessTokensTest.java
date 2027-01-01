@@ -21,10 +21,12 @@ import io.github.loadup.components.serviceauth.ServiceAuthProperties;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
@@ -193,6 +195,67 @@ class ServiceAccessTokensTest {
         @Override
         public Instant instant() {
             return now;
+        }
+    }
+
+    private void invalidSettings() {
+        Assertions.assertThatThrownBy(() -> ServiceAuthAutoConfiguration.create(settings, clock))
+                .isInstanceOf(IllegalArgumentException.class);
+        Assertions.assertThat(requests.get()).isZero();
+    }
+
+    @Test
+    void refusesAmbiguousEndpointsAndMissingCredentialsBeforeNetworkAccess() {
+        for (String uri : List.of(
+                "/token",
+                "https://user@service/token",
+                "https://service/token#fragment",
+                "https://service/token?q=1",
+                "ftp://service/token")) {
+            settings.setTokenUri(uri);
+            invalidSettings();
+        }
+        settings.setTokenUri("https://service/token");
+        Assertions.assertThat(ServiceAuthAutoConfiguration.create(settings, clock))
+                .isNotNull();
+        Assertions.assertThat(settings.toString()).doesNotContain("synthetic-secret");
+        settings.setClientSecret(null);
+        invalidSettings();
+        settings.setClientSecret(" ");
+        invalidSettings();
+        settings.setClientSecret("test");
+        settings.setRegistrations(Map.of());
+        invalidSettings();
+    }
+
+    @Test
+    void rejectsInvalidRouteIdentitiesAndDuplicateRoutes() {
+        var registration = settings.getRegistrations().get("payment");
+        settings.setRegistrations(Map.of("one", registration, "two", registration));
+        invalidSettings();
+        for (String id : Arrays.asList(null, "", " space", "x".repeat(129), "a\tb")) {
+            settings.setRegistrations(
+                    Map.of("pay", new ServiceAuthProperties.Registration("client", id, "pay", List.of("read"))));
+            Assertions.assertThatThrownBy(() -> ServiceAuthAutoConfiguration.create(settings, clock, id))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
+    }
+
+    @Test
+    void limitsTimeoutsAndRejectsInvalidScopes() {
+        for (Duration timeout : Arrays.asList(null, Duration.ZERO, Duration.ofMillis(-1), Duration.ofSeconds(31))) {
+            settings.setConnectTimeout(timeout);
+            invalidSettings();
+        }
+        settings.setConnectTimeout(Duration.ofSeconds(30));
+        settings.setReadTimeout(Duration.ZERO);
+        invalidSettings();
+        Assertions.assertThatThrownBy(() -> new ServiceAuthProperties.Registration("client", "a", "b", null))
+                .isInstanceOf(IllegalArgumentException.class);
+        for (String scope : Arrays.asList(null, "bad scope", "bad\"scope")) {
+            Assertions.assertThatThrownBy(() -> new ServiceAuthProperties.Registration(
+                            "client", "a", "b", Collections.singletonList(scope)))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 }

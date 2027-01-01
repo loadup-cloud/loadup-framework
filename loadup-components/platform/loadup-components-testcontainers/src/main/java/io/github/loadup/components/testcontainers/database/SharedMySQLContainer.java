@@ -62,54 +62,44 @@ public final class SharedMySQLContainer {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    public static void startContainer(ContainerConfig config) {
+    public static synchronized void startContainer(ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
 
-        synchronized (SharedMySQLContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
+        ContainerConfig effectiveConfig = (config != null) ? config : new ContainerConfig();
 
-            ContainerConfig effectiveConfig = (config != null) ? config : new ContainerConfig();
+        String imageName = (effectiveConfig.getImage() != null) ? effectiveConfig.getImage() : DEFAULT_MYSQL_VERSION;
 
-            String imageName =
-                    (effectiveConfig.getImage() != null) ? effectiveConfig.getImage() : DEFAULT_MYSQL_VERSION;
+        LogUtil.info(SharedMySQLContainer.class, "🚀 Starting Shared MySQL TestContainer: {}", imageName);
 
-            LogUtil.info(SharedMySQLContainer.class, "🚀 Starting Shared MySQL TestContainer: {}", imageName);
+        mysqlContainer = new MySQLContainer(DockerImageName.parse(imageName))
+                .withDatabaseName(getValue(effectiveConfig.getDatabase(), DEFAULT_DATABASE_NAME))
+                .withUsername(getValue(effectiveConfig.getUsername(), DEFAULT_USERNAME))
+                .withPassword(getValue(effectiveConfig.getPassword(), DEFAULT_PASSWORD))
+                .withCommand("--max-allowed-packet=268435456")
+                .withReuse(effectiveConfig.isReusable());
 
-            mysqlContainer = new MySQLContainer(DockerImageName.parse(imageName))
-                    .withDatabaseName(getValue(effectiveConfig.getDatabase(), DEFAULT_DATABASE_NAME))
-                    .withUsername(getValue(effectiveConfig.getUsername(), DEFAULT_USERNAME))
-                    .withPassword(getValue(effectiveConfig.getPassword(), DEFAULT_PASSWORD))
-                    .withCommand("--max-allowed-packet=268435456")
-                    .withReuse(effectiveConfig.isReusable());
+        mysqlContainer.start();
+        jdbcUrl = mysqlContainer.getJdbcUrl();
+        username = mysqlContainer.getUsername();
+        password = mysqlContainer.getPassword();
+        databaseName = mysqlContainer.getDatabaseName();
 
-            mysqlContainer.start();
-            STARTED.set(true);
-            jdbcUrl = mysqlContainer.getJdbcUrl();
-            username = mysqlContainer.getUsername();
-            password = mysqlContainer.getPassword();
-            databaseName = mysqlContainer.getDatabaseName();
+        LogUtil.info(SharedMySQLContainer.class, "✅ MySQL Container started at: {}", mysqlContainer.getJdbcUrl());
 
-            LogUtil.info(SharedMySQLContainer.class, "✅ MySQL Container started at: {}", mysqlContainer.getJdbcUrl());
-
-            // Register shutdown hook if reuse is disabled
-            if (effectiveConfig.isReusable()) {
-                LogUtil.info(
-                        SharedMySQLContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedMySQLContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (mysqlContainer != null) {
-                        LogUtil.info(SharedMySQLContainer.class, "🛑 Stopping MySQL TestContainer...");
-                        mysqlContainer.stop();
-                    }
-                }));
-            }
+        // Register shutdown hook if reuse is disabled
+        if (effectiveConfig.isReusable()) {
+            LogUtil.info(SharedMySQLContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
+            LogUtil.info(SharedMySQLContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = mysqlContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedMySQLContainer.class, "🛑 Stopping MySQL TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     private static String getValue(String value, String defaultValue) {

@@ -50,38 +50,30 @@ public final class SharedRedisContainer {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    public static void startContainer(ContainerConfig config) {
+    public static synchronized void startContainer(ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
-        synchronized (SharedRedisContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
-            String image = (config.getImage() != null) ? config.getImage() : DEFAULT_REDIS_VERSION;
-            redisContainer = new GenericContainer<>(DockerImageName.parse(image))
-                    .withExposedPorts(REDIS_PORT)
-                    .withReuse(config.isReusable());
-            redisContainer.start();
-            STARTED.set(true);
-            host = redisContainer.getHost();
-            port = redisContainer.getMappedPort(REDIS_PORT);
-            url = "redis://" + host + ":" + port;
+        String image = (config.getImage() != null) ? config.getImage() : DEFAULT_REDIS_VERSION;
+        redisContainer = new GenericContainer<>(DockerImageName.parse(image))
+                .withExposedPorts(REDIS_PORT)
+                .withReuse(config.isReusable());
+        redisContainer.start();
+        host = redisContainer.getHost();
+        port = redisContainer.getMappedPort(REDIS_PORT);
+        url = "redis://" + host + ":" + port;
 
-            if (config.isReusable()) {
-                LogUtil.info(
-                        SharedRedisContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedRedisContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (redisContainer != null) {
-                        LogUtil.info(SharedRedisContainer.class, "🛑 Stopping Redis TestContainer...");
-                        redisContainer.stop();
-                    }
-                }));
-            }
+        if (config.isReusable()) {
+            LogUtil.info(SharedRedisContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
+            LogUtil.info(SharedRedisContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = redisContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedRedisContainer.class, "🛑 Stopping Redis TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     /**

@@ -54,6 +54,7 @@ import com.aliyun.kms20160120.models.ListResourceTagsResponse;
 import com.aliyun.kms20160120.models.ListResourceTagsResponseBody;
 import com.aliyun.kms20160120.models.ListResourceTagsResponseBody.ListResourceTagsResponseBodyTags;
 import com.aliyun.kms20160120.models.ListResourceTagsResponseBody.ListResourceTagsResponseBodyTagsTag;
+import com.aliyun.tea.TeaException;
 import io.github.loadup.components.kms.KmsCiphertext;
 import io.github.loadup.components.kms.KmsException;
 import io.github.loadup.components.kms.KmsKeyRef;
@@ -71,7 +72,9 @@ import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 import org.mockito.Mockito;
 
 class AliyunKmsTemplateTest {
@@ -396,5 +399,210 @@ class AliyunKmsTemplateTest {
 
     private static AliyunKmsProperties properties() {
         return new AliyunKmsProperties("cn-hangzhou", null, Duration.ofSeconds(2), Duration.ofSeconds(5), null);
+    }
+
+    private static void fails(KmsException.Code code, Executable action) {
+        assertThat(Assertions.assertThrows(KmsException.class, action).getCode())
+                .isEqualTo(code);
+    }
+
+    @Test
+    void classifiesSdkFailuresAndPreservesInterrupt() {
+        var auth = KmsException.Code.AUTHENTICATION;
+        var unavailable = KmsException.Code.UNAVAILABLE;
+        Map.of(
+                        400,
+                        KmsException.Code.INVALID_REQUEST,
+                        401,
+                        auth,
+                        403,
+                        KmsException.Code.ACCESS_DENIED,
+                        404,
+                        KmsException.Code.NOT_FOUND,
+                        409,
+                        unavailable,
+                        429,
+                        unavailable,
+                        500,
+                        unavailable,
+                        302,
+                        KmsException.Code.TRANSPORT)
+                .forEach((status, code) -> {
+                    var failure = mock(TeaException.class);
+                    when(failure.getStatusCode()).thenReturn(status);
+                    fails(
+                            code,
+                            () -> AliyunKmsRequests.cloud(() -> {
+                                throw failure;
+                            }));
+                });
+        for (String reason : List.of("InvalidAccessKeyId", "InvalidSecurityToken", "SignatureDoesNotMatch")) {
+            var failure = mock(TeaException.class);
+            when(failure.getCode()).thenReturn(reason);
+            fails(
+                    auth,
+                    () -> AliyunKmsRequests.cloud(() -> {
+                        throw failure;
+                    }));
+        }
+        fails(KmsException.Code.INVALID_RESPONSE, () -> AliyunKmsRequests.cloud(() -> null));
+        try {
+            fails(
+                    KmsException.Code.TRANSPORT,
+                    () -> AliyunKmsRequests.cloud(() -> {
+                        throw new InterruptedException();
+                    }));
+            assertThat(Thread.currentThread().isInterrupted()).isTrue();
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    void rejectsInvalidInputsBeforeSdkCalls() {
+        var invalid = KmsException.Code.INVALID_REQUEST;
+        var key = new KmsKeyRef("demo");
+        var fixed = new KmsKeyRef("demo", 0, new KmsProviderVersion("id", "v1"));
+        var algo = KmsSignatureAlgorithm.RSA_SHA256_PSS;
+        fails(invalid, () -> template.sign(fixed, algo, MESSAGE));
+        fails(invalid, () -> template.sign(key, null, MESSAGE));
+        fails(invalid, () -> template.sign(key, algo, null));
+        fails(invalid, () -> template.sign(key, algo, new byte[1048577]));
+        fails(invalid, () -> template.verify(key, null, MESSAGE));
+        fails(invalid, () -> template.decrypt(key, null));
+        fails(invalid, () -> template.encrypt(fixed, MESSAGE));
+        for (byte[] bytes : Arrays.asList(null, new byte[0], new byte[6145]))
+            fails(invalid, () -> template.encrypt(key, bytes));
+        var cipher = new KmsCiphertext("demo", 0, "aliyun:AAAA", new KmsProviderVersion("id", "v2"));
+        for (var ref : Arrays.asList(null, new KmsKeyRef("demo", 1), new KmsKeyRef("other"), fixed)) {
+            fails(invalid, () -> template.decrypt(ref, cipher));
+        }
+        fails(invalid, () -> template.publicKey(null));
+        fails(invalid, () -> template.publicKey(new KmsKeyRef("demo", 1)));
+        for (String blob : List.of("local:v1:AAAA", "aliyun:v1:A", "aliyun:v1:" + "A".repeat(16385))) {
+            fails(invalid, () -> template.decrypt(key, new KmsCiphertext("demo", 1, blob)));
+        }
+        Mockito.verifyNoInteractions(client);
+    }
+
+    @Test
+    void rejectsMalformedPagesAndRepeatedCandidates() throws Exception {
+        var empty = new ListKeysResponse().setBody(new ListKeysResponseBody().setTotalCount(0));
+        when(client.listKeysWithOptions(any(), any())).thenReturn(empty);
+        assertThat(template.verificationKeys("demo")).isEmpty();
+        when(client.listResourceTagsWithOptions(any(), any()))
+                .thenReturn(new ListResourceTagsResponse().setBody(new ListResourceTagsResponseBody()));
+        for (var page : List.of(
+                new ListKeysResponse().setBody(new ListKeysResponseBody().setTotalCount(1)),
+                keysResponse(1, -1),
+                keysResponse(1, 1),
+                keysResponse(1, 2, "id", "id"),
+                keysResponse(1, 0, "id"),
+                keysResponse(1, 1, "bad/id"))) {
+            when(client.listKeysWithOptions(any(), any())).thenReturn(page);
+            fails(KmsException.Code.INVALID_RESPONSE, () -> template.verificationKeys("demo"));
+        }
+        when(client.listKeysWithOptions(any(), any())).thenReturn(keysResponse(1, 0));
+        assertThat(template.verificationKeys("demo")).isEmpty();
+    }
+
+    @Test
+    void checksKeyStateUsageAndVersionConsistency() throws Exception {
+        var key = new KmsKeyRef("demo");
+        var bad = KmsException.Code.INVALID_RESPONSE;
+        var invalid = KmsException.Code.INVALID_REQUEST;
+        var disabled = describeResponse("id", "AES_256", "ENCRYPT/DECRYPT", "v1");
+        disabled.getBody().getKeyMetadata().setKeyState("Disabled");
+        when(client.describeKeyWithOptions(any(), any()))
+                .thenReturn(
+                        disabled,
+                        describeResponse(null, "AES_256", "ENCRYPT/DECRYPT", "v1"),
+                        describeResponse("id", "unknown", "SIGN/VERIFY", null),
+                        describeResponse("id", "RSA_3072", "ENCRYPT/DECRYPT", null),
+                        describeResponse("id", "AES_256", "ENCRYPT/DECRYPT", "v1"),
+                        describeResponse("id", "Aliyun_AES_256", "ENCRYPT/DECRYPT", "v1"),
+                        describeResponse("id", "RSA_3072", "SIGN/VERIFY", null));
+        fails(KmsException.Code.UNAVAILABLE, () -> template.metadata("demo"));
+        fails(bad, () -> template.metadata("demo"));
+        fails(invalid, () -> template.metadata("demo"));
+        fails(invalid, () -> template.metadata("demo"));
+        assertThat(template.metadata("demo")).isNotNull();
+        fails(invalid, () -> template.publicKey(key));
+        fails(invalid, () -> template.encrypt(key, MESSAGE));
+        var wrongCount = listVersionsResponse("id", "v1");
+        wrongCount.getBody().setTotalCount(2);
+        var missing = listVersionsResponse("id", "v1");
+        missing.getBody().getKeyVersions().setKeyVersion(List.of());
+        when(client.listKeyVersionsWithOptions(any(), any()))
+                .thenReturn(wrongCount, missing, listVersionsResponse("other", "v1"));
+        fails(bad, () -> template.metadata("demo"));
+        fails(bad, () -> template.metadata("demo"));
+        fails(bad, () -> template.metadata("demo"));
+        fails(bad, () -> template.publicKey(key));
+    }
+
+    @Test
+    void rejectsMalformedPublicKeyAndUntrustedSignatures() throws Exception {
+        var key = new KmsKeyRef("demo");
+        var version = new KmsProviderVersion("id", "v1");
+        var fixed = new KmsKeyRef("demo", 0, version);
+        for (String pem : Arrays.asList(null, "invalid", "-----BEGIN PUBLIC KEY-----")) {
+            when(client.getPublicKeyWithOptions(any(), any())).thenReturn(publicKeyResponse("id", "v1", pem));
+            fails(KmsException.Code.INVALID_RESPONSE, () -> template.publicKey(fixed));
+        }
+        when(client.getPublicKeyWithOptions(any(), any())).thenReturn(publicKeyResponse("id", "v2", "bad"));
+        fails(KmsException.Code.INVALID_RESPONSE, () -> template.publicKey(fixed));
+        var algo = KmsSignatureAlgorithm.RSA_SHA256_PSS;
+        when(client.describeKeyWithOptions(any(), any()))
+                .thenReturn(describeResponse("id", "RSA_3072", "SIGN/VERIFY", null));
+        when(client.listKeyVersionsWithOptions(any(), any())).thenReturn(listVersionsResponse("id", "v1"));
+        when(client.listResourceTagsWithOptions(any(), any())).thenReturn(emptyTagsResponse());
+        assertThat(template.verify(key, new KmsSignature("demo", 0, algo, new byte[256], version), MESSAGE))
+                .isFalse();
+        fails(KmsException.Code.ACCESS_DENIED, () -> template.sign(key, algo, MESSAGE));
+        when(client.listResourceTagsWithOptions(any(), any()))
+                .thenReturn(tagsResponse("id", SIGNING_ALIAS_TAG, "demo"));
+        for (byte[] data : List.of(new byte[32], new byte[384])) {
+            when(client.asymmetricSignWithOptions(any(), any()))
+                    .thenReturn(new AsymmetricSignResponse()
+                            .setBody(new AsymmetricSignResponseBody()
+                                    .setKeyId("id")
+                                    .setKeyVersionId("v1")
+                                    .setValue(Base64.getEncoder().encodeToString(data))));
+            if (data.length == 32) fails(KmsException.Code.INVALID_RESPONSE, () -> template.sign(key, algo, MESSAGE));
+            else assertThat(template.sign(key, algo, MESSAGE).providerVersion()).isEqualTo(version);
+        }
+    }
+
+    @Test
+    void validatesCipherResponseIdentityAndEncoding() throws Exception {
+        var version = new KmsProviderVersion("id", "v1");
+        var key = new KmsKeyRef("demo", 0, version);
+        var bad = KmsException.Code.INVALID_RESPONSE;
+        var cipher = new KmsCiphertext("demo", 0, "aliyun:AAAA", version);
+        when(client.describeKeyWithOptions(any(), any()))
+                .thenReturn(describeResponse("id", "AES_256", "ENCRYPT/DECRYPT", "v1"));
+        for (String id : List.of("id", "other")) {
+            when(client.encryptWithOptions(any(), any()))
+                    .thenReturn(new EncryptResponse()
+                            .setBody(new EncryptResponseBody().setKeyId(id).setKeyVersionId("v1")));
+            fails(bad, () -> template.encrypt(new KmsKeyRef("demo"), MESSAGE));
+        }
+        for (String value : Arrays.asList(null, "", "!", "A".repeat(8193))) {
+            when(client.decryptWithOptions(any(), any()))
+                    .thenReturn(new DecryptResponse()
+                            .setBody(new DecryptResponseBody()
+                                    .setKeyId("id")
+                                    .setKeyVersionId("v1")
+                                    .setPlaintext(value)));
+            fails(bad, () -> template.decrypt(key, cipher));
+        }
+        when(client.decryptWithOptions(any(), any()))
+                .thenReturn(new DecryptResponse()
+                        .setBody(new DecryptResponseBody()
+                                .setKeyId("id")
+                                .setKeyVersionId("v2")
+                                .setPlaintext("AAAA")));
+        fails(bad, () -> template.decrypt(key, cipher));
     }
 }

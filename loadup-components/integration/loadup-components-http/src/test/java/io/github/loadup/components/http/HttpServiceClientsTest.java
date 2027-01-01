@@ -158,6 +158,24 @@ class HttpServiceClientsTest {
     }
 
     @Test
+    void proxyObjectMethodsAreLocalAndServiceTypesAreValidated() {
+        var client = http.serviceClient("target", Service.class);
+        assertThat(client.toString()).contains("Service");
+        assertThat(client.hashCode()).isEqualTo(System.identityHashCode(client));
+        assertThat(client.equals(client)).isTrue();
+        assertThat(client.equals(new Object())).isFalse();
+        assertThatThrownBy(() -> http.serviceClient("target", null)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> http.serviceClient("target", String.class))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> http.serviceClient("target", PrivateService.class))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(http.serviceClient("inventory", Service.class).toString()).contains("Service");
+        assertThat(calls).hasValue(0);
+    }
+
+    private interface PrivateService {}
+
+    @Test
     void declarativeCallsRecordOperationTimerForSuccessAndFailure() {
         var client = http.serviceClient("target", Service.class);
         client.echo("Bearer token", new Value("one"));

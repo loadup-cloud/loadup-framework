@@ -129,43 +129,35 @@ public final class SharedLocalStackContainer {
         return region;
     }
 
-    public static void startContainer(TestContainersProperties.ContainerConfig config) {
+    public static synchronized void startContainer(TestContainersProperties.ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
-        synchronized (SharedLocalStackContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
-            String image = (config.getImage() != null) ? config.getImage() : DEFAULT_LOCALSTACK_VERSION;
-            localstackContainer = new LocalStackContainer(DockerImageName.parse(image)).withReuse(config.isReusable());
+        String image = (config.getImage() != null) ? config.getImage() : DEFAULT_LOCALSTACK_VERSION;
+        localstackContainer = new LocalStackContainer(DockerImageName.parse(image)).withReuse(config.isReusable());
 
-            localstackContainer.start();
-            STARTED.set(true);
+        localstackContainer.start();
 
-            s3Endpoint = localstackContainer.getEndpoint().toString();
-            accessKey = localstackContainer.getAccessKey();
-            secretKey = localstackContainer.getSecretKey();
-            region = localstackContainer.getRegion();
+        s3Endpoint = localstackContainer.getEndpoint().toString();
+        accessKey = localstackContainer.getAccessKey();
+        secretKey = localstackContainer.getSecretKey();
+        region = localstackContainer.getRegion();
 
-            LogUtil.info(SharedLocalStackContainer.class, "S3 Endpoint: {}", s3Endpoint);
-            LogUtil.info(SharedLocalStackContainer.class, "Region: {}", region);
-            if (config.isReusable()) {
-                LogUtil.info(
-                        SharedLocalStackContainer.class,
-                        "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedLocalStackContainer.class,
-                        "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (localstackContainer != null) {
-                        LogUtil.info(SharedLocalStackContainer.class, "🛑 Stopping LocalStack TestContainer...");
-                        localstackContainer.stop();
-                    }
-                }));
-            }
+        LogUtil.info(SharedLocalStackContainer.class, "S3 Endpoint: {}", s3Endpoint);
+        LogUtil.info(SharedLocalStackContainer.class, "Region: {}", region);
+        if (config.isReusable()) {
+            LogUtil.info(
+                    SharedLocalStackContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
+            LogUtil.info(
+                    SharedLocalStackContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = localstackContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedLocalStackContainer.class, "🛑 Stopping LocalStack TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     public static Map<String, String> getProperties() {

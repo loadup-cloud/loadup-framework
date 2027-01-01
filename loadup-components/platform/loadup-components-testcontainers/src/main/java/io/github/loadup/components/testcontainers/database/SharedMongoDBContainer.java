@@ -52,51 +52,42 @@ public final class SharedMongoDBContainer {
         throw new UnsupportedOperationException("Utility class cannot be instantiated");
     }
 
-    public static void startContainer(ContainerConfig config) {
+    public static synchronized void startContainer(ContainerConfig config) {
         if (STARTED.get()) {
             return;
         }
 
-        synchronized (SharedMongoDBContainer.class) {
-            if (STARTED.get()) {
-                return;
-            }
+        String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_MONGODB_VERSION;
 
-            String imageName = (config.getImage() != null) ? config.getImage() : DEFAULT_MONGODB_VERSION;
+        LogUtil.info(SharedMongoDBContainer.class, "🚀 Starting Shared MongoDB TestContainer: {}", imageName);
 
-            LogUtil.info(SharedMongoDBContainer.class, "🚀 Starting Shared MongoDB TestContainer: {}", imageName);
+        mongodbContainer = new MongoDBContainer(DockerImageName.parse(imageName)).withReuse(config.isReusable());
 
-            mongodbContainer = new MongoDBContainer(DockerImageName.parse(imageName)).withReuse(config.isReusable());
+        mongodbContainer.start();
 
-            mongodbContainer.start();
-            STARTED.set(true);
+        connectionString = mongodbContainer.getConnectionString();
+        host = mongodbContainer.getHost();
+        port = mongodbContainer.getFirstMappedPort();
+        replicaSetUrl = mongodbContainer.getReplicaSetUrl();
 
-            connectionString = mongodbContainer.getConnectionString();
-            host = mongodbContainer.getHost();
-            port = mongodbContainer.getFirstMappedPort();
-            replicaSetUrl = mongodbContainer.getReplicaSetUrl();
+        LogUtil.info(
+                SharedMongoDBContainer.class,
+                "✅ MongoDB Container started at: {}",
+                mongodbContainer.getReplicaSetUrl());
 
+        // Register shutdown hook if reuse is disabled
+        if (config.isReusable()) {
+            LogUtil.info(SharedMongoDBContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
+        } else {
             LogUtil.info(
-                    SharedMongoDBContainer.class,
-                    "✅ MongoDB Container started at: {}",
-                    mongodbContainer.getReplicaSetUrl());
-
-            // Register shutdown hook if reuse is disabled
-            if (config.isReusable()) {
-                LogUtil.info(
-                        SharedMongoDBContainer.class, "♻️ Reuse is enabled. Container will persist after JVM exits.");
-            } else {
-                LogUtil.info(
-                        SharedMongoDBContainer.class,
-                        "Reuse is disabled. Registering shutdown hook to stop container.");
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-                    if (mongodbContainer != null) {
-                        LogUtil.info(SharedMongoDBContainer.class, "🛑 Stopping MongoDB TestContainer...");
-                        mongodbContainer.stop();
-                    }
-                }));
-            }
+                    SharedMongoDBContainer.class, "Reuse is disabled. Registering shutdown hook to stop container.");
+            var startedContainer = mongodbContainer;
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                LogUtil.info(SharedMongoDBContainer.class, "🛑 Stopping MongoDB TestContainer...");
+                startedContainer.stop();
+            }));
         }
+        STARTED.set(true);
     }
 
     /**
