@@ -9,6 +9,10 @@
     </parent>
     <artifactId>loadup-components-extension-api</artifactId>
     <name>LoadUp Components Extension API</name>
+    <description>Extension point and business scenario contracts.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

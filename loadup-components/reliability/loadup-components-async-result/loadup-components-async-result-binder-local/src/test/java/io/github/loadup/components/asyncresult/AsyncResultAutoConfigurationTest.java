@@ -19,10 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
-import io.github.loadup.components.asyncresult.local.LocalAsyncResultAutoConfiguration;
+import io.github.loadup.components.asyncresult.autoconfigure.AsyncResultAutoConfiguration;
 import io.github.loadup.components.asyncresult.local.LocalAsyncResultProvider;
-import io.github.loadup.components.asyncresult.redis.RedisAsyncResultAutoConfiguration;
-import io.github.loadup.components.runtime.json.JsonAutoConfiguration;
+import io.github.loadup.components.asyncresult.local.autoconfigure.LocalAsyncResultAutoConfiguration;
+import io.github.loadup.components.asyncresult.redis.autoconfigure.RedisAsyncResultAutoConfiguration;
+import io.github.loadup.components.runtime.json.autoconfigure.JsonAutoConfiguration;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;

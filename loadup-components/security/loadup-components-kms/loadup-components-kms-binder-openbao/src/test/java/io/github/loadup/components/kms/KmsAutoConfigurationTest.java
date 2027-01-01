@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import io.github.loadup.components.kms.autoconfigure.KmsAutoConfiguration;
 import java.net.URI;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;

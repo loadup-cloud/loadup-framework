@@ -33,7 +33,7 @@ import io.github.loadup.components.captcha.CaptchaProvider;
 import io.github.loadup.components.captcha.tianai.TianaiCaptchaProperties;
 import io.github.loadup.components.captcha.tianai.TianaiCaptchaProvider;
 import io.github.loadup.components.captcha.tianai.autoconfigure.TianaiCaptchaAutoConfiguration;
-import io.github.loadup.components.runtime.json.JsonAutoConfiguration;
+import io.github.loadup.components.runtime.json.autoconfigure.JsonAutoConfiguration;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;

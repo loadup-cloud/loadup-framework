@@ -22,7 +22,7 @@ import io.github.loadup.components.cache.LoadupCacheProperties;
 import io.github.loadup.components.cache.autoconfigure.LoadupCacheAutoConfiguration;
 import io.github.loadup.components.cache.redis.RandomTtlFunction;
 import io.github.loadup.components.cache.redis.autoconfigure.RedisCacheAutoConfiguration;
-import io.github.loadup.components.runtime.json.JsonAutoConfiguration;
+import io.github.loadup.components.runtime.json.autoconfigure.JsonAutoConfiguration;
 import java.time.Duration;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.Test;

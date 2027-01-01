@@ -46,6 +46,11 @@ public record LockProperties(
         }
     }
 
+    /** Validates the namespace before creating a managed Redisson client. */
+    public void validateNamespace() {
+        LockKey.required(namespace, "namespace", 128);
+    }
+
     public LockOptions options() {
         return new LockOptions(waitTimeout, leaseMode, leaseTime);
     }

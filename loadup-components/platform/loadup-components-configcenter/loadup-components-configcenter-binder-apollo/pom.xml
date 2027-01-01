@@ -11,6 +11,9 @@
     <artifactId>loadup-components-configcenter-binder-apollo</artifactId>
     <name>LoadUp Components ConfigCenter Binder Apollo</name>
     <description>Apollo configuration queries, subscriptions and Portal publishing.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

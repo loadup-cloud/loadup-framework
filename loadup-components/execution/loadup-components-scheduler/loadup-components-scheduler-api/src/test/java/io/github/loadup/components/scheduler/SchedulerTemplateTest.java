@@ -30,6 +30,7 @@ import io.github.loadup.commons.context.ContextHolder;
 import io.github.loadup.commons.context.ContextKey;
 import io.github.loadup.commons.context.ExecutionContext;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.scheduler.autoconfigure.SchedulerAutoConfiguration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;

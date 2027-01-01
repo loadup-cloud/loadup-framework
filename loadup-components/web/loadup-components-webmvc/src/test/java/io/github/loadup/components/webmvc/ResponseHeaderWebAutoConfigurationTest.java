@@ -17,6 +17,7 @@ package io.github.loadup.components.webmvc;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.loadup.components.webmvc.autoconfigure.ResponseHeaderWebAutoConfiguration;
 import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

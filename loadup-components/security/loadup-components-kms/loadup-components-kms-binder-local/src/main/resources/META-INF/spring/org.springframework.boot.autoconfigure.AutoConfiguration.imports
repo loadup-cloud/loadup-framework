@@ -1,2 +1,2 @@
-io.github.loadup.components.kms.LocalKmsAutoConfiguration
-io.github.loadup.components.kms.LocalKmsSecretAutoConfiguration
+io.github.loadup.components.kms.autoconfigure.LocalKmsAutoConfiguration
+io.github.loadup.components.kms.autoconfigure.LocalKmsSecretAutoConfiguration

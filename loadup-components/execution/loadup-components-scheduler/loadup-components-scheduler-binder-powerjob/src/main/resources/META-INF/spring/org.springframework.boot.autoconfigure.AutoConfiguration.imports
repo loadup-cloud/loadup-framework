@@ -1,2 +1,2 @@
-io.github.loadup.components.scheduler.powerjob.PowerJobSchedulerAutoConfiguration
-io.github.loadup.components.scheduler.powerjob.LoadUpPowerJobAutoConfiguration
+io.github.loadup.components.scheduler.powerjob.autoconfigure.PowerJobSchedulerAutoConfiguration
+io.github.loadup.components.scheduler.powerjob.autoconfigure.LoadUpPowerJobAutoConfiguration

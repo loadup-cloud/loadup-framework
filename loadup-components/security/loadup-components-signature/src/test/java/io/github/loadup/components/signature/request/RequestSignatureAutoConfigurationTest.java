@@ -19,7 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import io.github.loadup.components.kms.KmsTemplate;
-import io.github.loadup.components.runtime.time.ClockAutoConfiguration;
+import io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration;
+import io.github.loadup.components.signature.request.autoconfigure.RequestSignatureAutoConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.boot.autoconfigure.AutoConfiguration;

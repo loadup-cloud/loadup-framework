@@ -30,6 +30,8 @@ public final class DigestLog implements AutoCloseable {
             "(?i).*?(password|passwd|token|secret|credential|authorization|cookie|key|signature|codeValue|otp|captcha|verificationCode|paymentCode|authCode|smsCode|verifyCode|securityCode|accessCode|inputRef|accountScopeHash|card|cvv|pin|payload|body|originalMessage|rawMessage|interaction|raw|phone|mobile|email|identityNumber).*");
     private static final Pattern BUSINESS_ID = Pattern.compile("[a-zA-Z0-9_.:-]{1,64}");
     private final Map<String, String> saved = new LinkedHashMap<>();
+    private Map<String, String> inheritedIds;
+    private boolean ambiguousIds;
     private final DigestLog previous = CURRENT.get();
     private final Map<String, Object> fields = new LinkedHashMap<>();
     private final Map<String, Object> request = new LinkedHashMap<>();
@@ -100,6 +102,19 @@ public final class DigestLog implements AutoCloseable {
         return this;
     }
 
+    // Only inherit a single unambiguous pair. Never extend a child MDC scope.
+    private void inheritIds(DigestLog child) {
+        if (ambiguousIds || child.saved.isEmpty()) return;
+        Map<String, String> ids = new LinkedHashMap<>();
+        child.saved.keySet().forEach(key -> ids.put(key, (String) child.fields.get(key)));
+        if (inheritedIds != null && !inheritedIds.equals(ids)) {
+            ambiguousIds = true;
+            inheritedIds = null;
+        } else {
+            inheritedIds = ids;
+        }
+    }
+
     public void result(String outcome, String code) {
         this.outcome = outcome;
         this.code = code;
@@ -115,6 +130,9 @@ public final class DigestLog implements AutoCloseable {
         if (previous == null) CURRENT.remove();
         else CURRENT.set(previous);
         try {
+            if (inheritedIds != null && !fields.containsKey("orderId") && !fields.containsKey("paymentId")) {
+                fields.putAll(inheritedIds);
+            }
             fields.put("elapsedMs", TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started));
             fields.put("outcome", outcome);
             fields.put("code", code);
@@ -134,11 +152,10 @@ public final class DigestLog implements AutoCloseable {
             saved.forEach((key, value) -> {
                 if (value == null) MDC.remove(key);
                 else MDC.put(key, value);
-                // Only the enclosing request summary may inherit a completed service's business IDs.
-                if (previous != null && "web".equals(previous.fields.get("component"))) {
-                    previous.field(key, fields.get(key));
-                }
             });
+            if (previous != null && "web".equals(previous.fields.get("component"))) {
+                previous.inheritIds(this);
+            }
         }
     }
 }

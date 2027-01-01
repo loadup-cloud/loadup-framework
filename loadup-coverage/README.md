@@ -41,8 +41,7 @@ CI 归档上述报告、原始 unit / IT exec 及 Surefire/Failsafe 报告。完
 ## 新增模块或测试
 
 1. 有生产源码的组件 jar 在自己的 POM 添加 `loadup.coverage.skip=false`；纯测试模块不添加。
-   `loadup-components-kms-api`、`loadup-components-http`、`loadup-components-webmvc` 也按当前要求临时设为 `true`，
-   跳过覆盖率门禁，仍收集测试执行数据和报告；恢复时将各模块的 `loadup.coverage.skip` 改回 `false`。
+   目前 48 个含主源码的组件 jar 均启用检查，包含 Testcontainers 支持库、HTTP、WebMVC 和 KMS API。门禁配置不能证明实际覆盖率达标。
 2. 在本模块 POM 添加组件依赖，生产 jar 使用默认 compile scope，纯测试模块使用 test scope。版本由框架 BOM 管理。
 3. 测试按 Surefire/Failsafe 的命名规则放置，无需登记执行文件。新增或迁移测试时，校验自动检查所在组件
    `target` 下的 `jacoco-unit.exec` 或 `jacoco-it.exec`。

@@ -18,7 +18,11 @@ package io.github.loadup.components.http;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.sun.net.httpserver.HttpServer;
+import io.github.loadup.commons.log.LogUtil;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.InetSocketAddress;
 import java.net.URI;
@@ -168,6 +172,30 @@ class HttpServiceClientsTest {
                         .timer()
                         .count())
                 .isEqualTo(1L);
+    }
+
+    @Test
+    void proxyCapturesStatusEvenWhenDecodingOrRemoteStatusFails() {
+        var logger = (Logger) LogUtil.getLogger(HttpTemplate.class);
+        var appender = new ListAppender<ILoggingEvent>();
+        appender.start();
+        logger.addAppender(appender);
+        try {
+            var client = http.serviceClient("target", Service.class);
+            assertThat(appender.list).noneMatch(event -> "Execution summary".equals(event.getFormattedMessage()));
+            assertThatThrownBy(() -> http.withDeadline(Duration.ofSeconds(3), client::fail))
+                    .isInstanceOf(HttpCallException.class);
+            assertThatThrownBy(client::invalidJson).isInstanceOf(HttpCallException.class);
+            assertThat(appender.list.stream()
+                            .filter(event -> "Execution summary".equals(event.getFormattedMessage()))
+                            .flatMap(event -> event.getKeyValuePairs().stream())
+                            .filter(pair -> "httpStatus".equals(pair.key))
+                            .map(pair -> pair.value))
+                    .containsExactly(503, 200);
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
     }
 
     @Test

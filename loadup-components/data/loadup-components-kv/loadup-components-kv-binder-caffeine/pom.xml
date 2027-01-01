@@ -10,6 +10,9 @@
     <artifactId>loadup-components-kv-binder-caffeine</artifactId>
     <name>LoadUp Components Cache Binder Caffeine</name>
     <description>Caffeine backend for local Spring Cache storage.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

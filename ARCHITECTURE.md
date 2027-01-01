@@ -21,6 +21,8 @@ flowchart TD
 
 ## 组件划分与装配
 
+Spring Boot 通过各工件的 `AutoConfiguration.imports` 发现 `autoconfigure` 包中的入口。显式引用自动配置类的宿主需同步更新 import、排除列表及排序类名。涉及包内实现的入口用 `@Import` 加载 Bean 定义，避免将内部实现开放给宿主。
+
 Commons 提供执行上下文、DTO、错误码、JSON、日志、脱敏和工具。Runtime 负责将共享 Clock 等能力装配到 Spring Boot。Components
 按数据、安全、Web、集成、可靠性、执行和平台划分。可替换后端的技术组件通过 API 和 binder 发布，业务模块按需引入公开契约与 Web
 适配工件。

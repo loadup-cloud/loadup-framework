@@ -10,6 +10,9 @@
     <artifactId>loadup-components-kms-binder-aliyun</artifactId>
     <name>LoadUp Components KMS Binder Aliyun</name>
     <description>Aliyun KMS provider integration for the LoadUp KMS component.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>

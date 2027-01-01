@@ -24,7 +24,7 @@ import org.springframework.core.env.Environment;
 public final class PowerJobAutoConfigurationFilter implements AutoConfigurationImportFilter, EnvironmentAware {
     private static final String NATIVE_WORKER = "tech.powerjob.worker.autoconfigure.PowerJobAutoConfiguration";
     private static final String NATIVE_INTEGRATION =
-            "io.github.loadup.components.scheduler.powerjob.LoadUpPowerJobAutoConfiguration";
+            "io.github.loadup.components.scheduler.powerjob.autoconfigure.LoadUpPowerJobAutoConfiguration";
 
     private Environment environment;
 

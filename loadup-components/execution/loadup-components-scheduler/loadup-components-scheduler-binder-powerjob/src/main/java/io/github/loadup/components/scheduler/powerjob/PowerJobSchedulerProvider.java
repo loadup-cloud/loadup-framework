@@ -27,7 +27,8 @@ import tech.powerjob.worker.core.processor.sdk.BasicProcessor;
 
 /** Scheduler provider backed by PowerJob. */
 public class PowerJobSchedulerProvider implements SchedulerProvider, BasicProcessor {
-    static final String PROCESSOR_NAME = "loadupSchedulerProcessor";
+    /** Stable worker bean name referenced by managed jobs. */
+    public static final String PROCESSOR_NAME = "loadupSchedulerProcessor";
 
     private final PowerJobScheduleRegistry registry;
     private volatile TaskTrigger trigger;

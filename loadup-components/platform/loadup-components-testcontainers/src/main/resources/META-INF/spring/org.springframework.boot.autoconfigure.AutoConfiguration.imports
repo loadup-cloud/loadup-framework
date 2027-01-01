@@ -1,1 +1,1 @@
-io.github.loadup.components.testcontainers.config.TestContainersAutoConfiguration
+io.github.loadup.components.testcontainers.autoconfigure.TestContainersAutoConfiguration

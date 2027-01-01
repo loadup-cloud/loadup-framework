@@ -25,6 +25,7 @@ import io.github.loadup.commons.context.ContextHolder;
 import io.github.loadup.commons.context.ContextKey;
 import io.github.loadup.commons.context.ExecutionContext;
 import io.github.loadup.commons.error.CommonException;
+import io.github.loadup.components.scheduler.powerjob.autoconfigure.LoadUpPowerJobAutoConfiguration;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationHandler;
 import io.micrometer.observation.ObservationRegistry;

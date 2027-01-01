@@ -18,6 +18,8 @@ package io.github.loadup.components.kms;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.loadup.components.kms.autoconfigure.LocalKmsAutoConfiguration;
+import io.github.loadup.components.kms.autoconfigure.LocalKmsSecretAutoConfiguration;
 import io.github.loadup.components.kms.keystore.KeyStoreKmsSecretManager;
 import java.nio.file.Files;
 import java.nio.file.Path;

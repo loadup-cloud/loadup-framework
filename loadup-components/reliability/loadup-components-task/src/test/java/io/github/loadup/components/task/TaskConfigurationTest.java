@@ -26,9 +26,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.database.id.IdGenerator;
-import io.github.loadup.components.scheduler.SchedulerAutoConfiguration;
 import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.github.loadup.components.scheduler.TaskSchedule;
+import io.github.loadup.components.scheduler.autoconfigure.SchedulerAutoConfiguration;
+import io.github.loadup.components.task.autoconfigure.TaskAutoConfiguration;
 import io.micrometer.core.instrument.Tags;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;

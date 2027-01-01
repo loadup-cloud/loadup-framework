@@ -10,6 +10,9 @@
     <artifactId>loadup-components-dfs-api</artifactId>
     <name>LoadUp Components DFS API</name>
     <description>File storage operations and metadata types.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

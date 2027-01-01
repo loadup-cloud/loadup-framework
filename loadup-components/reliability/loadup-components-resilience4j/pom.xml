@@ -11,6 +11,9 @@
     <artifactId>loadup-components-resilience4j</artifactId>
     <name>LoadUp Components Resilience4j</name>
     <description>Resilience4j integration, Spring AOP advice and Micrometer metrics.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <!-- Spring 6 integration: aspects + common configuration properties (no Boot 3 starter) -->

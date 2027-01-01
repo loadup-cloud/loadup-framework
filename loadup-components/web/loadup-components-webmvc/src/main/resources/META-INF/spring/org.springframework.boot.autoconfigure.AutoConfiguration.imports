@@ -1,4 +1,4 @@
-io.github.loadup.components.webmvc.LoadUpWebMvcAutoConfiguration
-io.github.loadup.components.webmvc.ResponseHeaderWebAutoConfiguration
-io.github.loadup.components.webmvc.DeploymentCodeWebAutoConfiguration
-io.github.loadup.components.webmvc.FallbackSecurityWebAutoConfiguration
+io.github.loadup.components.webmvc.autoconfigure.LoadUpWebMvcAutoConfiguration
+io.github.loadup.components.webmvc.autoconfigure.ResponseHeaderWebAutoConfiguration
+io.github.loadup.components.webmvc.autoconfigure.DeploymentCodeWebAutoConfiguration
+io.github.loadup.components.webmvc.autoconfigure.FallbackSecurityWebAutoConfiguration

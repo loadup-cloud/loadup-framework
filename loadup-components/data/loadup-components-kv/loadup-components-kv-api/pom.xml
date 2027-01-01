@@ -10,6 +10,9 @@
     <artifactId>loadup-components-kv-api</artifactId>
     <name>LoadUp Components Cache API</name>
     <description>Spring Cache integration contracts and cache policy configuration.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

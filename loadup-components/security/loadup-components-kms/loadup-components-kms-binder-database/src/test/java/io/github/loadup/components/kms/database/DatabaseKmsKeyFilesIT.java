@@ -258,7 +258,7 @@ class DatabaseKmsKeyFilesIT {
     @Test
     void localBinderAutoConfigurationIsAbsentFromTheClasspath() {
         assertThat(ClassUtils.isPresent(
-                        "io.github.loadup.components.kms.LocalKmsAutoConfiguration",
+                        "io.github.loadup.components.kms.autoconfigure.LocalKmsAutoConfiguration",
                         getClass().getClassLoader()))
                 .isFalse();
     }

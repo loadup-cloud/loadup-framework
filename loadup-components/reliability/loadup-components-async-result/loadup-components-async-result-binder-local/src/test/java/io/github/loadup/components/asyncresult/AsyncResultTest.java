@@ -291,6 +291,29 @@ class AsyncResultTest {
     }
 
     @Test
+    void completionMetricFailureDoesNotInvalidateAnAcceptedReply() {
+        var registry = new SimpleMeterRegistry();
+        try (var provider = new LocalAsyncResultProvider(5);
+                var template = new DefaultAsyncResultTemplate(
+                        provider,
+                        settings(5, Duration.ofSeconds(2)),
+                        JsonMapper.builder().build(),
+                        registry)) {
+            registry.config().onMeterAdded(meter -> {
+                if ("loadup.async_result.completions".equals(meter.getId().getName())) {
+                    throw new IllegalStateException("meter");
+                }
+            });
+            var key = LocalAsyncResultProviderTest.key();
+            provider.register(key, "owner", Duration.ofMinutes(1));
+            assertThat(template.complete(key, "value")).isEqualTo(AsyncCompletionStatus.ACCEPTED);
+            assertThat(provider.find(key)).isPresent();
+        } finally {
+            registry.close();
+        }
+    }
+
+    @Test
     void backendRegistrationAndCompletionFailuresAreClassified() {
         var provider = mock(AsyncResultProvider.class);
         when(provider.subscribe(anyString(), any())).thenReturn(() -> {});

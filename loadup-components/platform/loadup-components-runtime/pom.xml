@@ -10,6 +10,9 @@
     <artifactId>loadup-components-runtime</artifactId>
     <name>LoadUp Components Runtime</name>
     <description>Spring Boot assembly for shared clocks, logging, JSON and constructor-injected mapping conventions.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.loadup-cloud</groupId>

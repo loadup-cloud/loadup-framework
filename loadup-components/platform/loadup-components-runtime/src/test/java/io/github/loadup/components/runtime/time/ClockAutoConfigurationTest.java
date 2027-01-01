@@ -18,6 +18,7 @@ package io.github.loadup.components.runtime.time;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
+import io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;

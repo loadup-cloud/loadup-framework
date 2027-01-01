@@ -616,6 +616,32 @@ class HttpTemplateTest {
     }
 
     @Test
+    void failingTimerDoesNotChangeTheRemoteResult() {
+        metrics.config().onMeterAdded(meter -> {
+            if ("loadup.http.calls".equals(meter.getId().getName())) throw new IllegalStateException("meter");
+        });
+        var response = http.exchange("test", "echo", new HttpCall(null, null, null, "ok"));
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(calls).hasValue(1);
+    }
+
+    @Test
+    void malformedSuccessResponseCountsAsOneFailedCall() {
+        var call = new HttpCall(null, null, null, "invalid-json");
+        assertThatThrownBy(() -> http.exchange("test", "echo", call, Map.class))
+                .isInstanceOfSatisfying(
+                        HttpCallException.class,
+                        failure -> assertThat(failure.getKind()).isEqualTo(HttpCallException.Kind.RESPONSE_DECODING));
+        assertThat(metrics.get("loadup.http.calls")
+                        .tags("client", "test", "operation", "echo", "outcome", "failure")
+                        .timer()
+                        .count())
+                .isOne();
+        assertThat(metrics.find("loadup.http.calls").tag("outcome", "success").timer())
+                .isNull();
+    }
+
+    @Test
     void emptyTypedResponseIsNullAndMalformedJsonHasSafeClassification() {
         assertThat(http.exchange("test", "redirect", HttpCall.empty(), Map.class)
                         .getBody())

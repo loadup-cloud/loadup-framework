@@ -19,8 +19,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.loadup.commons.json.JsonUtil;
 import io.github.loadup.components.runtime.context.ApplicationContextUtils;
-import io.github.loadup.components.runtime.context.RuntimeContextAutoConfiguration;
-import io.github.loadup.components.runtime.json.JsonAutoConfiguration;
+import io.github.loadup.components.runtime.context.autoconfigure.RuntimeContextAutoConfiguration;
+import io.github.loadup.components.runtime.json.autoconfigure.JsonAutoConfiguration;
 import java.time.LocalDate;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -47,10 +47,15 @@ class RuntimeAssemblyTest {
     @Test
     void registersTheContextUtilityWithoutComponentScanning() {
         new ApplicationContextRunner()
+                .withBean("sampleImpl", String.class, () -> "value")
                 .withConfiguration(AutoConfigurations.of(RuntimeContextAutoConfiguration.class))
                 .run(context -> {
                     assertThat(context).hasSingleBean(ApplicationContextUtils.class);
                     assertThat(ApplicationContextUtils.getEnvironment()).isSameAs(context.getEnvironment());
+                    assertThat(ApplicationContextUtils.getBean("sample")).isEqualTo("value");
+                    assertThat(ApplicationContextUtils.getBean("sample", String.class))
+                            .isEqualTo("value");
                 });
+        assertThat(ApplicationContextUtils.getApplicationContext()).isNull();
     }
 }

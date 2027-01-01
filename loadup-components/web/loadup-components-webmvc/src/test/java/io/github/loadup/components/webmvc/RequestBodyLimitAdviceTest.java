@@ -142,8 +142,7 @@ class RequestBodyLimitAdviceTest {
 
     @Test
     void sdkIsOptInAndRejectsInvalidLimitsAtStartup() {
-        var context = new ApplicationContextRunner()
-                .withUserConfiguration(LoadUpWebMvcAutoConfiguration.RequestBodyLimits.class);
+        var context = new ApplicationContextRunner().withUserConfiguration(LoadUpWebMvcBeans.RequestBodyLimits.class);
         context.run(application -> assertThat(application).doesNotHaveBean(RequestBodyLimitAdvice.class));
         context.withPropertyValues("loadup.webmvc.request-body.max-size=1MB").run(application -> {
             assertThat(application).hasSingleBean(RequestBodyLimitAdvice.class);

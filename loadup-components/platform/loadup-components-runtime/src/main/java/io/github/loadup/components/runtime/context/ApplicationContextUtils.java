@@ -15,20 +15,22 @@
  */
 package io.github.loadup.components.runtime.context;
 
-import java.util.Objects;
+import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.DisposableBean;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.core.env.Environment;
 
 /** Exposes the application context to framework code. */
-public class ApplicationContextUtils implements ApplicationContextAware {
+public class ApplicationContextUtils implements ApplicationContextAware, DisposableBean {
 
-    private static ApplicationContext applicationContext;
+    private static final AtomicReference<ApplicationContext> CURRENT = new AtomicReference<>();
+    private ApplicationContext owner;
 
     public static ApplicationContext getApplicationContext() {
-        return applicationContext;
+        return CURRENT.get();
     }
 
     /**
@@ -36,61 +38,75 @@ public class ApplicationContextUtils implements ApplicationContextAware {
      */
     @Override
     public void setApplicationContext(ApplicationContext applicationContext) throws BeansException {
-        ApplicationContextUtils.applicationContext = applicationContext;
+        owner = applicationContext;
+        CURRENT.set(applicationContext);
+    }
+
+    @Override
+    public void destroy() {
+        CURRENT.compareAndSet(owner, null);
+        owner = null;
+    }
+
+    private static ApplicationContext current() {
+        ApplicationContext context = CURRENT.get();
+        if (context == null) throw new IllegalStateException("No active application context");
+        return context;
+    }
+
+    private static String beanName(ApplicationContext context, String name) {
+        if (!name.endsWith("Impl") && !context.containsBean(name) && context.containsBean(name + "Impl")) {
+            return name + "Impl";
+        }
+        return name;
     }
 
     public static Environment getEnvironment() {
-        return applicationContext.getEnvironment();
+        return current().getEnvironment();
     }
 
     /**
      * @throws BeansException
      */
     public static Object getBean(String name) throws BeansException {
-        Object bean = applicationContext.getBean(name);
-        if (Objects.isNull(bean) && !name.endsWith("Impl")) {
-            bean = applicationContext.getBean(name + "Impl");
-        }
-        return bean;
+        var context = current();
+        return context.getBean(beanName(context, name));
     }
 
     public static String[] getBeanDefinitionNames() {
-        return applicationContext.getBeanDefinitionNames();
+        return current().getBeanDefinitionNames();
     }
 
     /**
      * @throws BeansException
      */
     public static <T> T getBean(String name, Class<T> requiredType) throws BeansException {
-        T bean = applicationContext.getBean(name, requiredType);
-        if (Objects.isNull(bean) && !name.endsWith("Impl")) {
-            bean = applicationContext.getBean(name + "Impl", requiredType);
-        }
-        return bean;
+        var context = current();
+        return context.getBean(beanName(context, name), requiredType);
     }
 
     public static boolean containsBean(String name) {
-        return applicationContext.containsBean(name);
+        return current().containsBean(name);
     }
 
     /**
      * @throws NoSuchBeanDefinitionException
      */
     public static boolean isSingleton(String name) throws NoSuchBeanDefinitionException {
-        return applicationContext.isSingleton(name);
+        return current().isSingleton(name);
     }
 
     /**
      * @throws NoSuchBeanDefinitionException
      */
     public static Class<?> getType(String name) throws NoSuchBeanDefinitionException {
-        return applicationContext.getType(name);
+        return current().getType(name);
     }
 
     /**
      * @throws NoSuchBeanDefinitionException
      */
     public static String[] getAliases(String name) throws NoSuchBeanDefinitionException {
-        return applicationContext.getAliases(name);
+        return current().getAliases(name);
     }
 }

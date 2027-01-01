@@ -1,1 +1,1 @@
-io.github.loadup.components.authorization.config.AuthorizationAutoConfiguration
+io.github.loadup.components.authorization.autoconfigure.AuthorizationAutoConfiguration

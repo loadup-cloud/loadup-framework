@@ -12,6 +12,9 @@
     <artifactId>loadup-components-authorization</artifactId>
     <name>LoadUp Components Authorization</name>
     <description>Spring Security method authorization and access decision integration.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

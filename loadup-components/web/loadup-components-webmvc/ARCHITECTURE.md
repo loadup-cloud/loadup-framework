@@ -26,8 +26,8 @@ WebMVC 通过 commons-error 的 `TechnicalResultCode` 识别依赖故障，无�
 
 主要入口文件：
 
-- [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/LoadUpWebMvcAutoConfiguration.java)
-- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/ResponseHeaderWebAutoConfiguration.java)
+- [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/autoconfigure/LoadUpWebMvcAutoConfiguration.java)
+- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/autoconfigure/ResponseHeaderWebAutoConfiguration.java)
 - [`ResponseHeaderFilter`](src/main/java/io/github/loadup/components/webmvc/ResponseHeaderFilter.java)
 - [`ResponseHeaderProperties`](src/main/java/io/github/loadup/components/webmvc/ResponseHeaderProperties.java)
 - [`ApiErrorController`](src/main/java/io/github/loadup/components/webmvc/ApiErrorController.java)
@@ -66,13 +66,13 @@ HTTP 状态并输出 `ServiceResult`，其他错误映射 HTTP 200 失败态；�
 
 ## 装配规则
 
-- [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/LoadUpWebMvcAutoConfiguration.java)
+- [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/autoconfigure/LoadUpWebMvcAutoConfiguration.java)
   是自动配置入口。
     - `@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)`
     - `@ConditionalOnMissingBean(ApiResponseAdvice.class)`
     - `@ConditionalOnMissingBean(ErrorController.class)`
 
-- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/ResponseHeaderWebAutoConfiguration.java)
+- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/autoconfigure/ResponseHeaderWebAutoConfiguration.java)
   仅在 Servlet 应用注册 `ResponseHeaderFilter`，绑定 `loadup.webmvc.response-headers`；未配置规则时不写入任何响应头。
 
 集成方式与配置示例见 [README.md](README.md)。

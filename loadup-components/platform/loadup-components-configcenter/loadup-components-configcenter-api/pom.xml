@@ -11,6 +11,9 @@
     <artifactId>loadup-components-configcenter-api</artifactId>
     <name>LoadUp Components ConfigCenter API</name>
     <description>Configuration access, change listeners and provider contracts.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

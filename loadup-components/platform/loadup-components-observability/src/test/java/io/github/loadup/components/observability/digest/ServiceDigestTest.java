@@ -29,6 +29,7 @@ import io.github.loadup.commons.json.DiagnosticHidden;
 import io.github.loadup.commons.log.DigestLog;
 import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.commons.log.annotation.ServiceDigest;
+import io.github.loadup.components.observability.digest.autoconfigure.ServiceDigestAutoConfiguration;
 import java.io.IOException;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
@@ -110,7 +111,20 @@ class ServiceDigestTest {
             assertThat(AopUtils.isAopProxy(context.getBean(UnmarkedService.class)))
                     .isFalse();
             assertThat(appender.events).hasSize(1);
-            assertThat(appender.events.peek().getFormattedMessage()).contains("tracked()");
+            assertThat(appender.events.peek().getKeyValuePairs())
+                    .anyMatch(pair -> "method".equals(pair.key) && "tracked".equals(pair.value));
+        });
+    }
+
+    @Test
+    void systemCodeIsNeverReportedAsBusinessRejection() {
+        runner.run(context -> {
+            var failure = new CommonException(CommonResultCodeEnum.SYS_ERROR);
+            assertThatThrownBy(() -> context.getBean(WholeService.class).fail(failure))
+                    .isSameAs(failure);
+            var event = appender.events.element();
+            assertThat(event.getLevel()).isEqualTo(Level.ERROR);
+            assertThat(event.getKeyValuePairs()).anyMatch(pair -> "SYS_FAILURE".equals(pair.value));
         });
     }
 
@@ -320,6 +334,39 @@ class ServiceDigestTest {
             assertThat(MDC.get("paymentId")).isNull();
             assertThat(MDC.get("traceId")).isEqualTo("test-trace");
         }
+    }
+
+    @Test
+    void webSummaryCanRetainOneOrderWithoutChangingMdc() {
+        try (var web = DigestLog.open(ServiceDigestInterceptor.class, "web", "single")) {
+            try (var service = DigestLog.open(ServiceDigestInterceptor.class, "service", "query")) {
+                DigestLog.request("orderId", "ORD01");
+                service.success();
+            }
+            assertThat(MDC.get("orderId")).isNull();
+            web.success();
+        }
+        assertThat(List.copyOf(appender.events).getLast().getKeyValuePairs())
+                .anyMatch(pair -> "orderId".equals(pair.key) && "ORD01".equals(pair.value));
+    }
+
+    @Test
+    void webSummaryDoesNotMixDifferentCallsOrExtendTheirMdcScope() {
+        try (var web = DigestLog.open(ServiceDigestInterceptor.class, "web", "batch")) {
+            try (var first = DigestLog.open(ServiceDigestInterceptor.class, "service", "first")) {
+                DigestLog.request("orderId", "ORD01");
+                first.success();
+            }
+            assertThat(MDC.get("orderId")).isNull();
+            try (var second = DigestLog.open(ServiceDigestInterceptor.class, "service", "second")) {
+                DigestLog.response("paymentId", "PAY02");
+                second.result("SYS_FAILURE", "FAILED");
+            }
+            assertThat(MDC.get("paymentId")).isNull();
+            web.success();
+        }
+        assertThat(List.copyOf(appender.events).getLast().getKeyValuePairs())
+                .noneMatch(pair -> "orderId".equals(pair.key) || "paymentId".equals(pair.key));
     }
 
     @Test

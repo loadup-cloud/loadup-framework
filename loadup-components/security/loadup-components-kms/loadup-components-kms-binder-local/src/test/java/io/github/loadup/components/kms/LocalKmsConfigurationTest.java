@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 
+import io.github.loadup.components.kms.autoconfigure.LocalKmsAutoConfiguration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;

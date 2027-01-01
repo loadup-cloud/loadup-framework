@@ -1,3 +1,3 @@
-io.github.loadup.components.signature.config.SignatureAutoConfiguration
+io.github.loadup.components.signature.autoconfigure.SignatureAutoConfiguration
 
-io.github.loadup.components.signature.request.RequestSignatureAutoConfiguration
+io.github.loadup.components.signature.request.autoconfigure.RequestSignatureAutoConfiguration

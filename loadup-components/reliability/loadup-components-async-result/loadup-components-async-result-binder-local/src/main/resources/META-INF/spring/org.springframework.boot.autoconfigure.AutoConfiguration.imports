@@ -1,1 +1,1 @@
-io.github.loadup.components.asyncresult.local.LocalAsyncResultAutoConfiguration
+io.github.loadup.components.asyncresult.local.autoconfigure.LocalAsyncResultAutoConfiguration

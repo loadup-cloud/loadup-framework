@@ -65,8 +65,17 @@ public class DefaultConfigCenterTemplate implements ConfigCenterTemplate {
     @Override
     public synchronized void removeListener(String key) {
         List<Runnable> subscriptions = listeners.remove(key);
-        if (subscriptions != null) {
-            subscriptions.forEach(Runnable::run);
+        if (subscriptions == null) return;
+        RuntimeException first = null;
+        for (Runnable unsubscribe : subscriptions) {
+            try {
+                unsubscribe.run();
+            } catch (RuntimeException failure) {
+                listeners.computeIfAbsent(key, ignored -> new ArrayList<>()).add(unsubscribe);
+                if (first == null) first = failure;
+                else if (first != failure) first.addSuppressed(failure);
+            }
         }
+        if (first != null) throw first;
     }
 }

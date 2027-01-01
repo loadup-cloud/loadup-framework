@@ -18,6 +18,7 @@ package io.github.loadup.components.runtime.deployment;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.loadup.components.runtime.deployment.autoconfigure.DeploymentAutoConfiguration;
 import java.util.Objects;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

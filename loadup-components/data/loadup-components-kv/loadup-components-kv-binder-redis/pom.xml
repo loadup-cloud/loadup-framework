@@ -10,6 +10,9 @@
     <artifactId>loadup-components-kv-binder-redis</artifactId>
     <name>LoadUp Components Cache Binder Redis</name>
     <description>Redis backend for shared Spring Cache storage.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

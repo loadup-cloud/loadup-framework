@@ -1,1 +1,1 @@
-io.github.loadup.components.scheduler.local.LocalSchedulerAutoConfiguration
+io.github.loadup.components.scheduler.local.autoconfigure.LocalSchedulerAutoConfiguration

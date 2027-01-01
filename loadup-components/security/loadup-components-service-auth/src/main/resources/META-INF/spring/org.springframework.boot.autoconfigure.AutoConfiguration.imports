@@ -1,1 +1,1 @@
-io.github.loadup.components.serviceauth.ServiceAuthAutoConfiguration
+io.github.loadup.components.serviceauth.autoconfigure.ServiceAuthAutoConfiguration

@@ -15,8 +15,10 @@
  */
 package io.github.loadup.components.observability.digest;
 
+import io.github.loadup.commons.enums.CommonResultCodeEnum;
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.commons.log.DigestLog;
+import io.github.loadup.commons.result.TechnicalResultCode;
 import java.lang.reflect.Method;
 import java.util.concurrent.ConcurrentHashMap;
 import org.aopalliance.intercept.MethodInterceptor;
@@ -49,7 +51,10 @@ final class ServiceDigestInterceptor implements MethodInterceptor {
             } catch (Throwable failure) {
                 log.field("exceptionType", failure.getClass().getSimpleName());
                 if (failure instanceof CommonException business && business.getResultCode() != null) {
-                    log.result("BIZ_FAILURE", business.getResultCode().getCode());
+                    var code = business.getResultCode();
+                    boolean technical = code instanceof TechnicalResultCode
+                            || CommonResultCodeEnum.SYS_ERROR.getCode().equals(code.getCode());
+                    log.result(technical ? "SYS_FAILURE" : "BIZ_FAILURE", code.getCode());
                 }
                 throw failure;
             }

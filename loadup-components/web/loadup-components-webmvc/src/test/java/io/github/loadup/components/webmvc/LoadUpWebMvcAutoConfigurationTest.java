@@ -20,6 +20,7 @@ import static org.mockito.Mockito.mock;
 
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
+import io.github.loadup.components.webmvc.autoconfigure.LoadUpWebMvcAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import jakarta.servlet.DispatcherType;
 import org.junit.jupiter.api.Test;
@@ -44,10 +45,12 @@ class LoadUpWebMvcAutoConfigurationTest {
                         InternalApiAutoConfiguration.class,
                         LoadUpWebMvcAutoConfiguration.class,
                         WebMvcAutoConfiguration.class))
+                .withPropertyValues("loadup.webmvc.request-body.max-size=1MB")
                 .withBean(ErrorAttributes.class, () -> mock(ErrorAttributes.class))
                 .withBean(ApiResultMetrics.class, () -> new ApiResultMetrics(new SimpleMeterRegistry()))
                 .run(context -> {
                     assertThat(context).hasNotFailed();
+                    assertThat(context).hasSingleBean(RequestBodyLimitAdvice.class);
                     FilterRegistrationBean<?> registration =
                             context.getBean("loadUpCallDeadlineFilter", FilterRegistrationBean.class);
                     assertThat(registration.getFilter()).isInstanceOf(CallDeadlineFilter.class);

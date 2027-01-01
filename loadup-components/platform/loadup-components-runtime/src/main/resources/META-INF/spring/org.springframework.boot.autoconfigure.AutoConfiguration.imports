@@ -1,6 +1,6 @@
-io.github.loadup.components.runtime.time.ClockAutoConfiguration
-io.github.loadup.components.runtime.logging.LoadupLogAutoConfiguration
-io.github.loadup.components.runtime.json.JsonAutoConfiguration
-io.github.loadup.components.runtime.context.RuntimeContextAutoConfiguration
-io.github.loadup.components.runtime.deployment.DeploymentAutoConfiguration
+io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration
+io.github.loadup.components.runtime.logging.autoconfigure.LoadupLogAutoConfiguration
+io.github.loadup.components.runtime.json.autoconfigure.JsonAutoConfiguration
+io.github.loadup.components.runtime.context.autoconfigure.RuntimeContextAutoConfiguration
+io.github.loadup.components.runtime.deployment.autoconfigure.DeploymentAutoConfiguration
 io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration

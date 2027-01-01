@@ -70,7 +70,8 @@ public final class SchedulerTemplate implements SmartLifecycle {
         this(provider, tasks, schedules, ObservationRegistry.NOOP);
     }
 
-    SchedulerTemplate(
+    /** Creates a scheduler with explicit observation support. */
+    public SchedulerTemplate(
             SchedulerProvider provider,
             List<ScheduledTask> tasks,
             List<TaskSchedule> schedules,

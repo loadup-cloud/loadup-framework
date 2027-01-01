@@ -16,7 +16,7 @@
 package io.github.loadup.components.database.autoconfigure;
 
 import io.github.loadup.components.database.auditing.ClockDateTimeProvider;
-import io.github.loadup.components.runtime.time.ClockAutoConfiguration;
+import io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration;
 import java.time.Clock;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;

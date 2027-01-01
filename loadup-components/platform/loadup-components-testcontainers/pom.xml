@@ -13,6 +13,9 @@
     <packaging>jar</packaging>
     <name>LoadUp Components Testcontainers</name>
     <description>Shared Docker test containers and Spring connection property injection.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

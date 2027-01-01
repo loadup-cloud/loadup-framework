@@ -38,10 +38,10 @@ Controller 不受此规则影响。组件使用 Spring Boot 4 的 `JsonMapperBui
 
 ## 自动装配
 
-- [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/LoadUpWebMvcAutoConfiguration.java)
+- [`LoadUpWebMvcAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/autoconfigure/LoadUpWebMvcAutoConfiguration.java)
 - [`InternalExceptionHandler`](src/main/java/io/github/loadup/components/webmvc/InternalExceptionHandler.java)：把 `@InternalApi` 异常映射为 `ServiceResult` 协议响应。
 - [`ApiErrorController`](src/main/java/io/github/loadup/components/webmvc/ApiErrorController.java)：区分 Web 与内部容器错误响应。
-- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/ResponseHeaderWebAutoConfiguration.java)：仅在 Servlet 应用注册 `ResponseHeaderFilter` 并绑定 `ResponseHeaderProperties`。
+- [`ResponseHeaderWebAutoConfiguration`](src/main/java/io/github/loadup/components/webmvc/autoconfigure/ResponseHeaderWebAutoConfiguration.java)：仅在 Servlet 应用注册 `ResponseHeaderFilter` 并绑定 `ResponseHeaderProperties`。
 
 设计边界与装配路径见 [ARCHITECTURE.md](ARCHITECTURE.md)。
 

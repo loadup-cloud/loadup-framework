@@ -15,7 +15,7 @@
  */
 package io.github.loadup.components.oauth.autoconfigure;
 
-import io.github.loadup.components.authserver.sas.SasAuthServerAutoConfiguration;
+import io.github.loadup.components.authserver.sas.autoconfigure.SasAuthServerAutoConfiguration;
 import io.github.loadup.components.oauth.client.LifecycleRegisteredClientRepository;
 import io.github.loadup.components.oauth.client.OAuthClientManager;
 import io.github.loadup.components.oauth.client.OAuthClientPolicy;
@@ -54,7 +54,7 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
         afterName = {
             "org.springframework.boot.jdbc.autoconfigure.JdbcTemplateAutoConfiguration",
             "org.springframework.boot.jdbc.autoconfigure.DataSourceTransactionManagerAutoConfiguration",
-            "io.github.loadup.components.runtime.time.ClockAutoConfiguration"
+            "io.github.loadup.components.runtime.time.autoconfigure.ClockAutoConfiguration"
         })
 @ConditionalOnClass({JdbcOperations.class, DependsOnDatabaseInitialization.class})
 @ConditionalOnBean(JdbcOperations.class)

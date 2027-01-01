@@ -25,8 +25,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.loadup.components.scheduler.ScheduledTask;
-import io.github.loadup.components.scheduler.SchedulerAutoConfiguration;
 import io.github.loadup.components.scheduler.SchedulerTemplate;
+import io.github.loadup.components.scheduler.autoconfigure.SchedulerAutoConfiguration;
+import io.github.loadup.components.scheduler.local.autoconfigure.LocalSchedulerAutoConfiguration;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;

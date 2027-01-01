@@ -18,7 +18,7 @@ package io.github.loadup.components.authorization;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.loadup.components.authorization.config.AuthorizationAutoConfiguration;
+import io.github.loadup.components.authorization.autoconfigure.AuthorizationAutoConfiguration;
 import io.github.loadup.components.authorization.context.UserContext;
 import io.github.loadup.components.authorization.model.LoadUpUser;
 import java.util.List;

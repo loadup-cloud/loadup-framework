@@ -10,6 +10,9 @@
     <artifactId>loadup-components-dfs-binder-local</artifactId>
     <name>LoadUp Components DFS Binder Local</name>
     <description>Local filesystem file storage.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

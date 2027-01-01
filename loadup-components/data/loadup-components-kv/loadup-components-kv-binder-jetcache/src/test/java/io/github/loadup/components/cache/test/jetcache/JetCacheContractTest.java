@@ -35,7 +35,7 @@ import io.github.loadup.components.cache.jetcache.JetCacheCacheSettings;
 import io.github.loadup.components.cache.jetcache.JetCacheSpringCache;
 import io.github.loadup.components.cache.jetcache.JetCacheSpringCacheManager;
 import io.github.loadup.components.cache.jetcache.autoconfigure.JetCacheCacheAutoConfiguration;
-import io.github.loadup.components.runtime.json.JsonAutoConfiguration;
+import io.github.loadup.components.runtime.json.autoconfigure.JsonAutoConfiguration;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;

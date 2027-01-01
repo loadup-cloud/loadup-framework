@@ -37,6 +37,17 @@ class LoadUpEncoderTest {
     }
 
     @Test
+    void channelRoutingRequiresAnExplicitComponent() {
+        var event = event();
+        event.setLoggerName("example.channel.Adapter");
+        var route = new LogRoute();
+        assertThat(route.getDiscriminatingValue(event)).isEqualTo("application/app");
+        event.addKeyValuePair(new KeyValuePair("component", "channel"));
+        event.addKeyValuePair(new KeyValuePair("logType", "digest"));
+        assertThat(route.getDiscriminatingValue(event)).isEqualTo("channel/channel-digest");
+    }
+
+    @Test
     void runtimeRoutesNeverUseArbitraryPaths() {
         var event = event();
         event.addKeyValuePair(new KeyValuePair("component", "../../outside"));

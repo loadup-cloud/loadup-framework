@@ -1,4 +1,4 @@
-io.github.loadup.components.observability.ObservabilityAutoConfiguration
-io.github.loadup.components.observability.ObservabilityWebAutoConfiguration
-io.github.loadup.components.observability.digest.ServiceDigestAutoConfiguration
+io.github.loadup.components.observability.autoconfigure.ObservabilityAutoConfiguration
+io.github.loadup.components.observability.autoconfigure.ObservabilityWebAutoConfiguration
+io.github.loadup.components.observability.digest.autoconfigure.ServiceDigestAutoConfiguration
 io.github.loadup.components.observability.autoconfigure.SlowJdbcLogAutoConfiguration

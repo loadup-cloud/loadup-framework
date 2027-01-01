@@ -25,13 +25,14 @@ import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.SignedJWT;
 import io.github.loadup.components.authserver.properties.LoadUpAuthServerProperties;
-import io.github.loadup.components.authserver.sas.SasAuthServerAutoConfiguration;
+import io.github.loadup.components.authserver.sas.SasAuthServerBeans;
+import io.github.loadup.components.authserver.sas.autoconfigure.SasAuthServerAutoConfiguration;
 import io.github.loadup.components.kms.KmsTemplate;
 import io.github.loadup.components.kms.KmsVerificationKey;
 import io.github.loadup.components.kms.LocalKmsTemplate;
 import io.github.loadup.components.oauth.client.OAuthClientTokenValidator;
-import io.github.loadup.components.resourceserver.ResourceServerAutoConfiguration;
 import io.github.loadup.components.resourceserver.ResourceServerProperties;
+import io.github.loadup.components.resourceserver.autoconfigure.ResourceServerAutoConfiguration;
 import java.nio.file.Path;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
@@ -59,7 +60,7 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.server.authorization.client.RegisteredClientRepository;
 
 class SasSigningAndClientTest {
-    private final SasAuthServerAutoConfiguration configuration = new SasAuthServerAutoConfiguration();
+    private final SasAuthServerBeans configuration = new SasAuthServerBeans();
 
     @TempDir
     Path directory;

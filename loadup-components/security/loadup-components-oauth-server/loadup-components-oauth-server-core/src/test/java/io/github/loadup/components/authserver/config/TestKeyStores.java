@@ -15,8 +15,8 @@
  */
 package io.github.loadup.components.authserver.config;
 
-import io.github.loadup.components.authserver.sas.SasAuthServerAutoConfiguration;
-import io.github.loadup.components.kms.LocalKmsAutoConfiguration;
+import io.github.loadup.components.authserver.sas.autoconfigure.SasAuthServerAutoConfiguration;
+import io.github.loadup.components.kms.autoconfigure.LocalKmsAutoConfiguration;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;

@@ -9,6 +9,10 @@
     </parent>
     <artifactId>loadup-components-extension-core</artifactId>
     <name>LoadUp Components Extension Core</name>
+    <description>Extension registration and scenario matching.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

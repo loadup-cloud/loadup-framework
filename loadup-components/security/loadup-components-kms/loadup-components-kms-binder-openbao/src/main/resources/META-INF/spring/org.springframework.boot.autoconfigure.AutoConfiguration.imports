@@ -1,1 +1,1 @@
-io.github.loadup.components.kms.KmsAutoConfiguration
+io.github.loadup.components.kms.autoconfigure.KmsAutoConfiguration

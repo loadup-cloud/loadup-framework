@@ -11,6 +11,9 @@
     <artifactId>loadup-components-configcenter-binder-xxl-conf</artifactId>
     <name>LoadUp Components ConfigCenter Binder XXL-Conf</name>
     <description>XXL-Conf OpenAPI queries and change subscriptions.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

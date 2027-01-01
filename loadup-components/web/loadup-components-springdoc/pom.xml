@@ -12,6 +12,9 @@
     <artifactId>loadup-components-springdoc</artifactId>
     <name>LoadUp Components SpringDoc</name>
     <description>OpenAPI documentation generation with SpringDoc and Scalar UI.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
 
     <dependencies>
         <dependency>

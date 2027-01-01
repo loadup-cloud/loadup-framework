@@ -25,10 +25,12 @@ import static org.mockito.Mockito.when;
 
 import io.github.loadup.commons.error.CommonException;
 import io.github.loadup.components.scheduler.ScheduledTask;
-import io.github.loadup.components.scheduler.SchedulerAutoConfiguration;
 import io.github.loadup.components.scheduler.SchedulerProvider;
 import io.github.loadup.components.scheduler.SchedulerTemplate;
 import io.github.loadup.components.scheduler.TaskSchedule;
+import io.github.loadup.components.scheduler.autoconfigure.SchedulerAutoConfiguration;
+import io.github.loadup.components.scheduler.powerjob.autoconfigure.LoadUpPowerJobAutoConfiguration;
+import io.github.loadup.components.scheduler.powerjob.autoconfigure.PowerJobSchedulerAutoConfiguration;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.stream.Stream;

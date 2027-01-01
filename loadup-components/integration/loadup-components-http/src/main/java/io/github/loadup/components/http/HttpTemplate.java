@@ -16,6 +16,7 @@
 package io.github.loadup.components.http;
 
 import io.github.loadup.commons.log.DigestLog;
+import io.github.loadup.commons.log.LogUtil;
 import io.github.loadup.components.runtime.deadline.DeadlineContext;
 import io.github.loadup.components.runtime.deployment.DeploymentIdentity;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -331,14 +332,43 @@ public final class HttpTemplate implements AutoCloseable {
         }
     }
 
+    private void recordCall(String name, String operation, String outcome, long started) {
+        if (metrics == null) return;
+        try {
+            metrics.timer("loadup.http.calls", "client", name, "operation", operation, "outcome", outcome)
+                    .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
+        } catch (RuntimeException failure) {
+            LogUtil.warn(
+                    HttpTemplate.class,
+                    "HTTP timer failed; type={}",
+                    failure.getClass().getSimpleName());
+        }
+    }
+
+    // Bind inside the invocation, which may run on a deadline worker.
+    private static final ScopedValue<ResponseStatus> SERVICE_STATUS = ScopedValue.newInstance();
+
+    private static final class ResponseStatus {
+        private volatile int value;
+
+        void record(DigestLog digest) {
+            if (value > 0) digest.field("httpStatus", value);
+        }
+    }
+
     <S, T> T withServiceClient(
             String name, HttpServiceClients.Binding<S> binding, String operation, Function<S, T> action) {
         RuntimeClient runtime = acquireClient(name);
         long started = System.nanoTime();
         String outcome = "failure";
-        var digest = DigestLog.open(HttpTemplate.class, "http", operation).field("target", name);
+        var status = new ResponseStatus();
+        // A null operation only initializes a proxy and sends no request.
+        var digest = operation == null
+                ? null
+                : DigestLog.open(HttpTemplate.class, "http", operation).field("target", name);
         try {
-            Supplier<T> invocation = () -> action.apply(binding.target(version, runtime::createServiceProxy));
+            Supplier<T> invocation = () -> ScopedValue.where(SERVICE_STATUS, status)
+                    .call(() -> action.apply(binding.target(version, runtime::createServiceProxy)));
             var deadline = DeadlineContext.currentDeadlineNanos();
             T result;
             if (deadline.isPresent()) {
@@ -363,14 +393,14 @@ public final class HttpTemplate implements AutoCloseable {
             throw new HttpCallException(HttpCallException.Kind.RESPONSE_DECODING);
         } finally {
             try {
-                if (operation != null && metrics != null) {
-                    metrics.timer("loadup.http.calls", "client", name, "operation", operation, "outcome", outcome)
-                            .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
-                }
+                if (operation != null) recordCall(name, operation, outcome, started);
             } finally {
                 lock.readLock().unlock();
-                if ("success".equals(outcome)) digest.success();
-                digest.close();
+                if (digest != null) {
+                    status.record(digest);
+                    if ("success".equals(outcome)) digest.success();
+                    digest.close();
+                }
             }
         }
     }
@@ -446,14 +476,14 @@ public final class HttpTemplate implements AutoCloseable {
     }
 
     public <T> ResponseEntity<T> exchange(String client, String operation, HttpCall call, Class<T> responseType) {
-        ResponseEntity<byte[]> response = exchange(client, operation, call);
-        try {
-            byte[] body = response.getBody();
-            T result = body == null || body.length == 0 ? null : mapper.readValue(body, responseType);
-            return new ResponseEntity<>(result, response.getHeaders(), response.getStatusCode());
-        } catch (RuntimeException failure) {
-            throw new HttpCallException(HttpCallException.Kind.RESPONSE_DECODING);
-        }
+        return execute(client, operation, call, null, null, (input, limit) -> {
+            byte[] body = readBytes(input, limit);
+            try {
+                return body.length == 0 ? null : mapper.readValue(body, responseType);
+            } catch (RuntimeException failure) {
+                throw new HttpCallException(HttpCallException.Kind.RESPONSE_DECODING);
+            }
+        });
     }
 
     /** Does not close the caller's output; failed transfers may have written partial data. */
@@ -487,6 +517,7 @@ public final class HttpTemplate implements AutoCloseable {
         }
         long started = System.nanoTime();
         String outcome = "failure";
+        var status = new ResponseStatus();
         DigestLog digest = null;
         boolean configured = false;
         try {
@@ -507,13 +538,12 @@ public final class HttpTemplate implements AutoCloseable {
                 throw new IllegalArgumentException("call is required");
             }
             ResponseEntity<T> result = deadline == null
-                    ? exchangeLocked(runtime, definition, call, signer, reader, null)
+                    ? exchangeLocked(runtime, definition, call, signer, reader, null, status)
                     : deadline.run(
                             runtime.deadlineSlots(),
                             runtime.config().acquireTimeout(),
                             runtime.poolMetrics(),
-                            () -> exchangeLocked(runtime, definition, call, signer, reader, deadline));
-            digest.field("httpStatus", result.getStatusCode().value());
+                            () -> exchangeLocked(runtime, definition, call, signer, reader, deadline, status));
             outcome = result.getStatusCode().is2xxSuccessful() ? "success" : "failure";
             digest.result(
                     "success".equals(outcome) ? "SUCCESS" : "SYS_FAILURE",
@@ -523,13 +553,13 @@ public final class HttpTemplate implements AutoCloseable {
             throw classify(failure);
         } finally {
             try {
-                if (configured && metrics != null) {
-                    metrics.timer("loadup.http.calls", "client", name, "operation", operation, "outcome", outcome)
-                            .record(System.nanoTime() - started, TimeUnit.NANOSECONDS);
-                }
+                if (configured) recordCall(name, operation, outcome, started);
             } finally {
                 lock.readLock().unlock();
-                if (digest != null) digest.close();
+                if (digest != null) {
+                    status.record(digest);
+                    digest.close();
+                }
             }
         }
     }
@@ -540,7 +570,8 @@ public final class HttpTemplate implements AutoCloseable {
             HttpCall call,
             HttpRequestSigner signer,
             BodyReader<T> reader,
-            HttpExchangeDeadline deadline) {
+            HttpExchangeDeadline deadline,
+            ResponseStatus status) {
         URI uri = uri(runtime.baseUrl(), definition.path(), call);
         try {
             runtime.policy.resolve(uri.getHost());
@@ -580,6 +611,7 @@ public final class HttpTemplate implements AutoCloseable {
             request.body(body);
         }
         return request.exchange((sent, response) -> {
+            status.value = response.getStatusCode().value();
             if (response.getHeaders().getContentLength() > runtime.config.maxResponseBytes()) {
                 throw new HttpCallException(HttpCallException.Kind.SIZE_LIMIT);
             }
@@ -677,6 +709,10 @@ public final class HttpTemplate implements AutoCloseable {
                         Long deadlineNanos = active.isPresent() ? Long.valueOf(active.getAsLong()) : currentDeadline();
                         applyBoundaryHeaders(config, request.getHeaders(), deadlineNanos);
                         try (ClientHttpResponse response = execution.execute(request, body)) {
+                            if (SERVICE_STATUS.isBound()) {
+                                SERVICE_STATUS.get().value =
+                                        response.getStatusCode().value();
+                            }
                             if (response.getHeaders().getContentLength() > config.maxResponseBytes()) {
                                 throw new HttpCallException(HttpCallException.Kind.SIZE_LIMIT);
                             }

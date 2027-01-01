@@ -10,6 +10,9 @@
     <artifactId>loadup-components-rpc-proto</artifactId>
     <name>LoadUp Components RPC Proto</name>
     <description>Scalar helpers shared by generated Protobuf IDL mappers.</description>
+    <properties>
+        <loadup.coverage.skip>false</loadup.coverage.skip>
+    </properties>
     <dependencies>
         <dependency>
             <groupId>com.google.protobuf</groupId>

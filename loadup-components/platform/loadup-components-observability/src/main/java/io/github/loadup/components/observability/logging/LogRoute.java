@@ -76,7 +76,6 @@ public final class LogRoute extends AbstractDiscriminator<ILoggingEvent> {
                 default -> COMPONENTS.contains(part) ? part : "application";
             };
         }
-        if (name.startsWith("io.github.loadup.payment.channel.")) return "channel";
         if (name.startsWith("com.zaxxer.hikari.")
                 || name.startsWith("org.mybatis.")
                 || name.startsWith("org.springframework.jdbc.")

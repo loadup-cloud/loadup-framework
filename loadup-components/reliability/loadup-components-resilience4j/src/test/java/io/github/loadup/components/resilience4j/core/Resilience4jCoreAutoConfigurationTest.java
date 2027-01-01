@@ -19,6 +19,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.loadup.components.resilience4j.Resilience4jProperties;
 import io.github.loadup.components.resilience4j.ResilienceRegistries;
+import io.github.loadup.components.resilience4j.core.autoconfigure.Resilience4jCoreAutoConfiguration;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.RetryRegistry;

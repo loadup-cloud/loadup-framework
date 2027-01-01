@@ -262,21 +262,29 @@ public final class DefaultAsyncResultTemplate implements AsyncResultTemplate {
                 throw new CommonException(AsyncResultCodeEnum.CLOSED);
             }
         }
+        AsyncCompletionStatus status;
         try {
-            var status = provider.complete(key, value);
-            if (metrics != null) {
-                metrics.counter(
-                                "loadup.async_result.completions",
-                                "outcome",
-                                status.name().toLowerCase(Locale.ROOT))
-                        .increment();
-            }
-            return status;
+            status = provider.complete(key, value);
         } catch (CommonException failure) {
             throw failure;
         } catch (RuntimeException failure) {
             throw new CommonException(AsyncResultCodeEnum.UNAVAILABLE);
         }
+        if (metrics != null) {
+            try {
+                metrics.counter(
+                                "loadup.async_result.completions",
+                                "outcome",
+                                status.name().toLowerCase(Locale.ROOT))
+                        .increment();
+            } catch (RuntimeException failure) {
+                LogUtil.warn(
+                        DefaultAsyncResultTemplate.class,
+                        "Completion metric failed; type={}",
+                        failure.getClass().getSimpleName());
+            }
+        }
+        return status;
     }
 
     private void checkSize(String payload) {

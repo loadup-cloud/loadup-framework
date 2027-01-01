@@ -19,11 +19,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import io.github.loadup.components.authserver.sas.SasAuthServerAutoConfiguration;
+import io.github.loadup.components.authserver.sas.autoconfigure.SasAuthServerAutoConfiguration;
 import io.github.loadup.components.oauth.autoconfigure.OAuthJdbcAutoConfiguration;
 import io.github.loadup.components.oauth.client.OAuthClientManager;
 import io.github.loadup.components.observability.ApiResultMetrics;
-import io.github.loadup.components.resourceserver.ResourceServerAutoConfiguration;
+import io.github.loadup.components.resourceserver.autoconfigure.ResourceServerAutoConfiguration;
 import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Clock;

@@ -107,7 +107,8 @@ public final class TaskDispatcher implements AutoCloseable {
         pools = routes.values().stream().distinct().toList();
     }
 
-    boolean hasHandlers() {
+    /** Returns whether at least one task type is registered for dispatch. */
+    public boolean hasHandlers() {
         return !taskTypes.isEmpty();
     }
 
@@ -155,7 +156,7 @@ public final class TaskDispatcher implements AutoCloseable {
     }
 
     /** Automatic triggers only wake idle types. A busy type cannot delay the next poll. */
-    void poll() {
+    public void poll() {
         if (hasHandlers()) {
             repository.withoutTransaction(() -> scan(new AtomicBoolean(), properties.getMaxBatchesPerPoll()));
         }

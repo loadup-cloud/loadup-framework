@@ -28,6 +28,7 @@ import io.github.loadup.commons.result.PageResponse;
 import io.github.loadup.commons.result.SuccessResponse;
 import io.github.loadup.components.observability.ApiResultMetrics;
 import io.github.loadup.components.runtime.autoconfigure.InternalApiAutoConfiguration;
+import io.github.loadup.components.webmvc.autoconfigure.LoadUpWebMvcAutoConfiguration;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.util.List;
 import org.junit.jupiter.api.Test;
